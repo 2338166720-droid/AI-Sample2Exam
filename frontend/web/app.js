@@ -118,6 +118,35 @@ function questionMeta(item) {
   `;
 }
 
+function renderQuestionDetail(item) {
+  return `
+    <pre>${escapeHtml(item.stem_text)}</pre>
+    ${item.options.length ? `
+      <div class="options-grid">
+        ${item.options.map(option => `
+          <div class="option-box">
+            <b>${escapeHtml(option.label)}.</b>
+            ${escapeHtml(option.text)}
+          </div>
+        `).join("")}
+      </div>
+    ` : `<p><b>题型：</b>综合应用题，无选项</p>`}
+    <p><b>答案：</b>${escapeHtml(item.answer)}</p>
+    <p><b>解析：</b>${escapeHtml(item.explanation_text)}</p>
+    <p><b>知识点：</b>${item.knowledge_points.map(kp => `${escapeHtml(kp.kp_id)} ${escapeHtml(kp.kp_name)}`).join("；") || "未标注"}</p>
+    <p><b>标签：</b>${item.tags.map(escapeHtml).join("；") || "无"}</p>
+    ${item.images.length ? `<div class="error-box">图片资源缺失：${escapeHtml(item.images.join(", "))}</div>` : ""}
+  `;
+}
+
+async function loadQuestionDetail(questionId, panel) {
+  if (panel.dataset.loaded === "true") return;
+  panel.innerHTML = `<div class="empty-state">正在加载完整题目…</div>`;
+  const payload = await api(`/api/questions/${encodeURIComponent(questionId)}`);
+  panel.innerHTML = renderQuestionDetail(payload.data);
+  panel.dataset.loaded = "true";
+}
+
 async function loadQuestions(page = state.page) {
   state.page = page;
   const params = new URLSearchParams({
@@ -164,16 +193,7 @@ document.addEventListener("click", async event => {
     panel.hidden = !panel.hidden;
     if (!panel.dataset.loaded) {
       try {
-        const payload = await api(`/api/questions/${encodeURIComponent(detailButton.dataset.detail)}`);
-        const item = payload.data;
-        panel.innerHTML = `
-          <pre>${escapeHtml(item.stem_text)}</pre>
-          <div class="options-grid">${item.options.map(option => `<div class="option-box"><b>${escapeHtml(option.label)}.</b> ${escapeHtml(option.text)}</div>`).join("")}</div>
-          <p><b>答案：</b>${escapeHtml(item.answer)}</p>
-          <p><b>解析：</b>${escapeHtml(item.explanation_text)}</p>
-          ${item.images.length ? `<div class="error-box">图片资源缺失：${escapeHtml(item.images.join(", "))}</div>` : ""}
-        `;
-        panel.dataset.loaded = "true";
+        await loadQuestionDetail(detailButton.dataset.detail, panel);
       } catch (error) {
         panel.innerHTML = `<div class="error-box">${escapeHtml(error.message)}</div>`;
       }
@@ -273,10 +293,12 @@ async function loadPendingReviews() {
         ${questionMeta(item)}
         <h3>${escapeHtml(item.stem_preview)}</h3>
         <div class="question-actions">
+          <button class="btn small" data-review-detail="${escapeHtml(item.question_id)}">展开全题</button>
           <button class="btn small green" data-decision="approve" data-id="${escapeHtml(item.question_id)}">通过</button>
           <button class="btn small" data-decision="return" data-id="${escapeHtml(item.question_id)}">退回修改</button>
           <button class="btn small danger" data-decision="reject" data-id="${escapeHtml(item.question_id)}">拒绝</button>
         </div>
+        <div class="detail-panel" hidden></div>
       </article>
     `).join("");
   } catch (error) {
@@ -360,6 +382,22 @@ $("#compose-form").addEventListener("submit", async event => {
     $("#compose-state").className = "pill error";
     $("#compose-state").textContent = "失败";
     $("#compose-result").innerHTML = `<div class="error-box">${escapeHtml(error.message)}</div>`;
+  }
+});
+
+document.addEventListener("click", async event => {
+  const button = event.target.closest("[data-review-detail]");
+  if (!button) return;
+  const card = button.closest(".question-item");
+  const panel = $(".detail-panel", card);
+  const willOpen = panel.hidden;
+  panel.hidden = !willOpen;
+  button.textContent = willOpen ? "收起全题" : "展开全题";
+  if (!willOpen) return;
+  try {
+    await loadQuestionDetail(button.dataset.reviewDetail, panel);
+  } catch (error) {
+    panel.innerHTML = `<div class="error-box">${escapeHtml(error.message)}</div>`;
   }
 });
 
