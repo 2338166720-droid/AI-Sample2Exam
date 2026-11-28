@@ -1,6 +1,8 @@
 # 第二周开发说明
 
-目标周期：2026-11-23 至 2026-11-29
+目标周期：2026-11-23 至 2026-11-29  
+GitHub 分支：<https://github.com/2338166720-droid/AI-Sample2Exam/tree/feature/cxj-week2>  
+状态：第二周集成代码、数据和文档已推送，尚未合并到 `main`。
 
 ## 已完成
 
@@ -18,6 +20,13 @@
 - 将前端四类接口需求整理为 `frontend_contract_requirements.md`。
 - 将邓誉华后端契约与胡金燕数据契约合并为 `team_interface_alignment.md`。
 - 完成第一次端到端演示并记录问题：`e2e_issue_log.md`。
+- 第二周分支已推送 GitHub，后续可创建 Pull Request 进入评审。
+
+## 交付接口
+
+- 固定接口保持：`/api/exam/parse`、`/api/question/generate`、`/api/question/validate`、`/api/question/calibrate`、`/api/paper/compose`。
+- 第二周新增：上传、题目列表、审核、生成任务、扩展组卷、Blueprint 和 RAG 检索接口。
+- 完整字段和未决问题见 `team_interface_alignment.md`。
 
 ## 运行
 

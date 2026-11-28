@@ -2,7 +2,9 @@
 
 更新日期：2026-11-29  
 前端负责人：陈星洁  
-本地分支：`feature/cxj-week2`
+GitHub 分支：`feature/cxj-week2`  
+远程地址：<https://github.com/2338166720-droid/AI-Sample2Exam/tree/feature/cxj-week2>  
+推送状态：已推送，尚未合并 `main`
 
 ## 1. 对接材料来源
 
@@ -185,7 +187,7 @@
 
 ## 6. 当前边界
 
-- 第二周改进只在本地 `feature/cxj-week2`，没有推送。
+- 第二周改进已推送到 `feature/cxj-week2`，尚未合并 `main` 或创建 Pull Request。
 - 生成是“种子题 + RAG 排序”演示，不是 LLM 生成。
 - 文件上传只保存文件，没有真正解析。
 - 导出只创建预留任务。
