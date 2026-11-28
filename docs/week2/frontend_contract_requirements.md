@@ -25,7 +25,7 @@
 
 ### 当前判断
 
-现有 `ExamBlueprint` 不足以完整表达 408 整卷：缺少四科分布、各题型分值、比例口径、年份范围和 Blind Test 开关。第二周页面已实现参数表单，并调用附加接口：
+现有固定 `ExamBlueprint` 不足以完整表达 408 整卷：缺少四科分布、各题型分值、比例口径、年份范围和 Blind Test 开关。胡金燕已提供 89 套扩展 Blueprint，第二周页面可通过 `blueprint_id` 选择并自动填充题量、题型、难度、年份和知识点，再调用附加接口：
 
 ```text
 POST /api/paper/compose-preview
@@ -67,6 +67,8 @@ GET /api/questions/facets
 ```
 
 列表接口不返回答案、解析和来源 URL；详情接口面向教师，返回答案与解析。
+
+第二周增强种子题的 `difficulty_level`、`bloom_level`、`misconception_tag_id` 和 `misconception_tag` 已并入列表视图。
 
 ## 3. 审核与导出接口需求
 
@@ -148,6 +150,9 @@ POST /api/papers/export
 | `/api/generation/{job_id}` | GET | 返回任务与结果 |
 | `/api/paper/compose-preview` | POST | 第二周组卷参数预览 |
 | `/api/papers/export` | POST | 导出接口预留 |
+| `/api/blueprints` | GET | 查询 89 套官方试卷蓝图 |
+| `/api/blueprints/{id}` | GET | 查询单个蓝图 |
+| `/api/rag/search` | GET | 检索 100 条种子题 RAG 语料 |
 
 这些接口是 **附加接口**，不修改第一周冻结的 5 个业务接口路径与签名。
 

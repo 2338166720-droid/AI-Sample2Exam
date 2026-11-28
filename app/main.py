@@ -15,6 +15,8 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.append(str(ROOT_DIR))
 
 from app.question_bank import question_bank, utc_now
+from app.blueprint_service import blueprint_service
+from app.rag_service import rag_search
 from app.runtime_store import RuntimeStore
 from core.api_models import (
     BaseResponse,
@@ -37,6 +39,7 @@ from core.week2_models import (
     GenerationConstraints,
     GenerationResult,
     QuestionPageData,
+    RagSearchData,
     ReviewCreateRequest,
     ReviewRecord,
     UploadResult,
@@ -88,7 +91,11 @@ def to_mc_question(item) -> MCQuestion:
         ),
         difficulty=DifficultyLevel(difficulty),
         bloom_level=item.bloom_level or "understand",
-        misconception_tag=item.tags[0] if item.tags else None,
+        misconception_tag=(
+            item.misconception_tags[0].tag_name
+            if item.misconception_tags
+            else None
+        ),
         analysis=item.explanation_text,
         source="frozen_408_demo",
     )
@@ -103,6 +110,10 @@ def health_check():
             "status": "running",
             "dataset_questions": total,
             "reviewed_questions": len(decisions),
+            "seed_questions": len(question_bank.seed_by_id),
+            "misconception_tags": len(question_bank.misconception_by_id),
+            "blueprints": len(blueprint_service.blueprints),
+            "rag_corpus_chunks": len(rag_search.corpus),
             **stats,
         }
     )
@@ -193,6 +204,59 @@ def question_facets():
     return ok(dump_model(question_bank.facets(store.latest_decisions())))
 
 
+@app.get("/api/blueprints", response_model=BaseResponse, summary="查询官方试卷蓝图")
+def list_blueprints(
+    scope: Optional[str] = None,
+    subject: Optional[str] = None,
+    year: Optional[int] = None,
+):
+    rows = blueprint_service.list()
+    if scope:
+        rows = [row for row in rows if row.scope == scope]
+    if subject:
+        rows = [row for row in rows if row.subject == subject]
+    if year:
+        rows = [row for row in rows if row.year == year]
+    return ok([dump_model(row) for row in rows])
+
+
+@app.get(
+    "/api/blueprints/{blueprint_id}",
+    response_model=BaseResponse,
+    summary="查询单个试卷蓝图",
+)
+def get_blueprint(blueprint_id: str):
+    row = blueprint_service.get(blueprint_id)
+    if not row:
+        return fail("试卷蓝图不存在")
+    return ok(dump_model(row))
+
+
+@app.get(
+    "/api/rag/search",
+    response_model=BaseResponse,
+    summary="检索第二周种子题 RAG 索引",
+)
+def rag_query(
+    q: str = Query(default="", max_length=300),
+    top: int = Query(default=5, ge=1, le=50),
+    subject: Optional[str] = None,
+    knowledge_point_id: Optional[str] = None,
+    difficulty: Optional[str] = None,
+    misconception_tag_id: Optional[str] = None,
+):
+    mode, rows = rag_search.search(
+        q,
+        top=top,
+        subject=subject,
+        kp_ids={knowledge_point_id} if knowledge_point_id else set(),
+        difficulty=difficulty,
+        misconception_tag_ids={misconception_tag_id} if misconception_tag_id else set(),
+    )
+    data = RagSearchData(query=q, mode=mode, results=rows)
+    return ok(dump_model(data), confidence=rows[0]["score"] if rows else 0.0)
+
+
 @app.get("/api/questions/{question_id}", response_model=BaseResponse, summary="教师查看题目详情")
 def question_detail(question_id: str):
     record = question_bank.get(question_id)
@@ -274,6 +338,25 @@ def review_history(question_id: str):
 def create_generation_request(req: GenerationConstraints):
     decisions = store.latest_decisions()
     items = question_bank.select_for_generation(req, decisions)
+    kp_names = [
+        question_bank.kp_by_id[kp_id]["name"]
+        for kp_id in req.knowledge_points
+        if kp_id in question_bank.kp_by_id
+    ]
+    tag_names = [
+        question_bank.misconception_by_id[tag_id]["tag_name"]
+        for tag_id in req.misconception_tag_ids
+        if tag_id in question_bank.misconception_by_id
+    ]
+    retrieval_query = " ".join(kp_names + tag_names)
+    retrieval_mode, _ = rag_search.search(
+        retrieval_query,
+        top=1,
+        subject=req.subject,
+        kp_ids=set(req.knowledge_points),
+        difficulty=req.difficulty,
+        misconception_tag_ids=set(req.misconception_tag_ids),
+    )
     result = GenerationResult(
         job_id=f"generation-{uuid.uuid4().hex}",
         status="completed" if items else "failed",
@@ -282,6 +365,8 @@ def create_generation_request(req: GenerationConstraints):
         question_ids=[item.question_id for item in items],
         items=items,
         selected_count=len(items),
+        retrieval_mode=retrieval_mode,
+        retrieval_query=retrieval_query,
         note=(
             "当前为冻结题库检索演示，未调用大模型生成。"
             if items
@@ -317,6 +402,10 @@ def get_generation(job_id: str):
     summary="按前端组卷参数生成本地预览卷",
 )
 def compose_preview(params: ComposeParameters):
+    try:
+        params = blueprint_service.apply_to_parameters(params)
+    except ValueError as exc:
+        return fail(str(exc))
     result = question_bank.compose(params, store.latest_decisions())
     hard_failures = [
         check
@@ -381,6 +470,7 @@ def generate_questions(req: GenerateQuestionRequest):
         question_types=["单选题"],
         knowledge_points=req.knowledge_points,
         difficulty=req.difficulty.value,
+        misconception_tag_ids=req.misconception_tags or [],
         count=req.count,
         include_blind_test=False,
     )

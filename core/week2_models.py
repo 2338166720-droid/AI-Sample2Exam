@@ -17,6 +17,11 @@ class KnowledgePointView(BaseModel):
     kp_name: str
 
 
+class MisconceptionTagView(BaseModel):
+    tag_id: str
+    tag_name: str
+
+
 class OptionView(BaseModel):
     label: str
     text: str
@@ -35,6 +40,10 @@ class QuestionListItem(BaseModel):
     tags: List[str] = Field(default_factory=list)
     difficulty: Optional[str] = None
     bloom_level: Optional[str] = None
+    difficulty_source: Optional[str] = None
+    bloom_level_source: Optional[str] = None
+    misconception_tags: List[MisconceptionTagView] = Field(default_factory=list)
+    seed_priority: Optional[str] = None
     review_status: str
     review_decision: Optional[ReviewDecision] = None
     has_images: bool = False
@@ -67,6 +76,7 @@ class QuestionFacets(BaseModel):
     years: Dict[str, int]
     review_statuses: Dict[str, int]
     knowledge_points: List[KnowledgePointView]
+    misconception_tags: List[MisconceptionTagView] = Field(default_factory=list)
 
 
 class UploadResult(BaseModel):
@@ -85,6 +95,7 @@ class GenerationConstraints(BaseModel):
     question_types: List[str] = Field(default_factory=lambda: ["单选题"])
     knowledge_points: List[str] = Field(default_factory=list)
     difficulty: Optional[Literal["easy", "medium", "hard"]] = None
+    misconception_tag_ids: List[str] = Field(default_factory=list)
     year_from: int = Field(default=2009, ge=2009, le=2026)
     year_to: int = Field(default=2025, ge=2009, le=2026)
     count: int = Field(default=5, ge=1, le=20)
@@ -106,6 +117,8 @@ class GenerationResult(BaseModel):
     question_ids: List[str]
     items: List[QuestionDetail]
     selected_count: int
+    retrieval_mode: str = "none"
+    retrieval_query: str = ""
     note: str
     created_at: str
 
@@ -128,6 +141,7 @@ class ReviewRecord(BaseModel):
 
 
 class ComposeParameters(BaseModel):
+    blueprint_id: Optional[str] = None
     paper_title: str = "408 个性化模考卷"
     total_score: int = Field(default=150, ge=10, le=300)
     question_count: int = Field(default=47, ge=1, le=100)
@@ -212,3 +226,32 @@ class ExportReservation(BaseModel):
     include_rubric: bool
     accepted_formats: List[str]
     message: str
+
+
+class BlueprintListItem(BaseModel):
+    blueprint_id: str
+    scope: str
+    subject: Optional[str] = None
+    year: Optional[int] = None
+    question_count: int
+    question_type_counts: Dict[str, int]
+    exam_blueprint: Dict[str, Any]
+
+
+class RagSearchResult(BaseModel):
+    score: float
+    question_id: str
+    subject: str
+    primary_kp_id: str
+    primary_kp_name: str
+    difficulty_level: str
+    bloom_level: str
+    misconception_tag_id: str
+    misconception_tag: str
+    stem_text: str
+
+
+class RagSearchData(BaseModel):
+    query: str
+    mode: str
+    results: List[RagSearchResult]

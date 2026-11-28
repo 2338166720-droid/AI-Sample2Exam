@@ -24,6 +24,8 @@ FROZEN_DIR = ROOT_DIR / "data" / "frozen" / "408"
 QUESTION_FILE = FROZEN_DIR / "408_questions_v2_4_1.jsonl"
 KNOWLEDGE_FILE = FROZEN_DIR / "408_knowledge_points_final_v1_locked.jsonl"
 GOLD_FILE = FROZEN_DIR / "evaluation" / "408_gold_samples_v2_frozen_v1.jsonl"
+SEED_FILE = FROZEN_DIR / "seed_questions" / "408_seed_questions_v1_enriched.jsonl"
+MISCONCEPTION_FILE = FROZEN_DIR / "misconception_tags" / "misconception_tags_v1.jsonl"
 
 
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -62,6 +64,10 @@ class FrozenQuestionBank:
         self.records = read_jsonl(QUESTION_FILE)
         self.knowledge_points = read_jsonl(KNOWLEDGE_FILE)
         self.gold = {row["id"]: row for row in read_jsonl(GOLD_FILE)}
+        self.seed_by_id = {row["id"]: row for row in read_jsonl(SEED_FILE)}
+        self.misconception_by_id = {
+            row["tag_id"]: row for row in read_jsonl(MISCONCEPTION_FILE)
+        }
         self.by_id = {row["id"]: row for row in self.records}
         self.kp_by_id = {row["kp_id"]: row for row in self.knowledge_points}
 
@@ -96,12 +102,33 @@ class FrozenQuestionBank:
         return result
 
     def _difficulty(self, record: dict[str, Any]) -> str | None:
+        seed = self.seed_by_id.get(record["id"])
+        if seed and seed.get("difficulty_level"):
+            return seed["difficulty_level"]
         gold = self.gold.get(record["id"], {})
         return _difficulty_from_gold(gold.get("difficulty"))
 
     def _bloom(self, record: dict[str, Any]) -> str | None:
+        seed = self.seed_by_id.get(record["id"])
+        if seed and seed.get("bloom_level"):
+            return seed["bloom_level"]
         gold = self.gold.get(record["id"], {})
         return _bloom_value(gold.get("bloom_level"))
+
+    def _misconception_views(self, record: dict[str, Any]):
+        from core.week2_models import MisconceptionTagView
+
+        seed = self.seed_by_id.get(record["id"])
+        if not seed or not seed.get("misconception_tag_id"):
+            return []
+        tag = self.misconception_by_id.get(seed["misconception_tag_id"], {})
+        return [
+            MisconceptionTagView(
+                tag_id=seed["misconception_tag_id"],
+                tag_name=seed.get("misconception_tag")
+                or tag.get("tag_name", seed["misconception_tag_id"]),
+            )
+        ]
 
     def to_list_item(self, record: dict[str, Any], decisions: dict[str, str]) -> QuestionListItem:
         images = self._images(record)
@@ -118,6 +145,10 @@ class FrozenQuestionBank:
             tags=record.get("tags") or [],
             difficulty=self._difficulty(record),
             bloom_level=self._bloom(record),
+            difficulty_source=(self.seed_by_id.get(record["id"]) or {}).get("difficulty_source"),
+            bloom_level_source=(self.seed_by_id.get(record["id"]) or {}).get("bloom_level_source"),
+            misconception_tags=self._misconception_views(record),
+            seed_priority=(self.seed_by_id.get(record["id"]) or {}).get("seed_priority"),
             review_status=record.get("review_status") or "unknown",
             review_decision=self._review_decision_text(decisions, record["id"]),
             has_images=bool(images),
@@ -272,6 +303,16 @@ class FrozenQuestionBank:
                 KnowledgePointView(kp_id=row["kp_id"], kp_name=row["name"])
                 for row in sorted(self.knowledge_points, key=lambda item: item["kp_id"])
             ],
+            misconception_tags=[
+                {
+                    "tag_id": row["tag_id"],
+                    "tag_name": row["tag_name"],
+                }
+                for row in sorted(
+                    self.misconception_by_id.values(),
+                    key=lambda item: item["tag_id"],
+                )
+            ],
         )
 
     def select_for_generation(
@@ -280,10 +321,12 @@ class FrozenQuestionBank:
         decisions: dict[str, str],
     ) -> list[QuestionDetail]:
         from core.week2_models import GenerationConstraints
+        from app.rag_service import rag_search
 
+        seed_records = [self.by_id[question_id] for question_id in self.seed_by_id if question_id in self.by_id]
         rows = [
             record
-            for record in self.records
+            for record in seed_records
             if self._matches(
                 record,
                 subject=constraints.subject,
@@ -303,10 +346,43 @@ class FrozenQuestionBank:
                     for item in record.get("knowledge_points") or []
                 )
             )
+            and (
+                not constraints.misconception_tag_ids
+                or (
+                    self.seed_by_id.get(record["id"], {}).get("misconception_tag_id")
+                    in constraints.misconception_tag_ids
+                )
+            )
         ]
-        rng = random.Random(constraints.seed)
-        if len(rows) > constraints.count:
-            rows = rng.sample(rows, constraints.count)
+        kp_names = [
+            self.kp_by_id[kp_id]["name"]
+            for kp_id in constraints.knowledge_points
+            if kp_id in self.kp_by_id
+        ]
+        tag_names = [
+            self.misconception_by_id[tag_id]["tag_name"]
+            for tag_id in constraints.misconception_tag_ids
+            if tag_id in self.misconception_by_id
+        ]
+        query = " ".join(kp_names + tag_names)
+        _, retrieved = rag_search.search(
+            query,
+            top=max(constraints.count, len(rows)),
+            subject=constraints.subject,
+            kp_ids=set(constraints.knowledge_points),
+            difficulty=constraints.difficulty,
+            misconception_tag_ids=set(constraints.misconception_tag_ids),
+        )
+        score_by_id = {item["question_id"]: item["score"] for item in retrieved}
+        rows.sort(
+            key=lambda record: (
+                score_by_id.get(record["id"], -1),
+                self.seed_by_id.get(record["id"], {}).get("seed_priority", "P9"),
+                record["year"],
+            ),
+            reverse=True,
+        )
+        rows = rows[: constraints.count]
         return [self.to_detail(row, decisions) for row in rows]
 
     @staticmethod

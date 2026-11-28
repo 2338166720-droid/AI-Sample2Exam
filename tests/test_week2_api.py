@@ -52,6 +52,7 @@ def test_facets_and_teacher_detail():
     facets = client.get("/api/questions/facets").json()
     assert facets["success"] is True
     assert len(facets["data"]["knowledge_points"]) == 110
+    assert len(facets["data"]["misconception_tags"]) == 110
     question_id = client.get("/api/questions?page=1&page_size=1").json()["data"]["items"][0][
         "question_id"
     ]
@@ -88,15 +89,21 @@ def test_generation_review_and_history():
             "subject": "数据结构",
             "question_types": ["单选题"],
             "knowledge_points": [],
+            "misconception_tag_ids": ["MIS-DS-006"],
             "year_from": 2009,
             "year_to": 2025,
-            "count": 3,
+            "count": 1,
             "include_blind_test": False,
             "seed": 7,
         },
     ).json()
     assert generated["success"] is True
-    assert generated["data"]["selected_count"] == 3
+    assert generated["data"]["selected_count"] == 1
+    assert generated["data"]["retrieval_mode"] == "tfidf_seed_rag"
+    assert all(
+        item["misconception_tags"][0]["tag_id"] == "MIS-DS-006"
+        for item in generated["data"]["items"]
+    )
     question_id = generated["data"]["question_ids"][0]
 
     reviewed = client.post(
@@ -157,6 +164,25 @@ def test_compose_preview_and_export_reservation():
     ).json()
     assert exported["success"] is True
     assert exported["data"]["status"] == "reserved"
+
+
+def test_blueprints_and_rag_search():
+    blueprints = client.get("/api/blueprints").json()
+    assert blueprints["success"] is True
+    assert len(blueprints["data"]) == 89
+    year_blueprint = next(
+        row for row in blueprints["data"] if row["blueprint_id"] == "BP-overall-2024"
+    )
+    assert year_blueprint["question_count"] == 47
+
+    rag = client.get(
+        "/api/rag/search",
+        params={"q": "栈的定义与操作", "top": 3, "subject": "数据结构"},
+    ).json()
+    assert rag["success"] is True
+    assert rag["data"]["mode"] == "tfidf_seed_rag"
+    assert len(rag["data"]["results"]) == 3
+    assert rag["data"]["results"][0]["primary_kp_id"] == "KP-006"
 
 
 def test_frozen_contract_generate_returns_mcquestion():

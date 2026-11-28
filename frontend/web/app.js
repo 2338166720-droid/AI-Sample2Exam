@@ -73,15 +73,17 @@ async function loadHealth() {
     $("#api-status").className = "pill success";
     $("#api-status").textContent = "后端已连接";
     $("#dashboard-stats").innerHTML = [
-      ["题目总数", data.dataset_questions, "冻结题库"],
-      ["已审核", data.reviewed_questions, "本地审核记录"],
-      ["Blind Test", data.blind_test_total, "2026 年题"],
-      ["缺图题", data.image_gap_total, "需要图片资源"]
+      ["主题库", data.dataset_questions, "可浏览冻结题"],
+      ["生成种子", data.seed_questions, "增强单选种子题"],
+      ["误解标签", data.misconception_tags, "与知识点对齐"],
+      ["官方蓝图", data.blueprints, "可选题卷结构"]
     ].map(([label, value, note]) => `
       <article class="stat"><span>${label}</span><strong>${value}</strong><small>${note}</small></article>
     `).join("");
     $("#health-details").innerHTML = `
       <div class="health-row"><span>难度元数据</span><strong>${data.difficulty_metadata_total} 题</strong></div>
+      <div class="health-row"><span>RAG 语料</span><strong>${data.rag_corpus_chunks} 条</strong></div>
+      <div class="health-row"><span>已审核</span><strong>${data.reviewed_questions} 题</strong></div>
       <div class="health-row"><span>含图题缺资源</span><strong>${data.image_gap_total} 题</strong></div>
       <div class="health-row"><span>2026 Blind Test</span><strong>${data.blind_test_total} 题</strong></div>
       <div class="error-box">冻结目录当前没有 images/ 资源，含图题会显示缺图告警。</div>
@@ -101,6 +103,25 @@ async function loadFacets() {
   $("#gen-subject").insertAdjacentHTML("beforeend", subjects.map(value => `<option>${escapeHtml(value)}</option>`).join(""));
   $("#filter-type").insertAdjacentHTML("beforeend", Object.keys(state.facets.question_types).map(value => `<option>${escapeHtml(value)}</option>`).join(""));
   $("#filter-year").insertAdjacentHTML("beforeend", Object.keys(state.facets.years).sort((a, b) => b - a).map(value => `<option>${value}</option>`).join(""));
+  $("#misconception-options").innerHTML = (state.facets.misconception_tags || [])
+    .map(tag => `<option value="${escapeHtml(tag.tag_id)}">${escapeHtml(tag.tag_name)}</option>`)
+    .join("");
+}
+
+async function loadBlueprints() {
+  const payload = await api("/api/blueprints");
+  state.blueprints = payload.data;
+  $("#compose-blueprint").insertAdjacentHTML(
+    "beforeend",
+    payload.data.map(item => {
+      const label = item.scope === "year_overall"
+        ? `${item.year} 年整卷 · ${item.question_count} 题`
+        : item.scope === "subject_overall"
+          ? `${item.subject}总览 · ${item.question_count} 题`
+          : `${item.subject} ${item.year} · ${item.question_count} 题`;
+      return `<option value="${escapeHtml(item.blueprint_id)}">${escapeHtml(label)}</option>`;
+    }).join("")
+  );
 }
 
 function questionMeta(item) {
@@ -110,7 +131,9 @@ function questionMeta(item) {
       <span>${item.year}-${String(item.question_number).padStart(3, "0")}</span>
       <span>${escapeHtml(item.question_type)}</span>
       ${item.knowledge_points.map(kp => `<span>${escapeHtml(kp.kp_id)} ${escapeHtml(kp.kp_name)}</span>`).join("")}
+      ${(item.misconception_tags || []).map(tag => `<span>${escapeHtml(tag.tag_id)} ${escapeHtml(tag.tag_name)}</span>`).join("")}
       ${item.difficulty ? `<span>${escapeHtml(item.difficulty)}</span>` : `<span class="warn">难度未校准</span>`}
+      ${item.seed_priority ? `<span class="good">种子 ${escapeHtml(item.seed_priority)}</span>` : ""}
       ${item.blind_test ? `<span class="warn">Blind Test</span>` : ""}
       ${item.review_decision ? `<span class="good">审核：${escapeHtml(item.review_decision)}</span>` : ""}
       ${item.has_images ? `<span class="${item.images_available ? "" : "warn"}">${item.images_available ? "含图" : "缺图"}</span>` : ""}
@@ -247,10 +270,12 @@ $("#generate-form").addEventListener("submit", async event => {
   $("#generation-state").className = "pill warning";
   $("#generation-state").textContent = "生成中";
   const knowledge = $("#gen-knowledge").value.split(/[,，\s]+/).filter(Boolean);
+  const misconceptionTags = $("#gen-misconception").value.split(/[,，\s]+/).filter(Boolean);
   const body = {
     subject: $("#gen-subject").value || null,
     question_types: [$("#gen-type").value],
     knowledge_points: knowledge,
+    misconception_tag_ids: misconceptionTags,
     difficulty: $("#gen-difficulty").value || null,
     year_from: Number($("#gen-year-from").value),
     year_to: Number($("#gen-year-to").value),
@@ -272,6 +297,8 @@ $("#generate-form").addEventListener("submit", async event => {
       <div class="result-card">
         <div class="error-box">${escapeHtml(data.note)}</div>
         <div class="health-row"><span>任务 ID</span><strong>${escapeHtml(data.job_id)}</strong></div>
+        <div class="health-row"><span>检索模式</span><strong>${escapeHtml(data.retrieval_mode)}</strong></div>
+        <div class="health-row"><span>检索条件</span><strong>${escapeHtml(data.retrieval_query || "元数据筛选")}</strong></div>
         <div class="result-list">${data.items.map(item => `<article>${questionMeta(item)}<b>${escapeHtml(item.stem_preview)}</b></article>`).join("")}</div>
       </div>
     `;
@@ -328,11 +355,31 @@ document.addEventListener("click", async event => {
 
 $("#refresh-review").addEventListener("click", loadPendingReviews);
 
+$("#compose-blueprint").addEventListener("change", event => {
+  const blueprint = (state.blueprints || []).find(item => item.blueprint_id === event.target.value);
+  if (!blueprint) return;
+  const exam = blueprint.exam_blueprint;
+  $("#paper-title").value = exam.exam_title || "408 个性化模考卷";
+  $("#paper-count").value = blueprint.question_count;
+  const typeRatios = exam.question_type_ratio || {};
+  $("#type-single").value = Number(typeRatios.multiple_choice || 0).toFixed(2);
+  $("#type-comprehensive").value = Number(typeRatios.short_answer || 0).toFixed(2);
+  const difficulties = exam.difficulty_distribution || {};
+  $("#difficulty-easy").value = Number(difficulties.easy || 0).toFixed(2);
+  $("#difficulty-medium").value = Number(difficulties.medium || 0).toFixed(2);
+  $("#difficulty-hard").value = Number(difficulties.hard || 0).toFixed(2);
+  if (blueprint.year) {
+    $("#paper-year-from").value = blueprint.year;
+    $("#paper-year-to").value = blueprint.year;
+  }
+});
+
 $("#compose-form").addEventListener("submit", async event => {
   event.preventDefault();
   $("#compose-state").className = "pill warning";
   $("#compose-state").textContent = "组卷中";
   const body = {
+    blueprint_id: $("#compose-blueprint").value || null,
     paper_title: $("#paper-title").value,
     total_score: Number($("#paper-score").value),
     question_count: Number($("#paper-count").value),
@@ -352,6 +399,8 @@ $("#compose-form").addEventListener("submit", async event => {
       hard: Number($("#difficulty-hard").value)
     },
     knowledge_point_ids: $("#compose-knowledge").value.split(/[,，\s]+/).filter(Boolean),
+    year_from: Number($("#paper-year-from").value),
+    year_to: Number($("#paper-year-to").value),
     ratio_basis: $("#ratio-basis").value,
     time_limit: Number($("#paper-time").value),
     include_blind_test: $("#compose-blind").checked,
@@ -415,7 +464,7 @@ document.addEventListener("click", async event => {
   }
 });
 
-Promise.all([loadHealth(), loadFacets()])
+Promise.all([loadHealth(), loadFacets(), loadBlueprints()])
   .then(() => loadQuestions(1))
   .then(() => {
     const initialPage = location.hash.slice(1);

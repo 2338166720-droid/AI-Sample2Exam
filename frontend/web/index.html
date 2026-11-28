@@ -144,6 +144,10 @@
               <label>知识点 ID</label>
               <input id="gen-knowledge" placeholder="例如 KP-006，多个用逗号分隔">
             </div>
+            <div class="field">
+              <label>误解标签 ID</label>
+              <input id="gen-misconception" list="misconception-options" placeholder="例如 MIS-DS-006，可留空">
+            </div>
             <label class="check-row"><input id="gen-blind" type="checkbox"><span>允许使用 2026 Blind Test</span></label>
             <button class="btn primary" type="submit">创建生成任务</button>
           </form>
@@ -169,6 +173,12 @@
         </div>
         <div class="grid two compose-layout">
           <form id="compose-form" class="card form-card">
+            <div class="field">
+              <label>官方试卷蓝图</label>
+              <select id="compose-blueprint">
+                <option value="">自定义参数</option>
+              </select>
+            </div>
             <div class="field"><label>试卷标题</label><input id="paper-title" value="408 个性化模考卷"></div>
             <div class="form-grid">
               <div class="field"><label>总分</label><input id="paper-score" type="number" value="150"></div>
@@ -177,6 +187,10 @@
             <div class="form-grid">
               <div class="field"><label>比例口径</label><select id="ratio-basis"><option value="question_count">按题量</option><option value="score">按分值</option></select></div>
               <div class="field"><label>考试时长（分钟）</label><input id="paper-time" type="number" value="180"></div>
+            </div>
+            <div class="form-grid">
+              <div class="field"><label>年份起</label><input id="paper-year-from" type="number" min="2009" max="2026" value="2009"></div>
+              <div class="field"><label>年份止</label><input id="paper-year-to" type="number" min="2009" max="2026" value="2025"></div>
             </div>
             <fieldset>
               <legend>四科题量比例</legend>
@@ -209,6 +223,7 @@
       </section>
     </main>
   </div>
+  <datalist id="misconception-options"></datalist>
   <div id="toast" class="toast" role="status"></div>
   <script src="./app.js"></script>
 </body>
