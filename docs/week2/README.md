@@ -16,6 +16,7 @@
 - 新增导出接口预留。
 - 新增第二周前端工作台，由 FastAPI 直接托管。
 - 将前端四类接口需求整理为 `frontend_contract_requirements.md`。
+- 将邓誉华后端契约与胡金燕数据契约合并为 `team_interface_alignment.md`。
 - 完成第一次端到端演示并记录问题：`e2e_issue_log.md`。
 
 ## 运行
