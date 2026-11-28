@@ -1,7 +1,7 @@
 ﻿# ===== Python 缓存 =====
 __pycache__/
 *.py[cod]
-*$py.class
+*.class
 *.so
 .Python
 build/
@@ -32,17 +32,19 @@ ENV/
 *.swo
 *~
 
-# ===== 密钥与配置 =====
+# ===== 密钥与敏感配置 =====
 .env
 config/*.yaml
 config/*.json
-!config/example.yaml
+!config/*.example.yaml
+!config/*.example.json
 
-# ===== 数据与日志 =====
-logs/*.log
-logs/*.json
-data/*
-!data/example/
+# ===== 数据与日志（整目录强制屏蔽） =====
+logs/
+data/
+output/
+**/output/
+baseline/pytasksyn/output/
 *.csv
 *.xlsx
 *.pdf
