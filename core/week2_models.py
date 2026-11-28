@@ -1,0 +1,214 @@
+from __future__ import annotations
+
+from enum import Enum
+from typing import Any, Dict, List, Literal, Optional
+
+from pydantic import BaseModel, Field, model_validator
+
+
+class ReviewDecision(str, Enum):
+    APPROVE = "approve"
+    REJECT = "reject"
+    RETURN = "return"
+
+
+class KnowledgePointView(BaseModel):
+    kp_id: str
+    kp_name: str
+
+
+class OptionView(BaseModel):
+    label: str
+    text: str
+    formula_normalized: Optional[bool] = None
+
+
+class QuestionListItem(BaseModel):
+    question_id: str
+    year: int
+    question_number: int
+    question_type: str
+    subject: str
+    stem_preview: str
+    options: List[OptionView] = Field(default_factory=list)
+    knowledge_points: List[KnowledgePointView] = Field(default_factory=list)
+    tags: List[str] = Field(default_factory=list)
+    difficulty: Optional[str] = None
+    bloom_level: Optional[str] = None
+    review_status: str
+    review_decision: Optional[ReviewDecision] = None
+    has_images: bool = False
+    image_count: int = 0
+    images_available: bool = False
+    blind_test: bool = False
+    answer_available: bool = True
+
+
+class QuestionDetail(QuestionListItem):
+    stem_text: str
+    answer: str
+    explanation_text: str
+    images: List[str] = Field(default_factory=list)
+    shared_context_id: str = ""
+
+
+class QuestionPageData(BaseModel):
+    items: List[QuestionListItem]
+    total: int
+    page: int
+    page_size: int
+    pages: int
+    stats: Dict[str, Any] = Field(default_factory=dict)
+
+
+class QuestionFacets(BaseModel):
+    subjects: Dict[str, int]
+    question_types: Dict[str, int]
+    years: Dict[str, int]
+    review_statuses: Dict[str, int]
+    knowledge_points: List[KnowledgePointView]
+
+
+class UploadResult(BaseModel):
+    upload_id: str
+    original_name: str
+    stored_name: str
+    size_bytes: int
+    content_type: str
+    subject: str
+    status: Literal["stored", "parse_reserved"]
+    message: str
+
+
+class GenerationConstraints(BaseModel):
+    subject: Optional[str] = None
+    question_types: List[str] = Field(default_factory=lambda: ["单选题"])
+    knowledge_points: List[str] = Field(default_factory=list)
+    difficulty: Optional[Literal["easy", "medium", "hard"]] = None
+    year_from: int = Field(default=2009, ge=2009, le=2026)
+    year_to: int = Field(default=2025, ge=2009, le=2026)
+    count: int = Field(default=5, ge=1, le=20)
+    include_blind_test: bool = False
+    seed: Optional[int] = None
+
+    @model_validator(mode="after")
+    def check_year_range(self):
+        if self.year_from > self.year_to:
+            raise ValueError("year_from 不能大于 year_to")
+        return self
+
+
+class GenerationResult(BaseModel):
+    job_id: str
+    status: Literal["completed", "failed"]
+    mode: str
+    requested: GenerationConstraints
+    question_ids: List[str]
+    items: List[QuestionDetail]
+    selected_count: int
+    note: str
+    created_at: str
+
+
+class ReviewCreateRequest(BaseModel):
+    decision: ReviewDecision
+    reason_code: Optional[str] = None
+    comment: Optional[str] = Field(default=None, max_length=2000)
+    reviewer: str = Field(default="teacher", max_length=80)
+
+
+class ReviewRecord(BaseModel):
+    review_id: str
+    question_id: str
+    decision: ReviewDecision
+    reason_code: Optional[str] = None
+    comment: Optional[str] = None
+    reviewer: str
+    created_at: str
+
+
+class ComposeParameters(BaseModel):
+    paper_title: str = "408 个性化模考卷"
+    total_score: int = Field(default=150, ge=10, le=300)
+    question_count: int = Field(default=47, ge=1, le=100)
+    subject_ratios: Dict[str, float] = Field(
+        default_factory=lambda: {
+            "数据结构": 0.25,
+            "计算机组成原理": 0.25,
+            "操作系统": 0.25,
+            "计算机网络": 0.25,
+        }
+    )
+    question_type_ratios: Dict[str, float] = Field(
+        default_factory=lambda: {"单选题": 0.85, "综合应用题": 0.15}
+    )
+    difficulty_distribution: Dict[str, float] = Field(
+        default_factory=lambda: {"easy": 0.30, "medium": 0.50, "hard": 0.20}
+    )
+    knowledge_point_ids: List[str] = Field(default_factory=list)
+    year_from: int = Field(default=2009, ge=2009, le=2026)
+    year_to: int = Field(default=2025, ge=2009, le=2026)
+    ratio_basis: Literal["question_count", "score"] = "question_count"
+    score_per_type: Dict[str, float] = Field(
+        default_factory=lambda: {"单选题": 2, "综合应用题": 10}
+    )
+    time_limit: int = Field(default=180, ge=10, le=600)
+    include_blind_test: bool = False
+    personalization_weights: Dict[str, float] = Field(default_factory=dict)
+    seed: Optional[int] = None
+
+    @model_validator(mode="after")
+    def check_constraints(self):
+        if self.year_from > self.year_to:
+            raise ValueError("year_from 不能大于 year_to")
+        for name, ratios in (
+            ("subject_ratios", self.subject_ratios),
+            ("question_type_ratios", self.question_type_ratios),
+            ("difficulty_distribution", self.difficulty_distribution),
+        ):
+            if ratios and abs(sum(ratios.values()) - 1.0) > 0.02:
+                raise ValueError(f"{name} 之和必须约等于 1.0")
+        return self
+
+
+class ConstraintCheck(BaseModel):
+    name: str
+    expected: Any
+    actual: Any
+    passed: bool
+    message: str
+
+
+class ComposeResult(BaseModel):
+    paper_id: str
+    paper_title: str
+    total_score_requested: int
+    total_score_actual: float
+    question_count_requested: int
+    question_count_actual: int
+    selected_items: List[QuestionListItem]
+    actual_subject_distribution: Dict[str, int]
+    actual_type_distribution: Dict[str, int]
+    knowledge_coverage: List[str]
+    coverage_rate: float
+    constraint_report: List[ConstraintCheck]
+    notes: List[str]
+    created_at: str
+
+
+class ExportRequest(BaseModel):
+    paper_id: str
+    format: Literal["pdf", "docx", "json"] = "pdf"
+    include_answers: bool = False
+    include_rubric: bool = False
+
+
+class ExportReservation(BaseModel):
+    export_id: str
+    paper_id: str
+    status: Literal["reserved"]
+    format: str
+    include_answers: bool
+    include_rubric: bool
+    accepted_formats: List[str]
+    message: str

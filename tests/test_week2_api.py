@@ -1,0 +1,181 @@
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+TEST_DB = Path("data/runtime/test_week2.sqlite3").resolve()
+TEST_DB.parent.mkdir(parents=True, exist_ok=True)
+TEST_DB.unlink(missing_ok=True)
+os.environ["A2E_RUNTIME_DB"] = str(TEST_DB)
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+
+client = TestClient(app)
+
+
+def test_health_and_dataset_counts():
+    response = client.get("/health")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["success"] is True
+    assert payload["data"]["dataset_questions"] == 846
+    assert payload["data"]["blind_test_total"] == 47
+    assert payload["data"]["image_gap_total"] > 0
+
+
+def test_question_list_hides_answers_and_supports_filters():
+    response = client.get(
+        "/api/questions",
+        params={
+            "page": 1,
+            "page_size": 20,
+            "subject": "数据结构",
+            "question_type": "单选题",
+            "year_from": 2020,
+            "year_to": 2025,
+        },
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["success"] is True
+    assert payload["data"]["page_size"] == 20
+    assert payload["data"]["total"] > 0
+    assert payload["data"]["items"]
+    assert "answer" not in payload["data"]["items"][0]
+    assert "source_url" not in payload["data"]["items"][0]
+
+
+def test_facets_and_teacher_detail():
+    facets = client.get("/api/questions/facets").json()
+    assert facets["success"] is True
+    assert len(facets["data"]["knowledge_points"]) == 110
+    question_id = client.get("/api/questions?page=1&page_size=1").json()["data"]["items"][0][
+        "question_id"
+    ]
+    detail = client.get(f"/api/questions/{question_id}").json()
+    assert detail["success"] is True
+    assert detail["data"]["answer"]
+    assert detail["data"]["stem_text"]
+
+
+def test_upload_accepts_pdf_and_rejects_other_extensions():
+    uploaded = client.post(
+        "/api/exams/upload",
+        data={"subject": "数据结构"},
+        files={"file": ("sample.docx", b"fake-docx-content", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+    ).json()
+    assert uploaded["success"] is True
+    assert uploaded["data"]["status"] == "parse_reserved"
+
+    stored_name = uploaded["data"]["stored_name"]
+    stored_path = Path("data/runtime/uploads") / stored_name
+    stored_path.unlink(missing_ok=True)
+
+    rejected = client.post(
+        "/api/exams/upload",
+        files={"file": ("sample.txt", b"bad", "text/plain")},
+    ).json()
+    assert rejected["success"] is False
+
+
+def test_generation_review_and_history():
+    generated = client.post(
+        "/api/generation/request",
+        json={
+            "subject": "数据结构",
+            "question_types": ["单选题"],
+            "knowledge_points": [],
+            "year_from": 2009,
+            "year_to": 2025,
+            "count": 3,
+            "include_blind_test": False,
+            "seed": 7,
+        },
+    ).json()
+    assert generated["success"] is True
+    assert generated["data"]["selected_count"] == 3
+    question_id = generated["data"]["question_ids"][0]
+
+    reviewed = client.post(
+        f"/api/questions/{question_id}/review",
+        json={
+            "decision": "return",
+            "reason_code": "stem_unclear",
+            "comment": "测试退回",
+            "reviewer": "tester",
+        },
+    ).json()
+    assert reviewed["success"] is True
+    assert reviewed["data"]["decision"] == "return"
+
+    history = client.get(f"/api/questions/{question_id}/review-history").json()
+    assert history["success"] is True
+    assert history["data"][0]["question_id"] == question_id
+
+
+def test_compose_preview_and_export_reservation():
+    composed = client.post(
+        "/api/paper/compose-preview",
+        json={
+            "paper_title": "测试卷",
+            "total_score": 16,
+            "question_count": 8,
+            "subject_ratios": {
+                "数据结构": 0.25,
+                "计算机组成原理": 0.25,
+                "操作系统": 0.25,
+                "计算机网络": 0.25,
+            },
+            "question_type_ratios": {"单选题": 1.0},
+            "difficulty_distribution": {"easy": 0.3, "medium": 0.5, "hard": 0.2},
+            "knowledge_point_ids": [],
+            "year_from": 2009,
+            "year_to": 2025,
+            "ratio_basis": "question_count",
+            "score_per_type": {"单选题": 2},
+            "time_limit": 30,
+            "include_blind_test": False,
+            "seed": 10,
+        },
+    ).json()
+    assert composed["success"] is True
+    assert composed["data"]["question_count_actual"] == 8
+    assert composed["data"]["total_score_actual"] == 16
+    paper_id = composed["data"]["paper_id"]
+
+    exported = client.post(
+        "/api/papers/export",
+        json={
+            "paper_id": paper_id,
+            "format": "pdf",
+            "include_answers": False,
+            "include_rubric": False,
+        },
+    ).json()
+    assert exported["success"] is True
+    assert exported["data"]["status"] == "reserved"
+
+
+def test_frozen_contract_generate_returns_mcquestion():
+    response = client.post(
+        "/api/question/generate",
+        json={
+            "knowledge_points": [],
+            "question_type": "multiple_choice",
+            "difficulty": "medium",
+            "count": 2,
+        },
+    ).json()
+    assert response["success"] is True
+    assert len(response["data"]) == 2
+    assert response["data"][0]["question_type"] == "multiple_choice"
+    assert set(response["data"][0]["options"]) == {"A", "B", "C", "D"}
+
+
+def test_frontend_is_served():
+    response = client.get("/app/")
+    assert response.status_code == 200
+    assert "408 智能测评工作台" in response.text

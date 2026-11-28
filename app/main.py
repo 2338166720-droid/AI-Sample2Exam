@@ -1,92 +1,444 @@
-﻿import sys
-import os
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from __future__ import annotations
 
-from fastapi import FastAPI
+import sys
+import uuid
+from pathlib import Path
+from typing import Optional
+
+from fastapi import FastAPI, File, Form, Query, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.append(str(ROOT_DIR))
+
+from app.question_bank import question_bank, utc_now
+from app.runtime_store import RuntimeStore
 from core.api_models import (
-    ParseExamRequest, ParseExamResponse,
-    GenerateQuestionRequest, GenerateQuestionResponse,
-    ValidateQuestionRequest, ValidateQuestionResponse,
-    CalibrateDifficultyRequest, CalibrateDifficultyResponse,
-    ComposePaperRequest, ComposePaperResponse,
-    BaseResponse
+    BaseResponse,
+    CalibrateDifficultyRequest,
+    CalibrateDifficultyResponse,
+    ComposePaperRequest,
+    ComposePaperResponse,
+    GenerateQuestionRequest,
+    GenerateQuestionResponse,
+    ParseExamRequest,
+    ParseExamResponse,
+    ValidateQuestionRequest,
+    ValidateQuestionResponse,
+)
+from core.schemas import DifficultyLevel, ExamPaper, MCQuestion, QuestionType
+from core.week2_models import (
+    ComposeParameters,
+    ExportRequest,
+    ExportReservation,
+    GenerationConstraints,
+    GenerationResult,
+    QuestionPageData,
+    ReviewCreateRequest,
+    ReviewRecord,
+    UploadResult,
 )
 from utils.logger import logger
+
 
 app = FastAPI(
     title="AI-Sample2Exam 自动出题系统 API",
     description="样例卷驱动的可验证自动出题与个性化模考系统接口契约",
-    version="0.1.0"
+    version="0.2.0-week2",
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
+store = RuntimeStore()
+UPLOAD_DIR = ROOT_DIR / "data" / "runtime" / "uploads"
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
-# ========== 健康检查 ==========
+
+def ok(data=None, msg: str = "ok", confidence: float | None = None) -> BaseResponse:
+    return BaseResponse(success=True, data=data, msg=msg, confidence=confidence)
+
+
+def fail(msg: str) -> BaseResponse:
+    return BaseResponse(success=False, data=None, msg=msg, confidence=None)
+
+
+def dump_model(value) -> dict:
+    return value.model_dump(mode="json")
+
+
+def to_mc_question(item) -> MCQuestion:
+    difficulty = item.difficulty or "medium"
+    return MCQuestion(
+        question_id=item.question_id,
+        question_type=QuestionType.MULTIPLE_CHOICE,
+        stem=item.stem_text,
+        options={option.label: option.text for option in item.options},
+        answer=item.answer,
+        knowledge_point=(
+            item.knowledge_points[0].kp_name
+            if item.knowledge_points
+            else "未标注知识点"
+        ),
+        difficulty=DifficultyLevel(difficulty),
+        bloom_level=item.bloom_level or "understand",
+        misconception_tag=item.tags[0] if item.tags else None,
+        analysis=item.explanation_text,
+        source="frozen_408_demo",
+    )
+
+
 @app.get("/health", response_model=BaseResponse, summary="服务健康检查")
 def health_check():
-    logger.info("健康检查请求")
-    return BaseResponse(success=True, data={"status": "running"}, msg="ok")
+    decisions = store.latest_decisions()
+    _, total, stats = question_bank.list_questions(page=1, page_size=1, decisions=decisions)
+    return ok(
+        {
+            "status": "running",
+            "dataset_questions": total,
+            "reviewed_questions": len(decisions),
+            **stats,
+        }
+    )
 
 
-# ========== 1. 样例卷解析 ==========
+@app.post("/api/exams/upload", response_model=BaseResponse, summary="上传样例卷文件")
+async def upload_exam(
+    file: UploadFile = File(...),
+    subject: str = Form(default="408 计算机学科专业基础"),
+):
+    original_name = Path(file.filename or "unnamed").name
+    suffix = Path(original_name).suffix.lower()
+    if suffix not in {".pdf", ".docx"}:
+        return fail("仅支持 PDF 或 DOCX 文件")
+    content = await file.read()
+    if not content:
+        return fail("上传文件为空")
+    if len(content) > 20 * 1024 * 1024:
+        return fail("文件超过 20 MB 限制")
+
+    stored_name = f"{uuid.uuid4().hex}{suffix}"
+    (UPLOAD_DIR / stored_name).write_bytes(content)
+    upload_id = store.record_upload(
+        original_name=original_name,
+        stored_name=stored_name,
+        content_type=file.content_type or "application/octet-stream",
+        size_bytes=len(content),
+        subject=subject,
+        status="parse_reserved",
+    )
+    result = UploadResult(
+        upload_id=upload_id,
+        original_name=original_name,
+        stored_name=stored_name,
+        size_bytes=len(content),
+        content_type=file.content_type or "application/octet-stream",
+        subject=subject,
+        status="parse_reserved",
+        message="文件已保存；解析 Agent 接口仍为预留桩",
+    )
+    return ok(dump_model(result), msg=result.message, confidence=1.0)
+
+
+@app.get("/api/questions", response_model=BaseResponse, summary="分页查询题目列表")
+def list_questions(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    subject: Optional[str] = None,
+    question_type: Optional[str] = None,
+    year_from: Optional[int] = Query(default=None, ge=2009, le=2026),
+    year_to: Optional[int] = Query(default=None, ge=2009, le=2026),
+    knowledge_point: Optional[str] = None,
+    search: Optional[str] = None,
+    review_status: Optional[str] = None,
+    has_images: Optional[bool] = None,
+    difficulty: Optional[str] = None,
+    sort: str = Query(default="year_desc", pattern="^(year|subject|review)_(asc|desc)$"),
+):
+    decisions = store.latest_decisions()
+    items, total, stats = question_bank.list_questions(
+        page=page,
+        page_size=page_size,
+        subject=subject,
+        question_type=question_type,
+        year_from=year_from,
+        year_to=year_to,
+        knowledge_point=knowledge_point,
+        search=search,
+        review_status=review_status,
+        has_images=has_images,
+        difficulty=difficulty,
+        sort=sort,
+        decisions=decisions,
+    )
+    data = QuestionPageData(
+        items=items,
+        total=total,
+        page=page,
+        page_size=page_size,
+        pages=(total + page_size - 1) // page_size,
+        stats=stats,
+    )
+    return ok(dump_model(data))
+
+
+@app.get("/api/questions/facets", response_model=BaseResponse, summary="题目筛选项与统计")
+def question_facets():
+    return ok(dump_model(question_bank.facets(store.latest_decisions())))
+
+
+@app.get("/api/questions/{question_id}", response_model=BaseResponse, summary="教师查看题目详情")
+def question_detail(question_id: str):
+    record = question_bank.get(question_id)
+    if not record:
+        return fail("题目不存在")
+    item = question_bank.to_detail(record, store.latest_decisions())
+    return ok(dump_model(item))
+
+
+@app.get("/api/reviews/pending", response_model=BaseResponse, summary="待审核题目")
+def pending_reviews(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    subject: Optional[str] = None,
+    question_type: Optional[str] = None,
+):
+    decisions = store.latest_decisions()
+    records = [
+        record
+        for record in question_bank.records
+        if decisions.get(record["id"]) not in {"approve", "reject"}
+        and (not subject or record["subject"] == subject)
+        and (not question_type or record["question_type"] == question_type)
+    ]
+    records.sort(key=lambda record: (record["year"], record["question_number"]), reverse=True)
+    total = len(records)
+    start = (page - 1) * page_size
+    items = [
+        question_bank.to_list_item(record, decisions)
+        for record in records[start : start + page_size]
+    ]
+    data = QuestionPageData(
+        items=items,
+        total=total,
+        page=page,
+        page_size=page_size,
+        pages=(total + page_size - 1) // page_size,
+        stats={"latest_reviews": len(decisions)},
+    )
+    return ok(dump_model(data))
+
+
+@app.post(
+    "/api/questions/{question_id}/review",
+    response_model=BaseResponse,
+    summary="提交人工审核决定",
+)
+def review_question(question_id: str, req: ReviewCreateRequest):
+    if not question_bank.get(question_id):
+        return fail("题目不存在")
+    if req.decision.value in {"reject", "return"} and not (req.reason_code or req.comment):
+        return fail("拒绝或退回时必须填写原因")
+    record = store.add_review(
+        question_id=question_id,
+        decision=req.decision.value,
+        reason_code=req.reason_code,
+        comment=req.comment,
+        reviewer=req.reviewer,
+    )
+    return ok(dump_model(ReviewRecord(**record)), msg="审核结果已保存", confidence=1.0)
+
+
+@app.get(
+    "/api/questions/{question_id}/review-history",
+    response_model=BaseResponse,
+    summary="查看题目审核历史",
+)
+def review_history(question_id: str):
+    if not question_bank.get(question_id):
+        return fail("题目不存在")
+    return ok(store.review_history(question_id))
+
+
+@app.post(
+    "/api/generation/request",
+    response_model=BaseResponse,
+    summary="创建题目生成任务并返回候选结果",
+)
+def create_generation_request(req: GenerationConstraints):
+    decisions = store.latest_decisions()
+    items = question_bank.select_for_generation(req, decisions)
+    result = GenerationResult(
+        job_id=f"generation-{uuid.uuid4().hex}",
+        status="completed" if items else "failed",
+        mode="frozen_bank_retrieval_demo",
+        requested=req,
+        question_ids=[item.question_id for item in items],
+        items=items,
+        selected_count=len(items),
+        note=(
+            "当前为冻结题库检索演示，未调用大模型生成。"
+            if items
+            else "没有满足条件的题目，请放宽年份、题型或知识点条件。"
+        ),
+        created_at=utc_now(),
+    )
+    store.save_generation_job(
+        job_id=result.job_id,
+        status=result.status,
+        mode=result.mode,
+        request=dump_model(req),
+        result=dump_model(result),
+    )
+    return ok(dump_model(result), msg=result.note, confidence=0.5 if items else 0.0)
+
+
+@app.get(
+    "/api/generation/{job_id}",
+    response_model=BaseResponse,
+    summary="查询生成任务与结果",
+)
+def get_generation(job_id: str):
+    job = store.get_generation_job(job_id)
+    if not job:
+        return fail("生成任务不存在")
+    return ok(job["result"], msg="ok", confidence=0.5)
+
+
+@app.post(
+    "/api/paper/compose-preview",
+    response_model=BaseResponse,
+    summary="按前端组卷参数生成本地预览卷",
+)
+def compose_preview(params: ComposeParameters):
+    result = question_bank.compose(params, store.latest_decisions())
+    hard_failures = [
+        check
+        for check in result.constraint_report
+        if check.name in {"题量", "总分"} and not check.passed
+    ]
+    success = not hard_failures
+    return BaseResponse(
+        success=success,
+        data=dump_model(result),
+        msg="组卷完成" if success else "组卷完成，但存在硬约束冲突",
+        confidence=0.6,
+    )
+
+
+@app.post(
+    "/api/papers/export",
+    response_model=BaseResponse,
+    summary="预留试卷导出接口",
+)
+def reserve_export(req: ExportRequest):
+    export_id = f"export-{uuid.uuid4().hex}"
+    reservation = ExportReservation(
+        export_id=export_id,
+        paper_id=req.paper_id,
+        status="reserved",
+        format=req.format,
+        include_answers=req.include_answers,
+        include_rubric=req.include_rubric,
+        accepted_formats=["pdf", "docx", "json"],
+        message="导出任务已预留，实际文档生成服务将在后续迭代接入。",
+    )
+    store.reserve_export(
+        export_id=export_id,
+        paper_id=req.paper_id,
+        request=dump_model(req),
+    )
+    return ok(dump_model(reservation), msg=reservation.message, confidence=0.0)
+
+
+# ========== 第一周冻结接口：保持路径和签名 ==========
 @app.post("/api/exam/parse", response_model=ParseExamResponse, summary="解析样例卷生成蓝图")
 def parse_exam(req: ParseExamRequest):
-    logger.info(f"收到样例卷解析请求，学科: {req.subject}")
     return ParseExamResponse(
         success=False,
         data=None,
-        msg="接口预留中，解析Agent开发完成后上线",
-        confidence=0.0
+        msg="解析 Agent 尚未接入；第二周上传接口已可保存文件",
+        confidence=0.0,
     )
 
 
-# ========== 2. 题目生成 ==========
 @app.post("/api/question/generate", response_model=GenerateQuestionResponse, summary="批量生成题目")
 def generate_questions(req: GenerateQuestionRequest):
-    logger.info(f"收到题目生成请求，知识点: {req.knowledge_points}, 数量: {req.count}")
+    if req.question_type != QuestionType.MULTIPLE_CHOICE:
+        return GenerateQuestionResponse(
+            success=False,
+            data=None,
+            msg="当前 MCQuestion 契约不能表达综合/算法题，请使用 /api/generation/request",
+            confidence=0.0,
+        )
+    constraints = GenerationConstraints(
+        question_types=["单选题"],
+        knowledge_points=req.knowledge_points,
+        difficulty=req.difficulty.value,
+        count=req.count,
+        include_blind_test=False,
+    )
+    details = question_bank.select_for_generation(constraints, store.latest_decisions())
+    questions = [to_mc_question(item) for item in details]
     return GenerateQuestionResponse(
-        success=False,
-        data=None,
-        msg="接口预留中，出题Agent开发完成后上线",
-        confidence=0.0
+        success=bool(questions),
+        data=questions,
+        msg=(
+            "当前为冻结题库检索演示，未调用大模型生成"
+            if questions
+            else "没有满足约束的单选题"
+        ),
+        confidence=0.5 if questions else 0.0,
     )
 
 
-# ========== 3. 题目验证 ==========
 @app.post("/api/question/validate", response_model=ValidateQuestionResponse, summary="自动验证题目质量")
 def validate_question(req: ValidateQuestionRequest):
-    logger.info(f"收到题目验证请求，题干: {req.question.stem[:30]}...")
     return ValidateQuestionResponse(
         success=False,
         data=None,
-        msg="接口预留中，验证Agent开发完成后上线",
-        confidence=0.0
+        msg="验证 Agent 尚未接入",
+        confidence=0.0,
     )
 
 
-# ========== 4. 难度校准 ==========
 @app.post("/api/question/calibrate", response_model=CalibrateDifficultyResponse, summary="IRT难度校准")
 def calibrate_difficulty(req: CalibrateDifficultyRequest):
-    logger.info(f"收到难度校准请求，题目数: {len(req.questions)}")
     return CalibrateDifficultyResponse(
         success=False,
         data=None,
-        msg="接口预留中，难度校准Agent开发完成后上线",
-        confidence=0.0
+        msg="难度校准 Agent 尚未接入",
+        confidence=0.0,
     )
 
 
-# ========== 5. 约束组卷 ==========
-@app.post("/api/paper/compose", response_model=ComposePaperResponse, summary="按约束生成成套试卷")
+@app.post("/api/paper/compose", response_model=ComposePaperResponse, summary="按蓝图约束组卷")
 def compose_paper(req: ComposePaperRequest):
-    logger.info(f"收到组卷请求，题目池数量: {len(req.question_pool)}")
     return ComposePaperResponse(
         success=False,
         data=None,
-        msg="接口预留中，组卷Agent开发完成后上线",
-        confidence=0.0
+        msg="固定签名接口保持预留；当前请使用 /api/paper/compose-preview",
+        confidence=0.0,
     )
+
+
+WEB_DIR = ROOT_DIR / "frontend" / "web"
+if WEB_DIR.exists():
+    app.mount("/app", StaticFiles(directory=str(WEB_DIR), html=True), name="web")
+
+
+@app.get("/", include_in_schema=False)
+def root():
+    return RedirectResponse(url="/app/")
 
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+
+    uvicorn.run(app, host="127.0.0.1", port=8000)
