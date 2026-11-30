@@ -58,3 +58,6 @@ baseline/pytasksyn/output/
 *.pyc
 .DS_Store
 Thumbs.db
+
+# 队友参考副本（已删除，勿再提交）
+AI-Sample2Exam-feature-cxj-week2/
