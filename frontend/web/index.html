@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI-Sample2Exam · 第二周工作台</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">A2E</span>
+      <div>
+        <strong>408 智能测评工作台</strong>
+        <small>第二周 · 冻结题库联调版</small>
+      </div>
+    </div>
+    <div class="top-status">
+      <span id="api-status" class="pill warning">正在连接后端</span>
+      <span class="pill">v0.2.0-week2</span>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="sidebar">
+      <p class="side-label">工作流</p>
+      <nav>
+        <button class="nav active" data-page="dashboard"><b>01</b>概览</button>
+        <button class="nav" data-page="upload"><b>02</b>样例卷上传</button>
+        <button class="nav" data-page="questions"><b>03</b>题目列表</button>
+        <button class="nav" data-page="generate"><b>04</b>生成题目</button>
+        <button class="nav" data-page="review"><b>05</b>人工审核</button>
+        <button class="nav" data-page="compose"><b>06</b>组卷与导出</button>
+      </nav>
+      <div class="side-note">
+        <strong>数据状态</strong>
+        <p>846 道冻结题；2026 年题默认作为 Blind Test，不参与开发生成。</p>
+      </div>
+    </aside>
+
+    <main>
+      <section class="page active" id="dashboard">
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">Overview</p>
+            <h1>第二周联调概览</h1>
+            <p>使用胡金燕冻结的 408 题库，完成上传、列表、生成、审核和组卷的最小闭环。</p>
+          </div>
+          <button class="btn primary" data-go="questions">查看题目列表</button>
+        </div>
+        <div class="stats" id="dashboard-stats"></div>
+        <div class="grid two">
+          <article class="card">
+            <div class="section-head"><div><p class="eyebrow">Data health</p><h2>数据与资源状态</h2></div></div>
+            <div id="health-details" class="stack"></div>
+          </article>
+          <article class="card">
+            <div class="section-head"><div><p class="eyebrow">Boundary</p><h2>当前实现边界</h2></div></div>
+            <ul class="compact-list">
+              <li>生成接口当前检索冻结题库，不调用大模型。</li>
+              <li>样例卷接口完成文件保存，解析仍等待解析 Agent。</li>
+              <li>导出接口已预留，暂不实际生成 PDF/DOCX。</li>
+              <li>2026 年题默认不参与开发调优。</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <section class="page" id="upload">
+        <div class="page-head">
+          <div><p class="eyebrow">Input</p><h1>上传样例卷</h1><p>支持 PDF、DOCX，单文件不超过 20 MB。</p></div>
+        </div>
+        <div class="grid two">
+          <form id="upload-form" class="card form-card">
+            <div class="field">
+              <label for="upload-subject">课程</label>
+              <select id="upload-subject">
+                <option>408 计算机学科专业基础</option>
+                <option>数据结构</option>
+                <option>计算机组成原理</option>
+                <option>操作系统</option>
+                <option>计算机网络</option>
+              </select>
+            </div>
+            <div class="dropzone">
+              <input id="exam-file" type="file" accept=".pdf,.docx" required>
+              <p>选择 PDF 或 DOCX 样例卷</p>
+            </div>
+            <button class="btn primary" type="submit">上传文件</button>
+          </form>
+          <article class="card">
+            <div class="section-head"><h2>上传结果</h2><span id="upload-state" class="pill">等待文件</span></div>
+            <div id="upload-result" class="empty-state">上传后显示文件信息。</div>
+          </article>
+        </div>
+      </section>
+
+      <section class="page" id="questions">
+        <div class="page-head">
+          <div><p class="eyebrow">Question bank</p><h1>题目列表</h1><p>支持科目、题型、年份、知识点、审核状态和图片状态筛选。</p></div>
+          <button class="btn" id="refresh-questions">刷新</button>
+        </div>
+        <form id="question-filters" class="filters">
+          <input id="filter-search" placeholder="搜索题干、标签或知识点">
+          <select id="filter-subject"><option value="">全部科目</option></select>
+          <select id="filter-type"><option value="">全部题型</option></select>
+          <select id="filter-year"><option value="">全部年份</option></select>
+          <select id="filter-review">
+            <option value="">全部审核状态</option>
+            <option value="parsed_from_web_v2_1">原始解析</option>
+            <option value="gold_v2_frozen">Gold 冻结</option>
+          </select>
+          <select id="filter-images">
+            <option value="">全部图片状态</option>
+            <option value="false">无图</option>
+            <option value="true">含图</option>
+          </select>
+          <button class="btn primary" type="submit">筛选</button>
+        </form>
+        <div class="list-meta" id="question-meta">正在加载…</div>
+        <div id="question-list" class="question-list"></div>
+        <div class="pager">
+          <button class="btn" id="prev-page" type="button">上一页</button>
+          <span id="page-label">-</span>
+          <button class="btn" id="next-page" type="button">下一页</button>
+        </div>
+      </section>
+
+      <section class="page" id="generate">
+        <div class="page-head">
+          <div><p class="eyebrow">Generation</p><h1>生成题目</h1><p>当前为冻结题库检索演示，结果会明确标注尚未调用大模型。</p></div>
+        </div>
+        <div class="grid two generation-layout">
+          <form id="generate-form" class="card form-card">
+            <div class="form-grid">
+              <div class="field"><label>科目</label><select id="gen-subject"><option value="">不限</option></select></div>
+              <div class="field"><label>题型</label><select id="gen-type"><option>单选题</option><option>综合应用题</option></select></div>
+              <div class="field"><label>题目数量</label><input id="gen-count" type="number" min="1" max="20" value="5"></div>
+              <div class="field"><label>年份起</label><input id="gen-year-from" type="number" min="2009" max="2026" value="2009"></div>
+              <div class="field"><label>年份止</label><input id="gen-year-to" type="number" min="2009" max="2026" value="2025"></div>
+              <div class="field"><label>难度</label><select id="gen-difficulty"><option value="">不限</option><option value="easy">简单</option><option value="medium">中等</option><option value="hard">困难</option></select></div>
+            </div>
+            <div class="field">
+              <label>知识点 ID</label>
+              <input id="gen-knowledge" placeholder="例如 KP-006，多个用逗号分隔">
+            </div>
+            <div class="field">
+              <label>误解标签 ID</label>
+              <input id="gen-misconception" list="misconception-options" placeholder="例如 MIS-DS-006，可留空">
+            </div>
+            <label class="check-row"><input id="gen-blind" type="checkbox"><span>允许使用 2026 Blind Test</span></label>
+            <button class="btn primary" type="submit">创建生成任务</button>
+          </form>
+          <article class="card">
+            <div class="section-head"><h2>生成结果</h2><span id="generation-state" class="pill">未运行</span></div>
+            <div id="generation-result" class="empty-state">生成后显示任务 ID、模式与候选题目。</div>
+          </article>
+        </div>
+      </section>
+
+      <section class="page" id="review">
+        <div class="page-head">
+          <div><p class="eyebrow">Teacher review</p><h1>人工审核</h1><p>通过、拒绝或退回题目；拒绝与退回必须记录原因。</p></div>
+          <button class="btn" id="refresh-review">刷新队列</button>
+        </div>
+        <div class="list-meta" id="review-meta">正在加载…</div>
+        <div id="review-list" class="question-list"></div>
+      </section>
+
+      <section class="page" id="compose">
+        <div class="page-head">
+          <div><p class="eyebrow">Compose</p><h1>组卷与导出</h1><p>按总分、题量、四科比例、题型比例、难度分布和知识点覆盖组卷。</p></div>
+        </div>
+        <div class="grid two compose-layout">
+          <form id="compose-form" class="card form-card">
+            <div class="field">
+              <label>官方试卷蓝图</label>
+              <select id="compose-blueprint">
+                <option value="">自定义参数</option>
+              </select>
+            </div>
+            <div class="field"><label>试卷标题</label><input id="paper-title" value="408 个性化模考卷"></div>
+            <div class="form-grid">
+              <div class="field"><label>总分</label><input id="paper-score" type="number" value="150"></div>
+              <div class="field"><label>题量</label><input id="paper-count" type="number" value="47"></div>
+            </div>
+            <div class="form-grid">
+              <div class="field"><label>比例口径</label><select id="ratio-basis"><option value="question_count">按题量</option><option value="score">按分值</option></select></div>
+              <div class="field"><label>考试时长（分钟）</label><input id="paper-time" type="number" value="180"></div>
+            </div>
+            <div class="form-grid">
+              <div class="field"><label>年份起</label><input id="paper-year-from" type="number" min="2009" max="2026" value="2009"></div>
+              <div class="field"><label>年份止</label><input id="paper-year-to" type="number" min="2009" max="2026" value="2025"></div>
+            </div>
+            <fieldset>
+              <legend>四科题量比例</legend>
+              <div class="ratio-grid">
+                <label>数据结构<input id="ratio-ds" type="number" step="0.01" value="0.25"></label>
+                <label>组成原理<input id="ratio-co" type="number" step="0.01" value="0.25"></label>
+                <label>操作系统<input id="ratio-os" type="number" step="0.01" value="0.25"></label>
+                <label>计算机网络<input id="ratio-cn" type="number" step="0.01" value="0.25"></label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>题型与难度比例</legend>
+              <div class="ratio-grid">
+                <label>单选题<input id="type-single" type="number" step="0.01" value="0.85"></label>
+                <label>综合题<input id="type-comprehensive" type="number" step="0.01" value="0.15"></label>
+                <label>简单<input id="difficulty-easy" type="number" step="0.01" value="0.30"></label>
+                <label>中等<input id="difficulty-medium" type="number" step="0.01" value="0.50"></label>
+                <label>困难<input id="difficulty-hard" type="number" step="0.01" value="0.20"></label>
+              </div>
+            </fieldset>
+            <div class="field"><label>必须覆盖知识点 ID</label><input id="compose-knowledge" placeholder="例如 KP-006,KP-019"></div>
+            <label class="check-row"><input id="compose-blind" type="checkbox"><span>允许抽取 2026 Blind Test</span></label>
+            <button class="btn primary" type="submit">生成组卷预览</button>
+          </form>
+          <article class="card">
+            <div class="section-head"><h2>组卷报告</h2><span id="compose-state" class="pill">未运行</span></div>
+            <div id="compose-result" class="empty-state">运行后显示约束检查、题目清单与导出预留入口。</div>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+  <datalist id="misconception-options"></datalist>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="./app.js"></script>
+</body>
+</html>

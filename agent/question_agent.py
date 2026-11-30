@@ -47,9 +47,11 @@ class QuestionAgent(BaseAgent):
         #   from utils.llm_client import llm_client
         #   resp = llm_client.call(prompt=..., system_prompt=..., json_mode=True)
 
+        # 知识点兜底：直接调用接口时可能传空列表，避免除零；适配层正常链路保证非空。
+        knowledge_points = req.knowledge_points or ["默认知识点"]
         questions: List[MCQuestion] = []
         for i in range(req.count):
-            knowledge_point = req.knowledge_points[i % len(req.knowledge_points)]
+            knowledge_point = knowledge_points[i % len(knowledge_points)]
             questions.append(
                 MCQuestion(
                     question_id=f"mock_{i + 1:03d}",

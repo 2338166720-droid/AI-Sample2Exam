@@ -1,0 +1,595 @@
+from __future__ import annotations
+
+import json
+import math
+import random
+from collections import Counter
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Iterable
+
+from core.week2_models import (
+    ComposeParameters,
+    ComposeResult,
+    ConstraintCheck,
+    KnowledgePointView,
+    QuestionDetail,
+    QuestionFacets,
+    QuestionListItem,
+)
+
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+FROZEN_DIR = ROOT_DIR / "data" / "frozen" / "408"
+QUESTION_FILE = FROZEN_DIR / "408_questions_v2_4_1.jsonl"
+KNOWLEDGE_FILE = FROZEN_DIR / "408_knowledge_points_final_v1_locked.jsonl"
+GOLD_FILE = FROZEN_DIR / "evaluation" / "408_gold_samples_v2_frozen_v1.jsonl"
+SEED_FILE = FROZEN_DIR / "seed_questions" / "408_seed_questions_v1_enriched.jsonl"
+MISCONCEPTION_FILE = FROZEN_DIR / "misconception_tags" / "misconception_tags_v1.jsonl"
+
+
+def read_jsonl(path: Path) -> list[dict[str, Any]]:
+    with path.open(encoding="utf-8") as handle:
+        return [json.loads(line) for line in handle if line.strip()]
+
+
+def utc_now() -> str:
+    return datetime.now(UTC).replace(microsecond=0).isoformat()
+
+
+def _difficulty_from_gold(value: Any) -> str | None:
+    if not isinstance(value, (int, float)):
+        return None
+    if value <= 2:
+        return "easy"
+    if value <= 3:
+        return "medium"
+    return "hard"
+
+
+def _bloom_value(value: Any) -> str | None:
+    mapping = {
+        "记忆": "remember",
+        "理解": "understand",
+        "应用": "apply",
+        "分析": "analyze",
+        "评价": "evaluate",
+        "创造": "create",
+    }
+    return mapping.get(value) if isinstance(value, str) else None
+
+
+class FrozenQuestionBank:
+    def __init__(self) -> None:
+        self.records = read_jsonl(QUESTION_FILE)
+        self.knowledge_points = read_jsonl(KNOWLEDGE_FILE)
+        self.gold = {row["id"]: row for row in read_jsonl(GOLD_FILE)}
+        self.seed_by_id = {row["id"]: row for row in read_jsonl(SEED_FILE)}
+        self.misconception_by_id = {
+            row["tag_id"]: row for row in read_jsonl(MISCONCEPTION_FILE)
+        }
+        self.by_id = {row["id"]: row for row in self.records}
+        self.kp_by_id = {row["kp_id"]: row for row in self.knowledge_points}
+
+    def _question_type(self, record: dict[str, Any]) -> str:
+        return record.get("question_type", "")
+
+    def _review_decision_text(self, decisions: dict[str, str], question_id: str) -> str | None:
+        return decisions.get(question_id)
+
+    def _images(self, record: dict[str, Any]) -> list[str]:
+        return [str(image) for image in record.get("images", []) if image]
+
+    def _images_available(self, record: dict[str, Any]) -> bool:
+        images = self._images(record)
+        if not images:
+            return True
+        return all((FROZEN_DIR / image).exists() for image in images)
+
+    def _kp_views(self, record: dict[str, Any]) -> list[KnowledgePointView]:
+        result: list[KnowledgePointView] = []
+        for knowledge_point in record.get("knowledge_points") or []:
+            kp_id = knowledge_point.get("kp_id") or ""
+            if not kp_id:
+                continue
+            result.append(
+                KnowledgePointView(
+                    kp_id=kp_id,
+                    kp_name=knowledge_point.get("kp_name")
+                    or self.kp_by_id.get(kp_id, {}).get("name", kp_id),
+                )
+            )
+        return result
+
+    def _difficulty(self, record: dict[str, Any]) -> str | None:
+        seed = self.seed_by_id.get(record["id"])
+        if seed and seed.get("difficulty_level"):
+            return seed["difficulty_level"]
+        gold = self.gold.get(record["id"], {})
+        return _difficulty_from_gold(gold.get("difficulty"))
+
+    def _bloom(self, record: dict[str, Any]) -> str | None:
+        seed = self.seed_by_id.get(record["id"])
+        if seed and seed.get("bloom_level"):
+            return seed["bloom_level"]
+        gold = self.gold.get(record["id"], {})
+        return _bloom_value(gold.get("bloom_level"))
+
+    def _misconception_views(self, record: dict[str, Any]):
+        from core.week2_models import MisconceptionTagView
+
+        seed = self.seed_by_id.get(record["id"])
+        if not seed or not seed.get("misconception_tag_id"):
+            return []
+        tag = self.misconception_by_id.get(seed["misconception_tag_id"], {})
+        return [
+            MisconceptionTagView(
+                tag_id=seed["misconception_tag_id"],
+                tag_name=seed.get("misconception_tag")
+                or tag.get("tag_name", seed["misconception_tag_id"]),
+            )
+        ]
+
+    def to_list_item(self, record: dict[str, Any], decisions: dict[str, str]) -> QuestionListItem:
+        images = self._images(record)
+        stem = record.get("stem_text") or ""
+        return QuestionListItem(
+            question_id=record["id"],
+            year=record["year"],
+            question_number=record["question_number"],
+            question_type=self._question_type(record),
+            subject=record["subject"],
+            stem_preview=stem if len(stem) <= 160 else f"{stem[:157]}...",
+            options=record.get("options") or [],
+            knowledge_points=self._kp_views(record),
+            tags=record.get("tags") or [],
+            difficulty=self._difficulty(record),
+            bloom_level=self._bloom(record),
+            difficulty_source=(self.seed_by_id.get(record["id"]) or {}).get("difficulty_source"),
+            bloom_level_source=(self.seed_by_id.get(record["id"]) or {}).get("bloom_level_source"),
+            misconception_tags=self._misconception_views(record),
+            seed_priority=(self.seed_by_id.get(record["id"]) or {}).get("seed_priority"),
+            review_status=record.get("review_status") or "unknown",
+            review_decision=self._review_decision_text(decisions, record["id"]),
+            has_images=bool(images),
+            image_count=len(images),
+            images_available=self._images_available(record),
+            blind_test=record.get("year") == 2026,
+            answer_available=bool(record.get("answer_available")),
+        )
+
+    def to_detail(self, record: dict[str, Any], decisions: dict[str, str]) -> QuestionDetail:
+        item = self.to_list_item(record, decisions)
+        return QuestionDetail(
+            **item.model_dump(),
+            stem_text=record.get("stem_text") or "",
+            answer=str(record.get("answer") or ""),
+            explanation_text=record.get("explanation_text") or "",
+            images=self._images(record),
+            shared_context_id=record.get("shared_context_id") or "",
+        )
+
+    def get(self, question_id: str) -> dict[str, Any] | None:
+        return self.by_id.get(question_id)
+
+    def _normalize_type_filter(self, value: str | None) -> str | None:
+        if not value:
+            return None
+        return {
+            "multiple_choice": "单选题",
+            "short_answer": "综合应用题",
+            "programming": "综合应用题",
+        }.get(value, value)
+
+    def _matches(
+        self,
+        record: dict[str, Any],
+        *,
+        subject: str | None = None,
+        question_type: str | None = None,
+        year_from: int | None = None,
+        year_to: int | None = None,
+        knowledge_point: str | None = None,
+        search: str | None = None,
+        review_status: str | None = None,
+        has_images: bool | None = None,
+        difficulty: str | None = None,
+        include_blind_test: bool = True,
+    ) -> bool:
+        if not include_blind_test and record.get("year") == 2026:
+            return False
+        if subject and record.get("subject") != subject:
+            return False
+        normalized_type = self._normalize_type_filter(question_type)
+        if normalized_type and self._question_type(record) != normalized_type:
+            return False
+        if year_from is not None and record.get("year", 0) < year_from:
+            return False
+        if year_to is not None and record.get("year", 0) > year_to:
+            return False
+        if review_status and record.get("review_status") != review_status:
+            return False
+        if has_images is not None and bool(self._images(record)) is not has_images:
+            return False
+        if difficulty and self._difficulty(record) != difficulty:
+            return False
+        if knowledge_point:
+            kp_ids = set(record.get("knowledge_point_ids") or [])
+            kp_names = {item.get("kp_name") for item in record.get("knowledge_points") or []}
+            if knowledge_point not in kp_ids and knowledge_point not in kp_names:
+                return False
+        if search:
+            haystack = " ".join(
+                [
+                    record.get("stem_text") or "",
+                    record.get("subject") or "",
+                    " ".join(record.get("tags") or []),
+                    " ".join(
+                        item.get("kp_name") or ""
+                        for item in record.get("knowledge_points") or []
+                    ),
+                ]
+            ).lower()
+            if search.lower() not in haystack:
+                return False
+        return True
+
+    def list_questions(
+        self,
+        *,
+        page: int,
+        page_size: int,
+        subject: str | None = None,
+        question_type: str | None = None,
+        year_from: int | None = None,
+        year_to: int | None = None,
+        knowledge_point: str | None = None,
+        search: str | None = None,
+        review_status: str | None = None,
+        has_images: bool | None = None,
+        difficulty: str | None = None,
+        sort: str = "year_desc",
+        decisions: dict[str, str] | None = None,
+    ) -> tuple[list[QuestionListItem], int, dict[str, Any]]:
+        decisions = decisions or {}
+        rows = [
+            record
+            for record in self.records
+            if self._matches(
+                record,
+                subject=subject,
+                question_type=question_type,
+                year_from=year_from,
+                year_to=year_to,
+                knowledge_point=knowledge_point,
+                search=search,
+                review_status=review_status,
+                has_images=has_images,
+                difficulty=difficulty,
+            )
+        ]
+        reverse = sort.endswith("_desc")
+        if sort.startswith("year"):
+            rows.sort(key=lambda row: (row["year"], row["question_number"]), reverse=reverse)
+        elif sort.startswith("subject"):
+            rows.sort(key=lambda row: (row["subject"], row["year"], row["question_number"]), reverse=reverse)
+        elif sort.startswith("review"):
+            rows.sort(key=lambda row: (decisions.get(row["id"], row["review_status"]),), reverse=reverse)
+        else:
+            rows.sort(key=lambda row: (row["year"], row["question_number"]), reverse=True)
+
+        total = len(rows)
+        start = (page - 1) * page_size
+        items = [self.to_list_item(row, decisions) for row in rows[start : start + page_size]]
+        stats = {
+            "filtered_total": total,
+            "dataset_total": len(self.records),
+            "blind_test_total": sum(row["year"] == 2026 for row in self.records),
+            "image_gap_total": sum(
+                bool(self._images(row)) and not self._images_available(row)
+                for row in self.records
+            ),
+            "difficulty_metadata_total": sum(self._difficulty(row) is not None for row in self.records),
+        }
+        return items, total, stats
+
+    def facets(self, decisions: dict[str, str] | None = None) -> QuestionFacets:
+        return QuestionFacets(
+            subjects=dict(Counter(row["subject"] for row in self.records)),
+            question_types=dict(Counter(self._question_type(row) for row in self.records)),
+            years={str(year): count for year, count in sorted(Counter(row["year"] for row in self.records).items())},
+            review_statuses=dict(Counter(row.get("review_status", "unknown") for row in self.records)),
+            knowledge_points=[
+                KnowledgePointView(kp_id=row["kp_id"], kp_name=row["name"])
+                for row in sorted(self.knowledge_points, key=lambda item: item["kp_id"])
+            ],
+            misconception_tags=[
+                {
+                    "tag_id": row["tag_id"],
+                    "tag_name": row["tag_name"],
+                }
+                for row in sorted(
+                    self.misconception_by_id.values(),
+                    key=lambda item: item["tag_id"],
+                )
+            ],
+        )
+
+    def select_for_generation(
+        self,
+        constraints: "GenerationConstraints",
+        decisions: dict[str, str],
+    ) -> list[QuestionDetail]:
+        from core.week2_models import GenerationConstraints
+        from app.rag_service import rag_search
+
+        seed_records = [self.by_id[question_id] for question_id in self.seed_by_id if question_id in self.by_id]
+        rows = [
+            record
+            for record in seed_records
+            if self._matches(
+                record,
+                subject=constraints.subject,
+                question_type=",".join(constraints.question_types) if len(constraints.question_types) == 1 else None,
+                year_from=constraints.year_from,
+                year_to=constraints.year_to,
+                knowledge_point=constraints.knowledge_points[0] if len(constraints.knowledge_points) == 1 else None,
+                difficulty=constraints.difficulty,
+                include_blind_test=constraints.include_blind_test,
+            )
+            and record.get("question_type") in constraints.question_types
+            and (
+                not constraints.knowledge_points
+                or bool(set(record.get("knowledge_point_ids") or []) & set(constraints.knowledge_points))
+                or any(
+                    item.get("kp_name") in constraints.knowledge_points
+                    for item in record.get("knowledge_points") or []
+                )
+            )
+            and (
+                not constraints.misconception_tag_ids
+                or (
+                    self.seed_by_id.get(record["id"], {}).get("misconception_tag_id")
+                    in constraints.misconception_tag_ids
+                )
+            )
+        ]
+        kp_names = [
+            self.kp_by_id[kp_id]["name"]
+            for kp_id in constraints.knowledge_points
+            if kp_id in self.kp_by_id
+        ]
+        tag_names = [
+            self.misconception_by_id[tag_id]["tag_name"]
+            for tag_id in constraints.misconception_tag_ids
+            if tag_id in self.misconception_by_id
+        ]
+        query = " ".join(kp_names + tag_names)
+        _, retrieved = rag_search.search(
+            query,
+            top=max(constraints.count, len(rows)),
+            subject=constraints.subject,
+            kp_ids=set(constraints.knowledge_points),
+            difficulty=constraints.difficulty,
+            misconception_tag_ids=set(constraints.misconception_tag_ids),
+        )
+        score_by_id = {item["question_id"]: item["score"] for item in retrieved}
+        rows.sort(
+            key=lambda record: (
+                score_by_id.get(record["id"], -1),
+                self.seed_by_id.get(record["id"], {}).get("seed_priority", "P9"),
+                record["year"],
+            ),
+            reverse=True,
+        )
+        rows = rows[: constraints.count]
+        return [self.to_detail(row, decisions) for row in rows]
+
+    @staticmethod
+    def allocate_counts(total: int, ratios: dict[str, float], allowed: Iterable[str]) -> dict[str, int]:
+        allowed_keys = [key for key in ratios if key in set(allowed)]
+        if not allowed_keys:
+            return {}
+        raw = {key: total * ratios[key] for key in allowed_keys}
+        result = {key: math.floor(value) for key, value in raw.items()}
+        remaining = total - sum(result.values())
+        for key in sorted(allowed_keys, key=lambda item: raw[item] - result[item], reverse=True)[:remaining]:
+            result[key] += 1
+        return result
+
+    def compose(self, params: ComposeParameters, decisions: dict[str, str]) -> ComposeResult:
+        candidates = [
+            row
+            for row in self.records
+            if params.year_from <= row["year"] <= params.year_to
+            and (params.include_blind_test or row["year"] != 2026)
+        ]
+        subject_counts = self.allocate_counts(
+            params.question_count,
+            params.subject_ratios,
+            sorted({row["subject"] for row in candidates}),
+        )
+        type_counts = self.allocate_counts(
+            params.question_count,
+            params.question_type_ratios,
+            sorted({row["question_type"] for row in candidates}),
+        )
+        rng = random.Random(params.seed)
+        selected: list[dict[str, Any]] = []
+        selected_ids: set[str] = set()
+
+        subject_remaining = dict(subject_counts)
+        type_remaining = dict(type_counts)
+        requested_kps = set(params.knowledge_point_ids)
+        covered_kps: set[str] = set()
+        while len(selected) < params.question_count:
+            viable_pairs: list[tuple[int, str, str, int]] = []
+            for subject, remaining_subject in subject_remaining.items():
+                if remaining_subject <= 0:
+                    continue
+                for question_type, remaining_type in type_remaining.items():
+                    if remaining_type <= 0:
+                        continue
+                    available = sum(
+                        1
+                        for row in candidates
+                        if row["subject"] == subject
+                        and row["question_type"] == question_type
+                        and row["id"] not in selected_ids
+                    )
+                    if available:
+                        coverage_gain = len(
+                            requested_kps & {
+                                kp_id
+                                for row in candidates
+                                if row["subject"] == subject
+                                and row["question_type"] == question_type
+                                and row["id"] not in selected_ids
+                                for kp_id in row.get("knowledge_point_ids") or []
+                            }
+                            - covered_kps
+                        )
+                        viable_pairs.append(
+                            (
+                                min(remaining_subject, remaining_type) * 100
+                                + available
+                                + coverage_gain * 1_000_000,
+                                subject,
+                                question_type,
+                                coverage_gain,
+                            )
+                        )
+            if not viable_pairs:
+                break
+            _, subject, question_type, coverage_gain = max(viable_pairs)
+            pool = [
+                row
+                for row in candidates
+                if row["subject"] == subject
+                and row["question_type"] == question_type
+                and row["id"] not in selected_ids
+            ]
+            if coverage_gain:
+                coverage_pool = [
+                    row
+                    for row in pool
+                    if set(row.get("knowledge_point_ids") or []) & (requested_kps - covered_kps)
+                ]
+                if coverage_pool:
+                    pool = coverage_pool
+            record = rng.choice(pool)
+            selected.append(record)
+            selected_ids.add(record["id"])
+            covered_kps.update(record.get("knowledge_point_ids") or [])
+            subject_remaining[subject] -= 1
+            type_remaining[question_type] -= 1
+
+        for record in candidates:
+            if len(selected) >= params.question_count:
+                break
+            if record["id"] in selected_ids:
+                continue
+            selected.append(record)
+            selected_ids.add(record["id"])
+
+        selected_items = [self.to_list_item(row, decisions) for row in selected]
+        actual_subjects = dict(Counter(row["subject"] for row in selected))
+        actual_types = dict(Counter(row["question_type"] for row in selected))
+        covered = {
+            kp_id
+            for row in selected
+            for kp_id in row.get("knowledge_point_ids") or []
+        }
+        requested_covered = covered & requested_kps
+        coverage_rate = (
+            len(requested_covered) / len(requested_kps)
+            if requested_kps
+            else (1.0 if selected else 0.0)
+        )
+        score_per_type = params.score_per_type
+        actual_score = sum(score_per_type.get(row["question_type"], 2) for row in selected)
+        calibrated = [self._difficulty(row) for row in selected if self._difficulty(row)]
+        calibration_rate = len(calibrated) / len(selected) if selected else 0.0
+        calibrated_distribution = dict(Counter(calibrated))
+
+        checks = [
+            ConstraintCheck(
+                name="题量",
+                expected=params.question_count,
+                actual=len(selected),
+                passed=len(selected) == params.question_count,
+                message="题量满足要求" if len(selected) == params.question_count else "候选题目不足",
+            ),
+            ConstraintCheck(
+                name="总分",
+                expected=params.total_score,
+                actual=actual_score,
+                passed=abs(actual_score - params.total_score) < 0.01,
+                message=(
+                    "按当前题型分值计算与目标一致"
+                    if abs(actual_score - params.total_score) < 0.01
+                    else "按当前题型分值计算与目标不一致，需调整题量或分值"
+                ),
+            ),
+            ConstraintCheck(
+                name="四科分布",
+                expected=subject_counts,
+                actual=actual_subjects,
+                passed=all(actual_subjects.get(key, 0) >= value for key, value in subject_counts.items()),
+                message="按目标比例抽题",
+            ),
+            ConstraintCheck(
+                name="题型分布",
+                expected=type_counts,
+                actual=actual_types,
+                passed=all(actual_types.get(key, 0) >= value for key, value in type_counts.items()),
+                message="按目标比例抽题",
+            ),
+            ConstraintCheck(
+                name="知识点覆盖",
+                expected=sorted(requested_kps),
+                actual=sorted(requested_covered),
+                passed=coverage_rate >= 0.9 if requested_kps else True,
+                message="覆盖率达到目标" if coverage_rate >= 0.9 or not requested_kps else "存在未覆盖知识点",
+            ),
+            ConstraintCheck(
+                name="难度分布",
+                expected=params.difficulty_distribution,
+                actual={
+                    "calibrated_distribution": calibrated_distribution,
+                    "calibrated_count": len(calibrated),
+                    "calibrated_rate": round(calibration_rate, 4),
+                },
+                passed=calibration_rate >= 0.9,
+                message=(
+                    "已校准题目足以检查难度分布"
+                    if calibration_rate >= 0.9
+                    else "大部分题没有逐题难度元数据，暂不能验证目标难度分布"
+                ),
+            ),
+        ]
+
+        return ComposeResult(
+            paper_id=f"paper-{datetime.now(UTC).strftime('%Y%m%d%H%M%S%f')}",
+            paper_title=params.paper_title,
+            total_score_requested=params.total_score,
+            total_score_actual=float(actual_score),
+            question_count_requested=params.question_count,
+            question_count_actual=len(selected),
+            selected_items=selected_items,
+            actual_subject_distribution=actual_subjects,
+            actual_type_distribution=actual_types,
+            knowledge_coverage=sorted(covered),
+            coverage_rate=round(coverage_rate, 4),
+            constraint_report=checks,
+            notes=[
+                f"比例口径：{params.ratio_basis}",
+                "题目分值为各题型默认值，冻结题库未提供逐题分值。",
+                "难度筛选仅对 Gold v2 的 50 道题有可靠元数据；其余题目标记为未校准。",
+                "图片资源目录当前未随冻结数据提供，含图题在页面显示缺图告警。",
+            ],
+            created_at=utc_now(),
+        )
+
+
+question_bank = FrozenQuestionBank()

@@ -1,0 +1,473 @@
+const state = {
+  page: 1,
+  pageSize: 20,
+  pages: 1,
+  facets: null,
+  lastPaper: null
+};
+
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[char]);
+}
+
+function toast(message, isError = false) {
+  const el = $("#toast");
+  el.textContent = message;
+  el.style.background = isError ? "#7d302c" : "#172a32";
+  el.classList.add("show");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => el.classList.remove("show"), 3200);
+}
+
+async function api(path, options = {}) {
+  const response = await fetch(path, options);
+  let payload;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new Error(`HTTP ${response.status}：后端返回了非 JSON 内容`);
+  }
+  if (!response.ok) {
+    throw new Error(payload.detail ? JSON.stringify(payload.detail) : `HTTP ${response.status}`);
+  }
+  if (typeof payload.success !== "boolean") {
+    throw new Error("响应不符合 BaseResponse 契约");
+  }
+  if (!payload.success && !options.allowFailure) {
+    throw new Error(payload.msg || "请求失败");
+  }
+  return payload;
+}
+
+function showPage(pageId, updateHash = true) {
+  $$(".page").forEach(page => page.classList.toggle("active", page.id === pageId));
+  $$(".nav").forEach(button => button.classList.toggle("active", button.dataset.page === pageId));
+  if (updateHash && location.hash !== `#${pageId}`) {
+    history.replaceState(null, "", `#${pageId}`);
+  }
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  if (pageId === "review") loadPendingReviews();
+}
+
+window.addEventListener("hashchange", () => {
+  const pageId = location.hash.slice(1);
+  if ($(`#${pageId}.page`)) showPage(pageId, false);
+});
+
+document.addEventListener("click", event => {
+  const go = event.target.closest("[data-go]");
+  if (go) showPage(go.dataset.go);
+  const nav = event.target.closest("[data-page]");
+  if (nav) showPage(nav.dataset.page);
+});
+
+async function loadHealth() {
+  try {
+    const payload = await api("/health");
+    const data = payload.data;
+    $("#api-status").className = "pill success";
+    $("#api-status").textContent = "后端已连接";
+    $("#dashboard-stats").innerHTML = [
+      ["主题库", data.dataset_questions, "可浏览冻结题"],
+      ["生成种子", data.seed_questions, "增强单选种子题"],
+      ["误解标签", data.misconception_tags, "与知识点对齐"],
+      ["官方蓝图", data.blueprints, "可选题卷结构"]
+    ].map(([label, value, note]) => `
+      <article class="stat"><span>${label}</span><strong>${value}</strong><small>${note}</small></article>
+    `).join("");
+    $("#health-details").innerHTML = `
+      <div class="health-row"><span>难度元数据</span><strong>${data.difficulty_metadata_total} 题</strong></div>
+      <div class="health-row"><span>RAG 语料</span><strong>${data.rag_corpus_chunks} 条</strong></div>
+      <div class="health-row"><span>已审核</span><strong>${data.reviewed_questions} 题</strong></div>
+      <div class="health-row"><span>含图题缺资源</span><strong>${data.image_gap_total} 题</strong></div>
+      <div class="health-row"><span>2026 Blind Test</span><strong>${data.blind_test_total} 题</strong></div>
+      <div class="error-box">冻结目录当前没有 images/ 资源，含图题会显示缺图告警。</div>
+    `;
+  } catch (error) {
+    $("#api-status").className = "pill error";
+    $("#api-status").textContent = "后端连接失败";
+    $("#health-details").innerHTML = `<div class="error-box">${escapeHtml(error.message)}</div>`;
+  }
+}
+
+async function loadFacets() {
+  const payload = await api("/api/questions/facets");
+  state.facets = payload.data;
+  const subjects = Object.keys(state.facets.subjects);
+  $("#filter-subject").insertAdjacentHTML("beforeend", subjects.map(value => `<option>${escapeHtml(value)}</option>`).join(""));
+  $("#gen-subject").insertAdjacentHTML("beforeend", subjects.map(value => `<option>${escapeHtml(value)}</option>`).join(""));
+  $("#filter-type").insertAdjacentHTML("beforeend", Object.keys(state.facets.question_types).map(value => `<option>${escapeHtml(value)}</option>`).join(""));
+  $("#filter-year").insertAdjacentHTML("beforeend", Object.keys(state.facets.years).sort((a, b) => b - a).map(value => `<option>${value}</option>`).join(""));
+  $("#misconception-options").innerHTML = (state.facets.misconception_tags || [])
+    .map(tag => `<option value="${escapeHtml(tag.tag_id)}">${escapeHtml(tag.tag_name)}</option>`)
+    .join("");
+}
+
+async function loadBlueprints() {
+  const payload = await api("/api/blueprints");
+  state.blueprints = payload.data;
+  $("#compose-blueprint").insertAdjacentHTML(
+    "beforeend",
+    payload.data.map(item => {
+      const label = item.scope === "year_overall"
+        ? `${item.year} 年整卷 · ${item.question_count} 题`
+        : item.scope === "subject_overall"
+          ? `${item.subject}总览 · ${item.question_count} 题`
+          : `${item.subject} ${item.year} · ${item.question_count} 题`;
+      return `<option value="${escapeHtml(item.blueprint_id)}">${escapeHtml(label)}</option>`;
+    }).join("")
+  );
+}
+
+function questionMeta(item) {
+  return `
+    <div class="meta">
+      <span>${escapeHtml(item.subject)}</span>
+      <span>${item.year}-${String(item.question_number).padStart(3, "0")}</span>
+      <span>${escapeHtml(item.question_type)}</span>
+      ${item.knowledge_points.map(kp => `<span>${escapeHtml(kp.kp_id)} ${escapeHtml(kp.kp_name)}</span>`).join("")}
+      ${(item.misconception_tags || []).map(tag => `<span>${escapeHtml(tag.tag_id)} ${escapeHtml(tag.tag_name)}</span>`).join("")}
+      ${item.difficulty ? `<span>${escapeHtml(item.difficulty)}</span>` : `<span class="warn">难度未校准</span>`}
+      ${item.seed_priority ? `<span class="good">种子 ${escapeHtml(item.seed_priority)}</span>` : ""}
+      ${item.blind_test ? `<span class="warn">Blind Test</span>` : ""}
+      ${item.review_decision ? `<span class="good">审核：${escapeHtml(item.review_decision)}</span>` : ""}
+      ${item.has_images ? `<span class="${item.images_available ? "" : "warn"}">${item.images_available ? "含图" : "缺图"}</span>` : ""}
+    </div>
+  `;
+}
+
+function renderQuestionDetail(item) {
+  return `
+    <pre>${escapeHtml(item.stem_text)}</pre>
+    ${item.options.length ? `
+      <div class="options-grid">
+        ${item.options.map(option => `
+          <div class="option-box">
+            <b>${escapeHtml(option.label)}.</b>
+            ${escapeHtml(option.text)}
+          </div>
+        `).join("")}
+      </div>
+    ` : `<p><b>题型：</b>综合应用题，无选项</p>`}
+    <p><b>答案：</b>${escapeHtml(item.answer)}</p>
+    <p><b>解析：</b>${escapeHtml(item.explanation_text)}</p>
+    <p><b>知识点：</b>${item.knowledge_points.map(kp => `${escapeHtml(kp.kp_id)} ${escapeHtml(kp.kp_name)}`).join("；") || "未标注"}</p>
+    <p><b>标签：</b>${item.tags.map(escapeHtml).join("；") || "无"}</p>
+    ${item.images.length ? `<div class="error-box">图片资源缺失：${escapeHtml(item.images.join(", "))}</div>` : ""}
+  `;
+}
+
+async function loadQuestionDetail(questionId, panel) {
+  if (panel.dataset.loaded === "true") return;
+  panel.innerHTML = `<div class="empty-state">正在加载完整题目…</div>`;
+  const payload = await api(`/api/questions/${encodeURIComponent(questionId)}`);
+  panel.innerHTML = renderQuestionDetail(payload.data);
+  panel.dataset.loaded = "true";
+}
+
+async function loadQuestions(page = state.page) {
+  state.page = page;
+  const params = new URLSearchParams({
+    page: state.page,
+    page_size: state.pageSize,
+    sort: "year_desc"
+  });
+  const mapping = [
+    ["filter-search", "search"], ["filter-subject", "subject"], ["filter-type", "question_type"],
+    ["filter-year", "year_from"], ["filter-review", "review_status"], ["filter-images", "has_images"]
+  ];
+  for (const [id, key] of mapping) {
+    const value = $(`#${id}`).value.trim();
+    if (value) {
+      params.set(key, value);
+      if (id === "filter-year") params.set("year_to", value);
+    }
+  }
+  const payload = await api(`/api/questions?${params}`);
+  const data = payload.data;
+  state.pages = data.pages;
+  $("#question-meta").textContent = `共 ${data.total} 题 · 第 ${data.page}/${Math.max(data.pages, 1)} 页 · ${data.stats.image_gap_total} 道含图题缺资源`;
+  $("#page-label").textContent = `${data.page} / ${Math.max(data.pages, 1)}`;
+  $("#prev-page").disabled = data.page <= 1;
+  $("#next-page").disabled = data.page >= data.pages;
+  $("#question-list").innerHTML = data.items.length ? data.items.map(item => `
+    <article class="question-item ${item.blind_test ? "blind" : ""}" data-question-id="${escapeHtml(item.question_id)}">
+      ${questionMeta(item)}
+      <h3>${escapeHtml(item.stem_preview)}</h3>
+      <div class="question-actions">
+        <button class="btn small" type="button" data-detail="${escapeHtml(item.question_id)}">查看详情</button>
+        <button class="btn small" type="button" data-review="${escapeHtml(item.question_id)}">审核</button>
+      </div>
+      <div class="detail-panel" hidden></div>
+    </article>
+  `).join("") : `<div class="empty-state">没有符合筛选条件的题目。</div>`;
+}
+
+document.addEventListener("click", async event => {
+  const detailButton = event.target.closest("[data-detail]");
+  if (detailButton) {
+    const card = detailButton.closest(".question-item");
+    const panel = $(".detail-panel", card);
+    panel.hidden = !panel.hidden;
+    if (!panel.dataset.loaded) {
+      try {
+        await loadQuestionDetail(detailButton.dataset.detail, panel);
+      } catch (error) {
+        panel.innerHTML = `<div class="error-box">${escapeHtml(error.message)}</div>`;
+      }
+    }
+  }
+  const reviewButton = event.target.closest("[data-review]");
+  if (reviewButton) {
+    showPage("review");
+    toast(`题目 ${reviewButton.dataset.review} 已加入待审核队列`);
+  }
+});
+
+$("#question-filters").addEventListener("submit", event => {
+  event.preventDefault();
+  loadQuestions(1).catch(error => toast(error.message, true));
+});
+$("#prev-page").addEventListener("click", () => loadQuestions(state.page - 1).catch(error => toast(error.message, true)));
+$("#next-page").addEventListener("click", () => loadQuestions(state.page + 1).catch(error => toast(error.message, true)));
+$("#refresh-questions").addEventListener("click", () => loadQuestions(1).catch(error => toast(error.message, true)));
+
+$("#upload-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const file = $("#exam-file").files[0];
+  if (!file) return;
+  const form = new FormData();
+  form.append("file", file);
+  form.append("subject", $("#upload-subject").value);
+  $("#upload-state").className = "pill warning";
+  $("#upload-state").textContent = "上传中";
+  try {
+    const payload = await api("/api/exams/upload", { method: "POST", body: form });
+    const data = payload.data;
+    $("#upload-state").className = "pill success";
+    $("#upload-state").textContent = "已保存";
+    $("#upload-result").innerHTML = `
+      <div class="health-row"><span>原文件</span><strong>${escapeHtml(data.original_name)}</strong></div>
+      <div class="health-row"><span>大小</span><strong>${(data.size_bytes / 1024).toFixed(1)} KB</strong></div>
+      <div class="health-row"><span>上传 ID</span><strong>${escapeHtml(data.upload_id)}</strong></div>
+      <div class="error-box">${escapeHtml(data.message)}</div>
+    `;
+    toast("文件已保存到本地运行目录");
+  } catch (error) {
+    $("#upload-state").className = "pill error";
+    $("#upload-state").textContent = "上传失败";
+    $("#upload-result").innerHTML = `<div class="error-box">${escapeHtml(error.message)}</div>`;
+  }
+});
+
+$("#generate-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  $("#generation-state").className = "pill warning";
+  $("#generation-state").textContent = "生成中";
+  const knowledge = $("#gen-knowledge").value.split(/[,，\s]+/).filter(Boolean);
+  const misconceptionTags = $("#gen-misconception").value.split(/[,，\s]+/).filter(Boolean);
+  const body = {
+    subject: $("#gen-subject").value || null,
+    question_types: [$("#gen-type").value],
+    knowledge_points: knowledge,
+    misconception_tag_ids: misconceptionTags,
+    difficulty: $("#gen-difficulty").value || null,
+    year_from: Number($("#gen-year-from").value),
+    year_to: Number($("#gen-year-to").value),
+    count: Number($("#gen-count").value),
+    include_blind_test: $("#gen-blind").checked,
+    seed: 2026
+  };
+  try {
+    const payload = await api("/api/generation/request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      allowFailure: true
+    });
+    const data = payload.data;
+    $("#generation-state").className = payload.success ? "pill success" : "pill error";
+    $("#generation-state").textContent = payload.success ? `${data.selected_count} 道` : "无结果";
+    $("#generation-result").innerHTML = `
+      <div class="result-card">
+        <div class="error-box">${escapeHtml(data.note)}</div>
+        <div class="health-row"><span>任务 ID</span><strong>${escapeHtml(data.job_id)}</strong></div>
+        <div class="health-row"><span>检索模式</span><strong>${escapeHtml(data.retrieval_mode)}</strong></div>
+        <div class="health-row"><span>检索条件</span><strong>${escapeHtml(data.retrieval_query || "元数据筛选")}</strong></div>
+        <div class="result-list">${data.items.map(item => `<article>${questionMeta(item)}<b>${escapeHtml(item.stem_preview)}</b></article>`).join("")}</div>
+      </div>
+    `;
+  } catch (error) {
+    $("#generation-state").className = "pill error";
+    $("#generation-state").textContent = "失败";
+    $("#generation-result").innerHTML = `<div class="error-box">${escapeHtml(error.message)}</div>`;
+  }
+});
+
+async function loadPendingReviews() {
+  $("#review-meta").textContent = "正在加载审核队列…";
+  try {
+    const payload = await api("/api/reviews/pending?page=1&page_size=20");
+    const data = payload.data;
+    $("#review-meta").textContent = `待审核 ${data.total} 题（显示前 ${data.items.length} 题）`;
+    $("#review-list").innerHTML = data.items.map(item => `
+      <article class="question-item">
+        ${questionMeta(item)}
+        <h3>${escapeHtml(item.stem_preview)}</h3>
+        <div class="question-actions">
+          <button class="btn small" data-review-detail="${escapeHtml(item.question_id)}">展开全题</button>
+          <button class="btn small green" data-decision="approve" data-id="${escapeHtml(item.question_id)}">通过</button>
+          <button class="btn small" data-decision="return" data-id="${escapeHtml(item.question_id)}">退回修改</button>
+          <button class="btn small danger" data-decision="reject" data-id="${escapeHtml(item.question_id)}">拒绝</button>
+        </div>
+        <div class="detail-panel" hidden></div>
+      </article>
+    `).join("");
+  } catch (error) {
+    $("#review-list").innerHTML = `<div class="error-box">${escapeHtml(error.message)}</div>`;
+  }
+}
+
+document.addEventListener("click", async event => {
+  const button = event.target.closest("[data-decision]");
+  if (!button) return;
+  const decision = button.dataset.decision;
+  const reason = decision === "approve" ? "" : prompt("请输入拒绝或退回原因");
+  if (decision !== "approve" && !reason) return;
+  try {
+    await api(`/api/questions/${encodeURIComponent(button.dataset.id)}/review`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ decision, reason_code: decision === "approve" ? null : "teacher_review", comment: reason || null, reviewer: "陈星洁" })
+    });
+    toast("审核结果已保存");
+    loadPendingReviews();
+    loadHealth();
+  } catch (error) {
+    toast(error.message, true);
+  }
+});
+
+$("#refresh-review").addEventListener("click", loadPendingReviews);
+
+$("#compose-blueprint").addEventListener("change", event => {
+  const blueprint = (state.blueprints || []).find(item => item.blueprint_id === event.target.value);
+  if (!blueprint) return;
+  const exam = blueprint.exam_blueprint;
+  $("#paper-title").value = exam.exam_title || "408 个性化模考卷";
+  $("#paper-count").value = blueprint.question_count;
+  const typeRatios = exam.question_type_ratio || {};
+  $("#type-single").value = Number(typeRatios.multiple_choice || 0).toFixed(2);
+  $("#type-comprehensive").value = Number(typeRatios.short_answer || 0).toFixed(2);
+  const difficulties = exam.difficulty_distribution || {};
+  $("#difficulty-easy").value = Number(difficulties.easy || 0).toFixed(2);
+  $("#difficulty-medium").value = Number(difficulties.medium || 0).toFixed(2);
+  $("#difficulty-hard").value = Number(difficulties.hard || 0).toFixed(2);
+  if (blueprint.year) {
+    $("#paper-year-from").value = blueprint.year;
+    $("#paper-year-to").value = blueprint.year;
+  }
+});
+
+$("#compose-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  $("#compose-state").className = "pill warning";
+  $("#compose-state").textContent = "组卷中";
+  const body = {
+    blueprint_id: $("#compose-blueprint").value || null,
+    paper_title: $("#paper-title").value,
+    total_score: Number($("#paper-score").value),
+    question_count: Number($("#paper-count").value),
+    subject_ratios: {
+      "数据结构": Number($("#ratio-ds").value),
+      "计算机组成原理": Number($("#ratio-co").value),
+      "操作系统": Number($("#ratio-os").value),
+      "计算机网络": Number($("#ratio-cn").value)
+    },
+    question_type_ratios: {
+      "单选题": Number($("#type-single").value),
+      "综合应用题": Number($("#type-comprehensive").value)
+    },
+    difficulty_distribution: {
+      easy: Number($("#difficulty-easy").value),
+      medium: Number($("#difficulty-medium").value),
+      hard: Number($("#difficulty-hard").value)
+    },
+    knowledge_point_ids: $("#compose-knowledge").value.split(/[,，\s]+/).filter(Boolean),
+    year_from: Number($("#paper-year-from").value),
+    year_to: Number($("#paper-year-to").value),
+    ratio_basis: $("#ratio-basis").value,
+    time_limit: Number($("#paper-time").value),
+    include_blind_test: $("#compose-blind").checked,
+    seed: 2026
+  };
+  try {
+    const payload = await api("/api/paper/compose-preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      allowFailure: true
+    });
+    state.lastPaper = payload.data;
+    $("#compose-state").className = payload.success ? "pill success" : "pill warning";
+    $("#compose-state").textContent = payload.success ? "完成" : "有冲突";
+    $("#compose-result").innerHTML = `
+      <div class="result-card">
+        <div class="health-row"><span>试卷 ID</span><strong>${escapeHtml(payload.data.paper_id)}</strong></div>
+        <div class="health-row"><span>题量 / 实际得分</span><strong>${payload.data.question_count_actual} / ${payload.data.total_score_actual}</strong></div>
+        <div>${payload.data.constraint_report.map(item => `
+          <div class="constraint-row"><span>${escapeHtml(item.name)}</span><span>${escapeHtml(item.message)}</span><span class="pill ${item.passed ? "success" : "warning"}">${item.passed ? "通过" : "未满足"}</span></div>
+        `).join("")}</div>
+        <div class="result-list">${payload.data.selected_items.slice(0, 10).map(item => `<article>${questionMeta(item)}<b>${escapeHtml(item.stem_preview)}</b></article>`).join("")}</div>
+        <button class="btn primary" id="reserve-export" type="button">预留导出任务</button>
+      </div>
+    `;
+  } catch (error) {
+    $("#compose-state").className = "pill error";
+    $("#compose-state").textContent = "失败";
+    $("#compose-result").innerHTML = `<div class="error-box">${escapeHtml(error.message)}</div>`;
+  }
+});
+
+document.addEventListener("click", async event => {
+  const button = event.target.closest("[data-review-detail]");
+  if (!button) return;
+  const card = button.closest(".question-item");
+  const panel = $(".detail-panel", card);
+  const willOpen = panel.hidden;
+  panel.hidden = !willOpen;
+  button.textContent = willOpen ? "收起全题" : "展开全题";
+  if (!willOpen) return;
+  try {
+    await loadQuestionDetail(button.dataset.reviewDetail, panel);
+  } catch (error) {
+    panel.innerHTML = `<div class="error-box">${escapeHtml(error.message)}</div>`;
+  }
+});
+
+document.addEventListener("click", async event => {
+  if (!event.target.closest("#reserve-export") || !state.lastPaper) return;
+  try {
+    const payload = await api("/api/papers/export", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ paper_id: state.lastPaper.paper_id, format: "pdf", include_answers: false, include_rubric: false })
+    });
+    toast(payload.msg);
+  } catch (error) {
+    toast(error.message, true);
+  }
+});
+
+Promise.all([loadHealth(), loadFacets(), loadBlueprints()])
+  .then(() => loadQuestions(1))
+  .then(() => {
+    const initialPage = location.hash.slice(1);
+    if (initialPage && $(`#${initialPage}.page`)) showPage(initialPage, false);
+  })
+  .catch(error => toast(error.message, true));
