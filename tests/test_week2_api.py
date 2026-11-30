@@ -201,6 +201,36 @@ def test_frozen_contract_generate_returns_mcquestion():
     assert set(response["data"][0]["options"]) == {"A", "B", "C", "D"}
 
 
+def test_fixed_validate_endpoint_uses_agent_pipeline():
+    response = client.post(
+        "/api/question/validate",
+        json={
+            "question": {
+                "question_id": "integration-validate-1",
+                "question_type": "multiple_choice",
+                "stem": "下列哪一种结构遵循先进先出原则？",
+                "options": {
+                    "A": "队列",
+                    "B": "栈",
+                    "C": "树",
+                    "D": "图"
+                },
+                "answer": "A",
+                "knowledge_point": "队列的定义与操作",
+                "difficulty": "easy",
+                "bloom_level": "understand",
+                "misconception_tag": "队列先进先出",
+                "analysis": "队列遵循先进先出原则。",
+                "source": "test"
+            }
+        },
+    ).json()
+    assert response["success"] is True
+    assert response["data"]["is_valid"] is True
+    assert response["data"]["schema_valid"] is True
+    assert response["data"]["answer_unique"] is True
+
+
 def test_frontend_is_served():
     response = client.get("/app/")
     assert response.status_code == 200

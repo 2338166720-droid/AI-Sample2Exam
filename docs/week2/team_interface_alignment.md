@@ -61,11 +61,11 @@ GitHub 分支：`feature/cxj-week2`
 | 路径 | 方法 | 请求/响应 | 当前状态 |
 |---|---|---|---|
 | `/health` | GET | `BaseResponse` | 已实现 |
-| `/api/exam/parse` | POST | `ParseExamRequest → ExamBlueprint` | 签名保留，解析待接入 |
-| `/api/question/generate` | POST | `GenerateQuestionRequest → List[MCQuestion]` | 已接增强种子题，单选兼容 |
-| `/api/question/validate` | POST | `ValidationReport` | 预留 |
-| `/api/question/calibrate` | POST | `List[DifficultyParams]` | 预留 |
-| `/api/paper/compose` | POST | `ComposePaperRequest → ExamPaper` | 签名保留，待统一扩展 |
+| `/api/exam/parse` | POST | `ParseExamRequest → ExamBlueprint` | Agent 骨架已接通，真实文件解析待接入 |
+| `/api/question/generate` | POST | `GenerateQuestionRequest → List[MCQuestion]` | QuestionAgent 骨架已接通 |
+| `/api/question/validate` | POST | `ValidationReport` | ValidateAgent 已接通基础校验 |
+| `/api/question/calibrate` | POST | `List[DifficultyParams]` | CalibrateAgent 骨架已接通 |
+| `/api/paper/compose` | POST | `ComposePaperRequest → ExamPaper` | ComposeAgent 骨架已接通 |
 
 ### 2.2 第二周附加接口
 
@@ -170,7 +170,7 @@ GitHub 分支：`feature/cxj-week2`
 - 89 套蓝图可选择；
 - RAG 查询“栈的定义与操作”Top 1 为 `KP-006`；
 - 默认 408 蓝图可生成 47 题、150 分；
-- 14 项接口与数据一致性测试通过。
+- 22 项接口、数据和 Agent 测试通过。
 
 ## 5. 仍需三方确认
 
@@ -191,5 +191,6 @@ GitHub 分支：`feature/cxj-week2`
 - 生成是“种子题 + RAG 排序”演示，不是 LLM 生成。
 - 文件上传只保存文件，没有真正解析。
 - 导出只创建预留任务。
+- 固定接口已接 Agent 骨架，但解析、出题、校准仍是模拟或基础算法。
 - 图片资源仍缺失。
 - 2026 Blind Test 默认不进入生成和组卷。

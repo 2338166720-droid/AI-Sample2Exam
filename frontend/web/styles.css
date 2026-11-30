@@ -200,6 +200,18 @@ legend { padding: 0 6px; }
 .dropzone p { margin: 10px 0 0; color: var(--muted); font-size: 12px; }
 .empty-state { color: var(--muted); font-size: 13px; line-height: 1.8; }
 .error-box { padding: 12px; border-left: 4px solid var(--red); background: var(--red-soft); color: #74322c; font-size: 13px; }
+.validation-box {
+  margin-top: 10px;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 12px;
+}
+.validation-box strong { margin-right: 8px; }
+.validation-box p { margin: 7px 0 0; color: var(--muted); }
+.validation-box ul { margin: 7px 0 0; padding-left: 18px; }
+.validation-box.valid { border-color: #9ccab5; background: var(--green-soft); }
+.validation-box.invalid { border-color: #e1b2ad; background: var(--red-soft); }
 
 .list-meta { margin: 8px 0 11px; color: var(--muted); font-size: 12px; }
 .question-list { display: grid; gap: 10px; }

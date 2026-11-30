@@ -77,7 +77,7 @@ GET /api/questions/facets
 | 需求 | 字段/行为 | 当前状态 |
 |---|---|---|
 | 待审核队列分页 | `page/page_size`、科目、题型 | 已实现 `/api/reviews/pending` |
-| 查看题目与验证证据 | 题干、选项、答案、知识点、验证报告 | 详情已实现；验证证据等待验证 Agent |
+| 查看题目与验证证据 | 题干、选项、答案、知识点、验证报告 | 详情已实现；验证 Agent 已接通基础校验 |
 | 审核决定 | `approve/reject/return` | 已实现 |
 | 拒绝/退回原因 | `reason_code` + 自由文本 | 已实现必填校验 |
 | 审核人及时间 | `reviewer/created_at` | 已保存到 SQLite |

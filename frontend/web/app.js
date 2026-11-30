@@ -3,7 +3,8 @@ const state = {
   pageSize: 20,
   pages: 1,
   facets: null,
-  lastPaper: null
+  lastPaper: null,
+  detailCache: {}
 };
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -159,6 +160,12 @@ function renderQuestionDetail(item) {
     <p><b>知识点：</b>${item.knowledge_points.map(kp => `${escapeHtml(kp.kp_id)} ${escapeHtml(kp.kp_name)}`).join("；") || "未标注"}</p>
     <p><b>标签：</b>${item.tags.map(escapeHtml).join("；") || "无"}</p>
     ${item.images.length ? `<div class="error-box">图片资源缺失：${escapeHtml(item.images.join(", "))}</div>` : ""}
+    ${item.options.length ? `
+      <div class="question-actions">
+        <button class="btn small" type="button" data-validate-question="${escapeHtml(item.question_id)}">运行自动验证</button>
+      </div>
+      <div class="validation-result" data-validation-result="${escapeHtml(item.question_id)}"></div>
+    ` : `<div class="empty-state">综合应用题暂不进入当前 MCQuestion 验证接口。</div>`}
   `;
 }
 
@@ -166,9 +173,60 @@ async function loadQuestionDetail(questionId, panel) {
   if (panel.dataset.loaded === "true") return;
   panel.innerHTML = `<div class="empty-state">正在加载完整题目…</div>`;
   const payload = await api(`/api/questions/${encodeURIComponent(questionId)}`);
+  state.detailCache[questionId] = payload.data;
   panel.innerHTML = renderQuestionDetail(payload.data);
   panel.dataset.loaded = "true";
 }
+
+document.addEventListener("click", async event => {
+  const button = event.target.closest("[data-validate-question]");
+  if (!button) return;
+  const questionId = button.dataset.validateQuestion;
+  const resultBox = document.querySelector(`[data-validation-result="${CSS.escape(questionId)}"]`);
+  let item = state.detailCache[questionId];
+  if (!item) {
+    const payload = await api(`/api/questions/${encodeURIComponent(questionId)}`);
+    item = payload.data;
+    state.detailCache[questionId] = item;
+  }
+  if (!item.options.length) return;
+  button.disabled = true;
+  button.textContent = "验证中…";
+  const question = {
+    question_id: item.question_id,
+    question_type: "multiple_choice",
+    stem: item.stem_text,
+    options: Object.fromEntries(item.options.map(option => [option.label, option.text])),
+    answer: item.answer,
+    knowledge_point: item.knowledge_points[0]?.kp_name || "未标注知识点",
+    difficulty: item.difficulty || "medium",
+    bloom_level: item.bloom_level || "understand",
+    misconception_tag: item.misconception_tags[0]?.tag_name || null,
+    analysis: item.explanation_text,
+    source: "frozen_408"
+  };
+  try {
+    const payload = await api("/api/question/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question })
+    });
+    const report = payload.data;
+    resultBox.innerHTML = `
+      <div class="validation-box ${report.is_valid ? "valid" : "invalid"}">
+        <strong>${report.is_valid ? "自动验证通过" : "自动验证未通过"}</strong>
+        <span>置信度 ${report.confidence_score}</span>
+        <p>Schema：${report.schema_valid ? "通过" : "失败"} · 答案唯一：${report.answer_unique ? "通过" : "失败"} · 重复检测：${report.semantic_duplicate ? "通过" : "失败"} · 知识点：${report.knowledge_match ? "通过" : "失败"}</p>
+        ${report.fail_reasons.length ? `<ul>${report.fail_reasons.map(reason => `<li>${escapeHtml(reason)}</li>`).join("")}</ul>` : ""}
+      </div>
+    `;
+  } catch (error) {
+    resultBox.innerHTML = `<div class="error-box">${escapeHtml(error.message)}</div>`;
+  } finally {
+    button.disabled = false;
+    button.textContent = "重新验证";
+  }
+});
 
 async function loadQuestions(page = state.page) {
   state.page = page;
