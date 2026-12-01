@@ -153,6 +153,10 @@ def test_compose_preview_and_export_reservation():
     assert composed["data"]["total_score_actual"] == 16
     paper_id = composed["data"]["paper_id"]
 
+    stored = client.get(f"/api/papers/{paper_id}").json()
+    assert stored["success"] is True
+    assert stored["data"]["paper_id"] == paper_id
+
     exported = client.post(
         "/api/papers/export",
         json={
@@ -229,6 +233,38 @@ def test_fixed_validate_endpoint_uses_agent_pipeline():
     assert response["data"]["is_valid"] is True
     assert response["data"]["schema_valid"] is True
     assert response["data"]["answer_unique"] is True
+
+    metrics = client.get("/api/metrics/dashboard").json()
+    assert metrics["success"] is True
+    assert metrics["data"]["validation_run_total"] >= 1
+    assert metrics["data"]["validation_pass_rate"] == 1.0
+
+
+def test_personalized_practice_persists_and_uses_weights():
+    response = client.post(
+        "/api/papers/personalized-preview",
+        json={
+            "student_id": "student-test",
+            "paper_title": "薄弱点测试卷",
+            "question_count": 10,
+            "total_score": 20,
+            "time_limit": 30,
+            "weak_knowledge_weights": {"KP-006": 0.9, "KP-019": 0.7},
+            "subject": "数据结构",
+            "only_approved": False,
+            "include_blind_test": False,
+            "seed": 9
+        },
+    ).json()
+    assert response["success"] is True
+    assert response["data"]["question_count_actual"] == 10
+    assert response["data"]["total_score_actual"] == 20
+    assert response["data"]["personalization_weights"] == {"KP-006": 0.9, "KP-019": 0.7}
+    assert response["data"]["coverage_rate"] > 0
+
+    papers = client.get("/api/papers").json()
+    assert papers["success"] is True
+    assert any(row["paper_id"] == response["data"]["paper_id"] for row in papers["data"])
 
 
 def test_frontend_is_served():

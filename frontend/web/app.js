@@ -16,6 +16,18 @@ function escapeHtml(value) {
   })[char]);
 }
 
+function parseWeightInput(value) {
+  const weights = {};
+  for (const part of value.split(/[,，\s]+/).filter(Boolean)) {
+    const [kpId, rawWeight] = part.split(/[=:]/);
+    const weight = Number(rawWeight);
+    if (kpId && Number.isFinite(weight)) {
+      weights[kpId.trim()] = Math.max(0, Math.min(1, weight));
+    }
+  }
+  return weights;
+}
+
 function toast(message, isError = false) {
   const el = $("#toast");
   el.textContent = message;
@@ -53,6 +65,7 @@ function showPage(pageId, updateHash = true) {
   }
   window.scrollTo({ top: 0, behavior: "smooth" });
   if (pageId === "review") loadPendingReviews();
+  if (pageId === "metrics") loadMetrics();
 }
 
 window.addEventListener("hashchange", () => {
@@ -357,7 +370,15 @@ $("#generate-form").addEventListener("submit", async event => {
         <div class="health-row"><span>任务 ID</span><strong>${escapeHtml(data.job_id)}</strong></div>
         <div class="health-row"><span>检索模式</span><strong>${escapeHtml(data.retrieval_mode)}</strong></div>
         <div class="health-row"><span>检索条件</span><strong>${escapeHtml(data.retrieval_query || "元数据筛选")}</strong></div>
-        <div class="result-list">${data.items.map(item => `<article>${questionMeta(item)}<b>${escapeHtml(item.stem_preview)}</b></article>`).join("")}</div>
+        <div class="result-list">${data.items.map(item => `
+          <article>
+            ${questionMeta(item)}
+            <b>${escapeHtml(item.stem_preview)}</b>
+            <div class="question-actions">
+              <button class="btn small" type="button" data-review="${escapeHtml(item.question_id)}">进入人工审核</button>
+            </div>
+          </article>
+        `).join("")}</div>
       </div>
     `;
   } catch (error) {
@@ -457,6 +478,9 @@ $("#compose-form").addEventListener("submit", async event => {
       hard: Number($("#difficulty-hard").value)
     },
     knowledge_point_ids: $("#compose-knowledge").value.split(/[,，\s]+/).filter(Boolean),
+    personalization_weights: parseWeightInput($("#personalization-weights").value),
+    only_approved: $("#compose-only-approved").checked,
+    question_pool_ids: [],
     year_from: Number($("#paper-year-from").value),
     year_to: Number($("#paper-year-to").value),
     ratio_basis: $("#ratio-basis").value,
@@ -485,6 +509,51 @@ $("#compose-form").addEventListener("submit", async event => {
         <button class="btn primary" id="reserve-export" type="button">预留导出任务</button>
       </div>
     `;
+  } catch (error) {
+    $("#compose-state").className = "pill error";
+    $("#compose-state").textContent = "失败";
+    $("#compose-result").innerHTML = `<div class="error-box">${escapeHtml(error.message)}</div>`;
+  }
+});
+
+$("#personalized-generate").addEventListener("click", async () => {
+  const weights = parseWeightInput($("#personalization-weights").value);
+  if (!Object.keys(weights).length) {
+    toast("请先填写薄弱知识点权重，例如 KP-006=0.9", true);
+    return;
+  }
+  $("#compose-state").className = "pill warning";
+  $("#compose-state").textContent = "生成个性化练习";
+  try {
+    const payload = await api("/api/papers/personalized-preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        student_id: "demo-student",
+        paper_title: "408 薄弱知识点个性化练习",
+        question_count: 10,
+        total_score: 20,
+        time_limit: 30,
+        weak_knowledge_weights: weights,
+        subject: null,
+        only_approved: $("#compose-only-approved").checked,
+        include_blind_test: false,
+        seed: 2026
+      }),
+      allowFailure: true
+    });
+    state.lastPaper = payload.data;
+    $("#compose-state").className = payload.success ? "pill success" : "pill warning";
+    $("#compose-state").textContent = payload.success ? `${payload.data.question_count_actual} 道` : "题目不足";
+    $("#compose-result").innerHTML = `
+      <div class="result-card">
+        <div class="health-row"><span>个性化试卷</span><strong>${escapeHtml(payload.data.paper_id)}</strong></div>
+        <div class="health-row"><span>题量 / 得分</span><strong>${payload.data.question_count_actual} / ${payload.data.total_score_actual}</strong></div>
+        <div class="health-row"><span>知识点覆盖</span><strong>${(payload.data.coverage_rate * 100).toFixed(0)}%</strong></div>
+        <div class="result-list">${payload.data.selected_items.map(item => `<article>${questionMeta(item)}<b>${escapeHtml(item.stem_preview)}</b></article>`).join("")}</div>
+      </div>
+    `;
+    loadMetrics();
   } catch (error) {
     $("#compose-state").className = "pill error";
     $("#compose-state").textContent = "失败";
@@ -521,6 +590,54 @@ document.addEventListener("click", async event => {
     toast(error.message, true);
   }
 });
+
+async function loadMetrics() {
+  try {
+    const payload = await api("/api/metrics/dashboard");
+    const data = payload.data;
+    const percent = value => value == null ? "N/A" : `${(value * 100).toFixed(1)}%`;
+    $("#metrics-stats").innerHTML = [
+      ["验证通过率", percent(data.validation_pass_rate), `${data.validation_run_total} 次验证`],
+      ["教师批准率", percent(data.approval_rate), `${data.reviewed_total} 题已审核`],
+      ["待审核", data.pending_review_total, "教师队列"],
+      ["已生成试卷", data.composed_paper_total, `${data.generation_job_total} 个生成任务`]
+    ].map(([label, value, note]) => `
+      <article class="stat"><span>${label}</span><strong>${value}</strong><small>${note}</small></article>
+    `).join("");
+
+    $("#metrics-quality").innerHTML = `
+      <div class="health-row"><span>主题库</span><strong>${data.question_total} 题</strong></div>
+      <div class="health-row"><span>增强种子题</span><strong>${data.seed_question_total} 题</strong></div>
+      <div class="health-row"><span>误解标签</span><strong>${data.misconception_tag_total} 条</strong></div>
+      <div class="health-row"><span>试卷蓝图</span><strong>${data.blueprint_total} 套</strong></div>
+      <div class="health-row"><span>含图但缺资源</span><strong>${data.image_gap_total} 题</strong></div>
+    `;
+
+    const paper = data.latest_paper;
+    if (!paper) {
+      $("#metrics-paper-state").textContent = "暂无";
+      $("#metrics-paper").innerHTML = `<div class="empty-state">还没有已生成的试卷。</div>`;
+      return;
+    }
+    $("#metrics-paper-state").className = "pill success";
+    $("#metrics-paper-state").textContent = "已生成";
+    const distributionRows = object => Object.entries(object || {})
+      .map(([key, value]) => `<div class="health-row"><span>${escapeHtml(key)}</span><strong>${value}</strong></div>`)
+      .join("");
+    $("#metrics-paper").innerHTML = `
+      <div class="health-row"><span>标题</span><strong>${escapeHtml(paper.title)}</strong></div>
+      <div class="health-row"><span>题量 / 得分</span><strong>${paper.question_count} / ${paper.total_score}</strong></div>
+      <div class="health-row"><span>知识点覆盖</span><strong>${(paper.coverage_rate * 100).toFixed(1)}%</strong></div>
+      <h3>四科分布</h3>${distributionRows(paper.subject_distribution)}
+      <h3>题型分布</h3>${distributionRows(paper.type_distribution)}
+      <h3>难度分布</h3>${distributionRows(paper.difficulty_distribution)}
+    `;
+  } catch (error) {
+    $("#metrics-paper").innerHTML = `<div class="error-box">${escapeHtml(error.message)}</div>`;
+  }
+}
+
+$("#refresh-metrics").addEventListener("click", loadMetrics);
 
 Promise.all([loadHealth(), loadFacets(), loadBlueprints()])
   .then(() => loadQuestions(1))

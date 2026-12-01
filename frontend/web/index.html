@@ -12,12 +12,12 @@
       <span class="brand-mark">A2E</span>
       <div>
         <strong>408 智能测评工作台</strong>
-        <small>第二周 · 冻结题库联调版</small>
+        <small>第三周 · 组卷、个性化与指标</small>
       </div>
     </div>
     <div class="top-status">
       <span id="api-status" class="pill warning">正在连接后端</span>
-      <span class="pill">v0.2.0-week2</span>
+      <span class="pill">v0.3.0-week3</span>
     </div>
   </header>
 
@@ -31,6 +31,7 @@
         <button class="nav" data-page="generate"><b>04</b>生成题目</button>
         <button class="nav" data-page="review"><b>05</b>人工审核</button>
         <button class="nav" data-page="compose"><b>06</b>组卷与导出</button>
+        <button class="nav" data-page="metrics"><b>07</b>指标面板</button>
       </nav>
       <div class="side-note">
         <strong>数据状态</strong>
@@ -213,11 +214,35 @@
             </fieldset>
             <div class="field"><label>必须覆盖知识点 ID</label><input id="compose-knowledge" placeholder="例如 KP-006,KP-019"></div>
             <label class="check-row"><input id="compose-blind" type="checkbox"><span>允许抽取 2026 Blind Test</span></label>
+            <label class="check-row"><input id="compose-only-approved" type="checkbox"><span>仅使用教师已通过的题目</span></label>
+            <div class="field">
+              <label>个性化薄弱点权重</label>
+              <input id="personalization-weights" placeholder="例如 KP-006=0.9,KP-019=0.7">
+            </div>
             <button class="btn primary" type="submit">生成组卷预览</button>
+            <button class="btn" id="personalized-generate" type="button">生成 10 道个性化练习</button>
           </form>
           <article class="card">
             <div class="section-head"><h2>组卷报告</h2><span id="compose-state" class="pill">未运行</span></div>
             <div id="compose-result" class="empty-state">运行后显示约束检查、题目清单与导出预留入口。</div>
+          </article>
+        </div>
+      </section>
+
+      <section class="page" id="metrics">
+        <div class="page-head">
+          <div><p class="eyebrow">Metrics</p><h1>实验指标面板</h1><p>汇总验证通过率、教师审核、知识点覆盖、难度分布和试卷结构。</p></div>
+          <button class="btn" id="refresh-metrics">刷新指标</button>
+        </div>
+        <div class="stats" id="metrics-stats"></div>
+        <div class="grid two">
+          <article class="card">
+            <div class="section-head"><h2>最近一次组卷</h2><span id="metrics-paper-state" class="pill">暂无</span></div>
+            <div id="metrics-paper"></div>
+          </article>
+          <article class="card">
+            <div class="section-head"><h2>质量与审核</h2></div>
+            <div id="metrics-quality" class="stack"></div>
           </article>
         </div>
       </section>

@@ -398,11 +398,19 @@ class FrozenQuestionBank:
         return result
 
     def compose(self, params: ComposeParameters, decisions: dict[str, str]) -> ComposeResult:
+        approved_ids = {
+            question_id
+            for question_id, decision in decisions.items()
+            if decision == "approve"
+        }
+        explicit_pool_ids = set(params.question_pool_ids)
         candidates = [
             row
             for row in self.records
             if params.year_from <= row["year"] <= params.year_to
             and (params.include_blind_test or row["year"] != 2026)
+            and (not params.only_approved or row["id"] in approved_ids)
+            and (not explicit_pool_ids or row["id"] in explicit_pool_ids)
         ]
         subject_counts = self.allocate_counts(
             params.question_count,
@@ -477,7 +485,16 @@ class FrozenQuestionBank:
                 ]
                 if coverage_pool:
                     pool = coverage_pool
-            record = rng.choice(pool)
+            weights = [
+                1.0
+                + sum(
+                    params.personalization_weights.get(kp_id, 0.0)
+                    for kp_id in row.get("knowledge_point_ids") or []
+                )
+                * 10.0
+                for row in pool
+            ]
+            record = rng.choices(pool, weights=weights, k=1)[0]
             selected.append(record)
             selected_ids.add(record["id"])
             covered_kps.update(record.get("knowledge_point_ids") or [])
@@ -581,12 +598,23 @@ class FrozenQuestionBank:
             actual_type_distribution=actual_types,
             knowledge_coverage=sorted(covered),
             coverage_rate=round(coverage_rate, 4),
+            personalization_weights=params.personalization_weights,
+            pool_restriction=(
+                "approved_only"
+                if params.only_approved
+                else ("explicit_question_pool" if params.question_pool_ids else None)
+            ),
             constraint_report=checks,
             notes=[
                 f"比例口径：{params.ratio_basis}",
                 "题目分值为各题型默认值，冻结题库未提供逐题分值。",
                 "难度筛选仅对 Gold v2 的 50 道题有可靠元数据；其余题目标记为未校准。",
                 "图片资源目录当前未随冻结数据提供，含图题在页面显示缺图告警。",
+                (
+                    f"已应用个性化权重：{params.personalization_weights}"
+                    if params.personalization_weights
+                    else "未设置个性化知识点权重。"
+                ),
             ],
             created_at=utc_now(),
         )

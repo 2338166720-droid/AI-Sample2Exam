@@ -169,6 +169,8 @@ class ComposeParameters(BaseModel):
     time_limit: int = Field(default=180, ge=10, le=600)
     include_blind_test: bool = False
     personalization_weights: Dict[str, float] = Field(default_factory=dict)
+    only_approved: bool = False
+    question_pool_ids: List[str] = Field(default_factory=list)
     seed: Optional[int] = None
 
     @model_validator(mode="after")
@@ -205,6 +207,8 @@ class ComposeResult(BaseModel):
     actual_type_distribution: Dict[str, int]
     knowledge_coverage: List[str]
     coverage_rate: float
+    personalization_weights: Dict[str, float] = Field(default_factory=dict)
+    pool_restriction: Optional[str] = None
     constraint_report: List[ConstraintCheck]
     notes: List[str]
     created_at: str
@@ -255,3 +259,32 @@ class RagSearchData(BaseModel):
     query: str
     mode: str
     results: List[RagSearchResult]
+
+
+class PersonalizedPracticeRequest(BaseModel):
+    student_id: str = Field(default="demo-student", max_length=80)
+    paper_title: str = "408 薄弱知识点个性化练习"
+    question_count: int = Field(default=10, ge=1, le=30)
+    total_score: int = Field(default=20, ge=1, le=100)
+    time_limit: int = Field(default=30, ge=5, le=120)
+    weak_knowledge_weights: Dict[str, float] = Field(default_factory=dict)
+    subject: Optional[str] = None
+    only_approved: bool = False
+    include_blind_test: bool = False
+    seed: Optional[int] = None
+
+
+class MetricsDashboardData(BaseModel):
+    question_total: int
+    seed_question_total: int
+    misconception_tag_total: int
+    blueprint_total: int
+    pending_review_total: int
+    reviewed_total: int
+    approval_rate: Optional[float] = None
+    validation_run_total: int
+    validation_pass_rate: Optional[float] = None
+    generation_job_total: int
+    composed_paper_total: int
+    image_gap_total: int
+    latest_paper: Optional[Dict[str, Any]] = None

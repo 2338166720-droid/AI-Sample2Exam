@@ -74,6 +74,28 @@ class RuntimeStore:
                     status TEXT NOT NULL,
                     created_at TEXT NOT NULL
                 );
+
+                CREATE TABLE IF NOT EXISTS validation_runs (
+                    validation_id TEXT PRIMARY KEY,
+                    question_id TEXT NOT NULL,
+                    is_valid INTEGER NOT NULL,
+                    schema_valid INTEGER NOT NULL,
+                    answer_unique INTEGER NOT NULL,
+                    semantic_duplicate INTEGER NOT NULL,
+                    knowledge_match INTEGER NOT NULL,
+                    fail_reasons_json TEXT NOT NULL,
+                    confidence_score REAL NOT NULL,
+                    validator_name TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS composed_papers (
+                    paper_id TEXT PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    parameters_json TEXT NOT NULL,
+                    result_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
                 """
             )
 
@@ -164,6 +186,28 @@ class RuntimeStore:
             ).fetchall()
         return {row["question_id"]: row["decision"] for row in rows}
 
+    def approved_question_ids(self) -> set[str]:
+        return {
+            question_id
+            for question_id, decision in self.latest_decisions().items()
+            if decision == "approve"
+        }
+
+    def review_summary(self) -> dict[str, Any]:
+        decisions = list(self.latest_decisions().values())
+        decided = [decision for decision in decisions if decision in {"approve", "reject"}]
+        return {
+            "reviewed_total": len(decisions),
+            "approved_total": decisions.count("approve"),
+            "rejected_total": decisions.count("reject"),
+            "returned_total": decisions.count("return"),
+            "approval_rate": (
+                decisions.count("approve") / len(decided)
+                if decided
+                else None
+            ),
+        }
+
     def review_history(self, question_id: str) -> list[dict[str, Any]]:
         with self._connect() as connection:
             rows = connection.execute(
@@ -241,3 +285,109 @@ class RuntimeStore:
                     now_iso(),
                 ),
             )
+
+    def record_validation(self, question_id: str, report: dict[str, Any]) -> str:
+        validation_id = f"validation-{uuid.uuid4().hex}"
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO validation_runs(
+                    validation_id, question_id, is_valid, schema_valid,
+                    answer_unique, semantic_duplicate, knowledge_match,
+                    fail_reasons_json, confidence_score, validator_name, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    validation_id,
+                    question_id,
+                    int(report["is_valid"]),
+                    int(report["schema_valid"]),
+                    int(report["answer_unique"]),
+                    int(report["semantic_duplicate"]),
+                    int(report["knowledge_match"]),
+                    json.dumps(report.get("fail_reasons", []), ensure_ascii=False),
+                    report["confidence_score"],
+                    "ValidateAgent",
+                    now_iso(),
+                ),
+            )
+        return validation_id
+
+    def validation_summary(self) -> dict[str, Any]:
+        with self._connect() as connection:
+            row = connection.execute(
+                """
+                SELECT COUNT(*) AS total,
+                       COALESCE(SUM(is_valid), 0) AS passed
+                FROM validation_runs
+                """
+            ).fetchone()
+        total = int(row["total"])
+        passed = int(row["passed"])
+        return {
+            "validation_run_total": total,
+            "validation_pass_rate": passed / total if total else None,
+        }
+
+    def save_paper(self, paper_id: str, title: str, parameters: dict[str, Any], result: dict[str, Any]) -> None:
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT OR REPLACE INTO composed_papers(
+                    paper_id, title, parameters_json, result_json, created_at
+                ) VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    paper_id,
+                    title,
+                    json.dumps(parameters, ensure_ascii=False),
+                    json.dumps(result, ensure_ascii=False),
+                    now_iso(),
+                ),
+            )
+
+    def get_paper(self, paper_id: str) -> dict[str, Any] | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM composed_papers WHERE paper_id = ?", (paper_id,)
+            ).fetchone()
+        if not row:
+            return None
+        return {
+            "paper_id": row["paper_id"],
+            "title": row["title"],
+            "parameters": json.loads(row["parameters_json"]),
+            "result": json.loads(row["result_json"]),
+            "created_at": row["created_at"],
+        }
+
+    def list_papers(self, limit: int = 20) -> list[dict[str, Any]]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT paper_id, title, result_json, created_at
+                FROM composed_papers
+                ORDER BY created_at DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        return [
+            {
+                "paper_id": row["paper_id"],
+                "title": row["title"],
+                "result": json.loads(row["result_json"]),
+                "created_at": row["created_at"],
+            }
+            for row in rows
+        ]
+
+    def count_generation_jobs(self) -> int:
+        with self._connect() as connection:
+            row = connection.execute("SELECT COUNT(*) AS total FROM generation_jobs").fetchone()
+        return int(row["total"])
+
+    def count_papers(self) -> int:
+        with self._connect() as connection:
+            row = connection.execute("SELECT COUNT(*) AS total FROM composed_papers").fetchone()
+        return int(row["total"])

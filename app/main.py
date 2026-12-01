@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sys
 import uuid
+from collections import Counter
 from pathlib import Path
 from typing import Optional
 
@@ -38,6 +39,8 @@ from core.week2_models import (
     ExportReservation,
     GenerationConstraints,
     GenerationResult,
+    MetricsDashboardData,
+    PersonalizedPracticeRequest,
     QuestionPageData,
     RagSearchData,
     ReviewCreateRequest,
@@ -56,7 +59,7 @@ from agent.validate_agent import ValidateAgent
 app = FastAPI(
     title="AI-Sample2Exam 自动出题系统 API",
     description="样例卷驱动的可验证自动出题与个性化模考系统接口契约",
-    version="0.2.0-week2",
+    version="0.3.0-week3",
 )
 app.add_middleware(
     CORSMiddleware,
@@ -410,6 +413,12 @@ def compose_preview(params: ComposeParameters):
     except ValueError as exc:
         return fail(str(exc))
     result = question_bank.compose(params, store.latest_decisions())
+    store.save_paper(
+        paper_id=result.paper_id,
+        title=result.paper_title,
+        parameters=dump_model(params),
+        result=dump_model(result),
+    )
     hard_failures = [
         check
         for check in result.constraint_report
@@ -422,6 +431,130 @@ def compose_preview(params: ComposeParameters):
         msg="组卷完成" if success else "组卷完成，但存在硬约束冲突",
         confidence=0.6,
     )
+
+
+@app.post(
+    "/api/papers/personalized-preview",
+    response_model=BaseResponse,
+    summary="按薄弱知识点生成个性化练习卷",
+)
+def personalized_preview(req: PersonalizedPracticeRequest):
+    weights = {
+        kp_id: float(weight)
+        for kp_id, weight in req.weak_knowledge_weights.items()
+        if kp_id in question_bank.kp_by_id
+    }
+    if not weights:
+        return fail("请至少提供一个有效知识点 ID 和权重")
+    if req.subject:
+        subject_ratios = {req.subject: 1.0}
+    else:
+        subject_ratios = {
+            "数据结构": 0.25,
+            "计算机组成原理": 0.25,
+            "操作系统": 0.25,
+            "计算机网络": 0.25,
+        }
+    params = ComposeParameters(
+        paper_title=req.paper_title,
+        total_score=req.total_score,
+        question_count=req.question_count,
+        subject_ratios=subject_ratios,
+        question_type_ratios={"单选题": 1.0},
+        difficulty_distribution={"easy": 0.3, "medium": 0.5, "hard": 0.2},
+        knowledge_point_ids=sorted(weights),
+        year_from=2009,
+        year_to=2025,
+        ratio_basis="question_count",
+        score_per_type={"单选题": 2},
+        time_limit=req.time_limit,
+        include_blind_test=req.include_blind_test,
+        personalization_weights=weights,
+        only_approved=req.only_approved,
+        seed=req.seed,
+    )
+    result = question_bank.compose(params, store.latest_decisions())
+    store.save_paper(
+        paper_id=result.paper_id,
+        title=result.paper_title,
+        parameters=dump_model(params),
+        result=dump_model(result),
+    )
+    return BaseResponse(
+        success=result.question_count_actual > 0,
+        data=dump_model(result),
+        msg=(
+            f"已生成 {result.question_count_actual} 道个性化练习题"
+            if result.question_count_actual
+            else "没有可用题目，请增加已审核题目或放宽条件"
+        ),
+        confidence=0.6,
+    )
+
+
+@app.get("/api/papers", response_model=BaseResponse, summary="查询已生成试卷")
+def list_papers(limit: int = Query(default=20, ge=1, le=100)):
+    return ok(store.list_papers(limit))
+
+
+@app.get("/api/papers/{paper_id}", response_model=BaseResponse, summary="查询试卷详情")
+def paper_detail(paper_id: str):
+    paper = store.get_paper(paper_id)
+    if not paper:
+        return fail("试卷不存在")
+    return ok(paper)
+
+
+@app.get(
+    "/api/metrics/dashboard",
+    response_model=BaseResponse,
+    summary="第三周实验指标面板",
+)
+def metrics_dashboard():
+    decisions = store.latest_decisions()
+    _, total, stats = question_bank.list_questions(page=1, page_size=1, decisions=decisions)
+    pending = sum(decision not in {"approve", "reject"} for decision in decisions.values())
+    pending += total - len(decisions)
+    review = store.review_summary()
+    validation = store.validation_summary()
+    latest = store.list_papers(limit=1)
+    latest_summary = None
+    if latest:
+        paper = latest[0]
+        result = paper["result"]
+        latest_summary = {
+            "paper_id": paper["paper_id"],
+            "title": paper["title"],
+            "question_count": result["question_count_actual"],
+            "total_score": result["total_score_actual"],
+            "coverage_rate": result["coverage_rate"],
+            "subject_distribution": result["actual_subject_distribution"],
+            "type_distribution": result["actual_type_distribution"],
+            "difficulty_distribution": dict(
+                Counter(
+                    item.get("difficulty") or "uncalibrated"
+                    for item in result["selected_items"]
+                )
+            ),
+            "personalization_weights": result.get("personalization_weights", {}),
+            "created_at": paper["created_at"],
+        }
+    data = MetricsDashboardData(
+        question_total=total,
+        seed_question_total=len(question_bank.seed_by_id),
+        misconception_tag_total=len(question_bank.misconception_by_id),
+        blueprint_total=len(blueprint_service.blueprints),
+        pending_review_total=pending,
+        reviewed_total=review["reviewed_total"],
+        approval_rate=review["approval_rate"],
+        validation_run_total=validation["validation_run_total"],
+        validation_pass_rate=validation["validation_pass_rate"],
+        generation_job_total=store.count_generation_jobs(),
+        composed_paper_total=store.count_papers(),
+        image_gap_total=stats["image_gap_total"],
+        latest_paper=latest_summary,
+    )
+    return ok(dump_model(data))
 
 
 @app.post(
@@ -469,7 +602,13 @@ def generate_questions(req: GenerateQuestionRequest):
 
 @app.post("/api/question/validate", response_model=ValidateQuestionResponse, summary="自动验证题目质量")
 def validate_question(req: ValidateQuestionRequest):
-    return agent_response(ValidateQuestionResponse, _validate_agent.run(req))
+    resp = _validate_agent.run(req)
+    if resp.success and resp.data:
+        store.record_validation(
+            req.question.question_id or "temp",
+            resp.data.model_dump(mode="json"),
+        )
+    return agent_response(ValidateQuestionResponse, resp)
 
 
 @app.post("/api/question/calibrate", response_model=CalibrateDifficultyResponse, summary="IRT难度校准")
