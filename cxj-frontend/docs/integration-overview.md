@@ -17,9 +17,9 @@ GitHub 分支：<https://github.com/2338166720-droid/AI-Sample2Exam/tree/feature
 - 生成任务使用增强种子题、误解标签和 TF-IDF RAG 排序。
 - 新增导出接口预留。
 - 新增第二周前端工作台，由 FastAPI 直接托管。
-- 将前端四类接口需求整理为 `frontend_contract_requirements.md`。
-- 将邓誉华后端契约与胡金燕数据契约合并为 `team_interface_alignment.md`。
-- 完成第一次端到端演示并记录问题：`e2e_issue_log.md`。
+- 将前端四类接口需求整理为 `frontend-requirements.md`。
+- 将邓誉华后端契约与胡金燕数据契约合并为 `interface-alignment.md`。
+- 完成第一次端到端演示并记录问题：`e2e-validation-log.md`。
 - 第二周分支已推送 GitHub，后续可创建 Pull Request 进入评审。
 - 合入邓誉华 Agent 管线：解析、出题、验证、校准、组卷 5 类 Agent、统一基类和 BlueprintAdapter。
 - 审核题目详情新增“运行自动验证”，可直接调用验证 Agent 显示错误原因和置信度。
@@ -28,7 +28,7 @@ GitHub 分支：<https://github.com/2338166720-droid/AI-Sample2Exam/tree/feature
 
 - 固定接口保持：`/api/exam/parse`、`/api/question/generate`、`/api/question/validate`、`/api/question/calibrate`、`/api/paper/compose`。
 - 第二周新增：上传、题目列表、审核、生成任务、扩展组卷、Blueprint 和 RAG 检索接口。
-- 完整字段和未决问题见 `team_interface_alignment.md`。
+- 完整字段和未决问题见 `interface-alignment.md`。
 
 ## 运行
 

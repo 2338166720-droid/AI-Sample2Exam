@@ -621,7 +621,7 @@ def compose_paper(req: ComposePaperRequest):
     return agent_response(ComposePaperResponse, _compose_agent.run(req))
 
 
-WEB_DIR = ROOT_DIR / "frontend" / "web"
+WEB_DIR = ROOT_DIR / "cxj-frontend" / "web"
 if WEB_DIR.exists():
     app.mount("/app", StaticFiles(directory=str(WEB_DIR), html=True), name="web")
 

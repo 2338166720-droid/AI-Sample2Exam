@@ -1,0 +1,68 @@
+# Cxj Frontend Delivery
+
+本目录统一归档陈星洁负责的前端、接口、实验和文档，不再建立 week 子目录。
+
+## 目录
+
+```text
+cxj-frontend/
+  docs/          页面流程、接口需求、指标、评审、测试、报告和对接文档
+  prototype/     第一周交互原型
+  web/           当前由 FastAPI 托管的第三周前端工作台
+  start.bat      Windows 双击启动入口
+  start.ps1      检查端口并启动服务
+```
+
+共享后端代码继续保留在项目根目录：
+
+```text
+app/      FastAPI 路由、题库、检索、组卷和运行存储
+core/     Schema、适配器、验证器和公共模型
+agent/    五类 Agent
+tests/    接口、数据和 Agent 测试
+```
+
+## 启动
+
+双击：
+
+```text
+cxj-frontend/start.bat
+```
+
+或从项目根目录运行：
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+页面：
+
+```text
+http://127.0.0.1:8000/app/
+```
+
+## 文档索引
+
+- `docs/requirements-and-flow.md`：页面流程与一期范围；
+- `docs/experiment-metrics.csv`：实验指标；
+- `docs/teacher-review-form.md`：教师盲评表；
+- `docs/user-test-plan.md`：用户测试方案；
+- `docs/report-outline.md`：结项报告骨架；
+- `docs/backend-contract.md`：后端固定契约；
+- `docs/integration-overview.md`：前后端集成概览；
+- `docs/frontend-requirements.md`：组卷、列表、审核、导出和分页需求；
+- `docs/interface-alignment.md`：三方接口总表；
+- `docs/compose-and-metrics.md`：第三周组卷与指标实现；
+- `docs/interface-changes.md`：第三周接口变化；
+- `docs/e2e-validation-log.md`：第二周联调问题；
+- `docs/e2e-metrics-log.md`：第三周指标联调问题。
+
+## 当前限制
+
+- 生成仍是“种子题 + RAG”演示，未接真实 LLM；
+- 解析 Agent 尚未接上传文件；
+- 导出仍是预留任务；
+- 169 道含图题缺图片资源；
+- 难度元数据不足；
+- 当前仅适合本地开发，无角色权限。

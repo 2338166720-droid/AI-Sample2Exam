@@ -1,5 +1,6 @@
 $ErrorActionPreference = "Stop"
-$projectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+$scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+$projectRoot = Split-Path -Parent $scriptRoot
 Set-Location $projectRoot
 
 $url = "http://127.0.0.1:8000/app/"
@@ -7,7 +8,7 @@ $listener = Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction Sile
 
 if ($listener) {
     Write-Host ""
-    Write-Host "The week 2 server is already running." -ForegroundColor Green
+    Write-Host "The project server is already running." -ForegroundColor Green
     Write-Host "Opening $url"
     Start-Process $url
     Write-Host ""
@@ -21,7 +22,7 @@ if (-not (Test-Path -LiteralPath $python)) {
     throw "Python environment was not found: $python"
 }
 
-Write-Host "Starting the week 2 server..." -ForegroundColor Cyan
+Write-Host "Starting the project server..." -ForegroundColor Cyan
 $server = Start-Process `
     -FilePath $python `
     -ArgumentList @("-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000") `
