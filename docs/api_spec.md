@@ -58,6 +58,29 @@ class QuestionAgent:
 | /api/question/validate | POST | 多维度自动验证题目 | 验证 Agent |
 | /api/question/calibrate | POST | IRT 难度参数校准 | 校准 Agent |
 | /api/paper/compose | POST | 按蓝图约束组卷 | 组卷 Agent |
+| /api/quality/report | POST | 单题质量报告（验证+校准+审核标记） | 质量流水线 |
+| /api/quality/report/batch | POST | 批量质量报告 | 质量流水线 |
+
+## 3.1 质量报告接口（第三周新增）
+
+质量报告 = 多维度验证 + IRT 难度校准 + 审核标记，串联为一次调用。
+
+- 请求 `POST /api/quality/report`：`{ "question": MCQuestion, "question_pool": [MCQuestion]? }`
+- 请求 `POST /api/quality/report/batch`：`{ "questions": [MCQuestion] }`
+
+返回 `BaseResponse`，`data` 为质量报告（批量接口为列表）：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| question_id | string | 题目 ID |
+| review_status | string | `passed` / `pending_review` / `failed` |
+| combined_confidence | float | 综合置信度（0~1，<0.6 标记 pending_review） |
+| validation_report | object | 多维度验证报告（ValidationReport） |
+| difficulty_params | object/null | IRT 难度参数（验证失败时为 null） |
+| fail_reasons | string[] | 失败原因清单 |
+| pipeline_steps | string[] | 已执行步骤，如 ["validation", "calibration"] |
+
+流程：Schema 校验 → 业务规则校验 → 语义查重 → 难度校准 → 审核标记；验证失败的题目不进入校准，直接返回 `review_status=failed`。
 
 ## 4. 统一错误码规范
 

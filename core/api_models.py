@@ -61,6 +61,16 @@ class ValidateCodeRequest(BaseModel):
     timeout: int = Field(default=3, ge=1, description="单组用例超时（秒）")
 
 
+# ========== 3.2 质量报告（第三周新增） ==========
+class QualityReportRequest(BaseModel):
+    question: MCQuestion = Field(description="待评估题目")
+    question_pool: Optional[List[MCQuestion]] = Field(default=None, description="语义查重对比题库")
+
+
+class BatchQualityReportRequest(BaseModel):
+    questions: List[MCQuestion] = Field(description="待评估题目列表")
+
+
 # ========== 4. 难度校准接口 ==========
 class CalibrateDifficultyRequest(BaseModel):
     questions: List[MCQuestion] = Field(description="待校准题目列表")

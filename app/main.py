@@ -20,6 +20,7 @@ from app.rag_service import rag_search
 from app.runtime_store import RuntimeStore
 from core.api_models import (
     BaseResponse,
+    BatchQualityReportRequest,
     CalibrateDifficultyRequest,
     CalibrateDifficultyResponse,
     ComposePaperRequest,
@@ -28,9 +29,11 @@ from core.api_models import (
     GenerateQuestionResponse,
     ParseExamRequest,
     ParseExamResponse,
+    QualityReportRequest,
     ValidateQuestionRequest,
     ValidateQuestionResponse,
 )
+from core.quality_pipeline import QualityPipeline
 from core.schemas import QuestionType
 from core.week2_models import (
     ComposeParameters,
@@ -480,6 +483,29 @@ def calibrate_difficulty(req: CalibrateDifficultyRequest):
 @app.post("/api/paper/compose", response_model=ComposePaperResponse, summary="按蓝图约束组卷")
 def compose_paper(req: ComposePaperRequest):
     return agent_response(ComposePaperResponse, _compose_agent.run(req))
+
+
+# ========== 第三周新增：质量报告接口（验证 + 校准 + 审核标记） ==========
+@app.post("/api/quality/report", response_model=BaseResponse, summary="单题质量报告")
+def quality_report(req: QualityReportRequest):
+    try:
+        result = QualityPipeline.process_single_question(
+            req.question, question_pool=req.question_pool or []
+        )
+        return ok(result, msg="质量评估完成", confidence=result["combined_confidence"])
+    except Exception as exc:
+        logger.exception(f"[quality_report] 处理失败: {exc}")
+        return fail(str(exc))
+
+
+@app.post("/api/quality/report/batch", response_model=BaseResponse, summary="批量质量报告")
+def batch_quality_report(req: BatchQualityReportRequest):
+    try:
+        results = QualityPipeline.batch_process(req.questions)
+        return ok(results, msg=f"批量评估完成 {len(results)} 题")
+    except Exception as exc:
+        logger.exception(f"[batch_quality_report] 处理失败: {exc}")
+        return fail(str(exc))
 
 
 WEB_DIR = ROOT_DIR / "frontend" / "web"
