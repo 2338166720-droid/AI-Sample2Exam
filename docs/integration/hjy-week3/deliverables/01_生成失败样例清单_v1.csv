@@ -1,0 +1,18 @@
+case_id,category,source_stage,source_file,target_id,failure_summary,correction,used_for
+SCHEMA-001,Schema/契约错误,prompt_review_package,review_response_template.csv,PROMPT-REVIEW-KP-003,prerequisite_kp_ids 多带了祖父节点，破坏“直接先修”口径,只保留直接先修知识点并同步删除 prompt.user 中的多余前置行,用于校验前置知识点层级
+SCHEMA-002,Schema/契约错误,prompt_review_package_v2,review_response_template.csv,PROMPT-REVIEW-V2-KP-001,prompt.system 丢失四条硬约束；prompt.user 未给出题型和生成数量；Schema 未限定数量与题型,补回四条硬约束并在 user/Schema 中显式限定 single_choice 和 5 题,用于校验 Prompt 契约完整性
+SCHEMA-003,Schema/契约错误,prompt_review_package_v2,review_response_template.csv,PROMPT-REVIEW-V2-KP-003,同 SCHEMA-002；同时 retrieved_examples 不足 3 条,补回硬约束并补齐 3 条精确命中示例,用于校验示例数量下限
+STEM-001,题干条件缺失,generated_questions_review_package_v3_1,review_response_template.csv,GEN-408-V3-000002,while(i<n) i*=2 缺少变量 i 的初始值,题干改为 int i=1; while(i<n) i*=2,用于校验题干可解性
+OPTION-001,选项歧义,generated_questions_review_package_v3_1,review_response_template.csv,GEN-408-V3-000006,选项 A 文本与标签 A 同名且未说明按元素名还是下标作答,题干明确 top 指向并让选项输出下标值,用于校验选项唯一性
+OPTION-002,干扰项偏离误解标签,generated_questions_review_package_v3_1,review_response_template.csv,GEN-408-V3-000033,干扰项“系统重启”与进程/线程切换考点无关,改为“线程切换开销一定大于进程切换”,用于校验干扰项必须覆盖误解标签
+ANS-001,答案/解析一致性,generated_questions_review_package_v3_2,review_response_template_v3_2_rejected_only.csv,GEN-408-V3-000083,题干问进入拥塞避免后 cwnd 与 ssthresh 的关系但答案定为相等，与后续增长过程冲突,题干改为“刚进入拥塞避免阶段时”并同步改写解析,用于校验答案与解析一致性
+DUP-001,重复题,generated_questions_review_package_v3_1,review_response_template.csv,GEN-408-V3-000073,与 000032 同义改写且答案相同,改为“线程私有资源”角度,用于校验同知识点下题干相似度
+DUP-002,重复题,generated_questions_review_package_v3_1,review_response_template.csv,GEN-408-V3-000077,与 000041 同义改写且答案相同,改为 SR 最大发送窗口计算题,用于校验考点重复
+DUP-003,重复题,generated_questions_review_package_v3_1,review_response_template.csv,GEN-408-V3-000081,与 000051 同义改写且答案相同,改为三次握手原因理解题,用于校验考点重复
+DUP-004,重复题,generated_questions_review_package_v3_1,review_response_template.csv,GEN-408-V3-000083,与 000057 同义改写且答案相同,改为刚进入拥塞避免时窗口关系题,用于校验考点重复
+KP-001,知识点偏差,prompt_review_package,review_response_template.csv,RAG-REVIEW-KP-001,检索候选中 2 条来自排序算法比较而非目标知识点,强制 primary_kp_id 等于目标知识点，或替换为复杂度计算真题,用于校验检索结果命中率
+KP-002,知识点偏差,prompt_review_package_v2,review_response_template.csv,RAG-REVIEW-V2-KP-003,KP-003 示例数量不足且有一条解析过简,补充插入/删除/逆置类精确命中题,用于校验 few-shot 示例数量
+KP-003,知识点偏差,prompt_review_package_v2,review_response_template.csv,RAG-REVIEW-V2-KP-057,候选题主知识点为 KP-058 或内容偏进程通信,替换为 PV 操作、生产者-消费者类真题,用于校验知识点精确命中
+EXPLAIN-001,解析不完整,prompt_review_package_v2,review_response_template.csv,RAG-REVIEW-V2-KP-068,置换过程表格错位导致无法复核答案,重写统一列宽的置换表或替换示例,用于校验解析可复核性
+MEDIA-001,无图风险,prompt_review_package_v2,review_response_template.csv,RAG-REVIEW-V2-KP-093,题干缺少拓扑图信息但解析引用图中接口地址,补图或替换为纯文本可解题,用于校验无图硬约束
+TAG-001,误解标签模板化,current_review_package,review_response_template.csv,TAG-MIS-DS-001,description 和 wrong_pattern 为全库通用模板,按知识点重写描述并补充真实误区,用于校验误解标签信息量
