@@ -28,6 +28,8 @@ class ValidateAgent(BaseAgent):
     - semantic_duplicate  无语义重复（与题库相似度低于阈值）
 
     置信度规则：初始 1.0，每失败一个维度扣 0.2，限制在 0~1。
+
+    第三周步骤5：本 Agent 被 QualityPipeline 串联调用（多维度验证 → 难度校准 → 审核标记）。
     """
 
     agent_name = "validate_agent"

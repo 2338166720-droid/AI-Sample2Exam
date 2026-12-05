@@ -20,6 +20,8 @@ class CalibrateAgent(BaseAgent):
     输出：list[DifficultyParams]
 
     流程：按题目难度分层模拟学生作答 → 生成作答矩阵 → IRT 2PL 估计难度/区分度。
+
+    第三周步骤5：本 Agent 被 QualityPipeline 串联调用（多维度验证 → 难度校准 → 审核标记）。
     """
 
     agent_name = "calibrate_agent"
