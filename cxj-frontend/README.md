@@ -9,6 +9,7 @@ cxj-frontend/
   docs/          页面流程、接口需求、指标、评审、测试、报告和对接文档
   prototype/     第一周交互原型
   web/           当前由 FastAPI 托管的第三周前端工作台
+  scripts/       图片资源校验与安装工具
   start.bat      Windows 双击启动入口
   start.ps1      检查端口并启动服务
 ```
@@ -57,12 +58,13 @@ http://127.0.0.1:8000/app/
 - `docs/interface-changes.md`：第三周接口变化；
 - `docs/e2e-validation-log.md`：第二周联调问题；
 - `docs/e2e-metrics-log.md`：第三周指标联调问题。
+- `docs/image-resource-report.md`：图片资源匹配与安装报告。
 
 ## 当前限制
 
 - 生成仍是“种子题 + RAG”演示，未接真实 LLM；
 - 解析 Agent 尚未接上传文件；
 - 导出仍是预留任务；
-- 169 道含图题缺图片资源；
+- 220 个引用图片已安装，SVG 使用 PNG 预览；抽查发现部分图片仍含水印，正式展示前需筛选；
 - 难度元数据不足；
 - 当前仅适合本地开发，无角色权限。

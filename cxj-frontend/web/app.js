@@ -156,6 +156,13 @@ function questionMeta(item) {
 }
 
 function renderQuestionDetail(item) {
+  const usageLabels = {
+    stem: "题干配图",
+    option: "选项配图",
+    explanation: "解析配图",
+    shared_context: "共享材料配图",
+    other: "题目配图"
+  };
   return `
     <pre>${escapeHtml(item.stem_text)}</pre>
     ${item.options.length ? `
@@ -172,7 +179,18 @@ function renderQuestionDetail(item) {
     <p><b>解析：</b>${escapeHtml(item.explanation_text)}</p>
     <p><b>知识点：</b>${item.knowledge_points.map(kp => `${escapeHtml(kp.kp_id)} ${escapeHtml(kp.kp_name)}`).join("；") || "未标注"}</p>
     <p><b>标签：</b>${item.tags.map(escapeHtml).join("；") || "无"}</p>
-    ${item.images.length ? `<div class="error-box">图片资源缺失：${escapeHtml(item.images.join(", "))}</div>` : ""}
+    ${(item.image_resources || []).length ? `
+      <div class="question-images">
+        ${item.image_resources.map(resource => resource.available ? `
+          <figure>
+            <img src="${escapeHtml(resource.url)}" alt="${escapeHtml(usageLabels[resource.usage] || "题目配图")}" loading="lazy">
+            <figcaption>${escapeHtml(usageLabels[resource.usage] || "题目配图")}</figcaption>
+          </figure>
+        ` : `
+          <div class="error-box">图片资源缺失：${escapeHtml(resource.path)}</div>
+        `).join("")}
+      </div>
+    ` : ""}
     ${item.options.length ? `
       <div class="question-actions">
         <button class="btn small" type="button" data-validate-question="${escapeHtml(item.question_id)}">运行自动验证</button>

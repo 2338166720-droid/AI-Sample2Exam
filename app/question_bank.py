@@ -80,11 +80,35 @@ class FrozenQuestionBank:
     def _images(self, record: dict[str, Any]) -> list[str]:
         return [str(image) for image in record.get("images", []) if image]
 
+    def images_for(self, record: dict[str, Any]) -> list[str]:
+        return self._images(record)
+
+    def resolve_image_path(self, image: str) -> Path | None:
+        path = (FROZEN_DIR / image).resolve()
+        images_root = (FROZEN_DIR / "images").resolve()
+        if images_root not in path.parents:
+            return None
+        if path.suffix.lower() == ".svg":
+            preview = path.with_suffix(".png")
+            return preview if preview.exists() else None
+        return path if path.exists() else None
+
     def _images_available(self, record: dict[str, Any]) -> bool:
         images = self._images(record)
         if not images:
             return True
-        return all((FROZEN_DIR / image).exists() for image in images)
+        return all(self.resolve_image_path(image) is not None for image in images)
+
+    @staticmethod
+    def image_usage(image: str) -> str:
+        name = Path(image).name.lower()
+        if "_explanation_" in name:
+            return "explanation"
+        if "_stem_" in name or "_raw." in name:
+            return "stem"
+        if any(f"_{letter.lower()}." in name for letter in "abcd"):
+            return "option"
+        return "other"
 
     def _kp_views(self, record: dict[str, Any]) -> list[KnowledgePointView]:
         result: list[KnowledgePointView] = []
@@ -159,13 +183,32 @@ class FrozenQuestionBank:
         )
 
     def to_detail(self, record: dict[str, Any], decisions: dict[str, str]) -> QuestionDetail:
+        from core.week2_models import QuestionImageView
+
         item = self.to_list_item(record, decisions)
+        images = self._images(record)
         return QuestionDetail(
             **item.model_dump(),
             stem_text=record.get("stem_text") or "",
             answer=str(record.get("answer") or ""),
             explanation_text=record.get("explanation_text") or "",
-            images=self._images(record),
+            images=images,
+            image_resources=[
+                QuestionImageView(
+                    path=image,
+                    url=f"/api/questions/{record['id']}/images/{index}",
+                    usage=self.image_usage(image),
+                    media_type=(
+                        "image/png"
+                        if image.lower().endswith(".svg")
+                        else "image/jpeg"
+                        if image.lower().endswith((".jpg", ".jpeg"))
+                        else "image/png"
+                    ),
+                    available=self.resolve_image_path(image) is not None,
+                )
+                for index, image in enumerate(images)
+            ],
             shared_context_id=record.get("shared_context_id") or "",
         )
 

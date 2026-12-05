@@ -28,6 +28,14 @@ class OptionView(BaseModel):
     formula_normalized: Optional[bool] = None
 
 
+class QuestionImageView(BaseModel):
+    path: str
+    url: str
+    usage: Literal["stem", "option", "explanation", "shared_context", "other"]
+    media_type: str
+    available: bool
+
+
 class QuestionListItem(BaseModel):
     question_id: str
     year: int
@@ -58,6 +66,7 @@ class QuestionDetail(QuestionListItem):
     answer: str
     explanation_text: str
     images: List[str] = Field(default_factory=list)
+    image_resources: List[QuestionImageView] = Field(default_factory=list)
     shared_context_id: str = ""
 
 

@@ -6,9 +6,9 @@ from collections import Counter
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, File, Form, Query, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
@@ -270,6 +270,33 @@ def question_detail(question_id: str):
         return fail("题目不存在")
     item = question_bank.to_detail(record, store.latest_decisions())
     return ok(dump_model(item))
+
+
+@app.get(
+    "/api/questions/{question_id}/images/{image_index}",
+    response_class=FileResponse,
+    summary="按题目标识读取安全图片资源",
+)
+def question_image(question_id: str, image_index: int):
+    record = question_bank.get(question_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="题目不存在")
+    images = question_bank.images_for(record)
+    if image_index < 0 or image_index >= len(images):
+        raise HTTPException(status_code=404, detail="图片序号不存在")
+    image_path = question_bank.resolve_image_path(images[image_index])
+    if not image_path:
+        raise HTTPException(status_code=404, detail="图片资源缺失")
+    media_type = (
+        "image/jpeg"
+        if image_path.suffix.lower() in {".jpg", ".jpeg"}
+        else "image/png"
+    )
+    return FileResponse(
+        image_path,
+        media_type=media_type,
+        headers={"Cache-Control": "private, max-age=86400"},
+    )
 
 
 @app.get("/api/reviews/pending", response_model=BaseResponse, summary="待审核题目")

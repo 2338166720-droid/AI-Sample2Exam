@@ -23,7 +23,7 @@ def test_health_and_dataset_counts():
     assert payload["success"] is True
     assert payload["data"]["dataset_questions"] == 846
     assert payload["data"]["blind_test_total"] == 47
-    assert payload["data"]["image_gap_total"] > 0
+    assert payload["data"]["image_gap_total"] == 0
 
 
 def test_question_list_hides_answers_and_supports_filters():
@@ -60,6 +60,25 @@ def test_facets_and_teacher_detail():
     assert detail["success"] is True
     assert detail["data"]["answer"]
     assert detail["data"]["stem_text"]
+
+
+def test_image_resources_are_question_scoped_and_served():
+    page = client.get(
+        "/api/questions",
+        params={"page": 1, "page_size": 50, "has_images": "true"},
+    ).json()
+    question_id = page["data"]["items"][0]["question_id"]
+    detail = client.get(f"/api/questions/{question_id}").json()
+    assert detail["data"]["image_resources"]
+    resource = detail["data"]["image_resources"][0]
+    assert resource["available"] is True
+
+    image = client.get(resource["url"])
+    assert image.status_code == 200
+    assert image.headers["content-type"].startswith("image/")
+
+    solution = client.get("/api/questions/408-2025-003/images/0")
+    assert solution.status_code == 404
 
 
 def test_upload_accepts_pdf_and_rejects_other_extensions():
