@@ -8,6 +8,7 @@
 | `/api/papers` | GET | 查询已生成试卷 |
 | `/api/papers/{paper_id}` | GET | 查询试卷参数、题目与约束结果 |
 | `/api/metrics/dashboard` | GET | 汇总验证、审核、组卷和资源指标 |
+| `/api/metrics/questions/summary` | GET | 300 道生成题库质量与分布 |
 | `/api/quality/report` | POST | 单题验证 + IRT 校准 + 审核状态标记 |
 | `/api/quality/report/batch` | POST | 批量质量报告 |
 
@@ -60,3 +61,4 @@ data/runtime/week2.sqlite3
 4. 验证记录是否进入正式实验数据库。
 5. 个性化权重是否需要归一化和教师上限。
 6. 综合题是否需要独立 IRT 模型。
+7. 100 道种子题的难度和 Bloom 空值是否由后续标注补齐。

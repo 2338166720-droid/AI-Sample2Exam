@@ -304,3 +304,23 @@ class MetricsDashboardData(BaseModel):
     mean_combined_confidence: Optional[float] = None
     fail_category_distribution: Dict[str, int] = Field(default_factory=dict)
     latest_paper: Optional[Dict[str, Any]] = None
+
+
+class QuestionBankMetricsData(BaseModel):
+    version: str
+    source_dataset: str
+    total_questions: int
+    generated_questions: int
+    seed_questions: int
+    validation_pass_rate: float
+    generation_request_success_rate: float
+    knowledge_point_coverage: int
+    difficulty_distribution: Dict[str, int]
+    subject_distribution: Dict[str, int]
+    bloom_distribution: Dict[str, int]
+    answer_distribution: Dict[str, int]
+    source_distribution: Dict[str, int]
+    unclassified_counts: Dict[str, int]
+    avg_analysis_length: float
+    min_analysis_length: int
+    max_analysis_length: int

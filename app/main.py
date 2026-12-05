@@ -16,6 +16,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.append(str(ROOT_DIR))
 
 from app.question_bank import question_bank, utc_now
+from app.question_metrics import question_metrics
 from app.blueprint_service import blueprint_service
 from app.rag_service import rag_search
 from app.runtime_store import RuntimeStore
@@ -700,6 +701,15 @@ def metrics_dashboard():
         latest_paper=latest_summary,
     )
     return ok(dump_model(data))
+
+
+@app.get(
+    "/api/metrics/questions/summary",
+    response_model=BaseResponse,
+    summary="第三周生成题库质量指标",
+)
+def generated_question_metrics():
+    return ok(dump_model(question_metrics.summary()))
 
 
 @app.post(

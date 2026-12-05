@@ -1,0 +1,50 @@
+{
+  "version": "v1",
+  "panel": "题库质量指标面板",
+  "source_dataset": "data/frozen/408/generated_questions/kg_rag_generated_questions_v3_2_frozen.jsonl",
+  "endpoint_suggestion": "/api/metrics/questions/summary",
+  "fields": [
+    {"field": "total_questions", "type": "integer", "description": "题目总数"},
+    {"field": "validation_pass_rate", "type": "number", "description": "自动校验通过率，取值 0-1"},
+    {"field": "generation_request_success_rate", "type": "number", "description": "生成请求成功率，取值 0-1"},
+    {"field": "knowledge_point_coverage", "type": "integer", "description": "覆盖知识点数量"},
+    {"field": "difficulty_distribution", "type": "object<string,integer>", "description": "难度分布"},
+    {"field": "subject_distribution", "type": "object<string,integer>", "description": "学科分布"},
+    {"field": "bloom_distribution", "type": "object<string,integer>", "description": "Bloom 层级分布"},
+    {"field": "answer_distribution", "type": "object<string,integer>", "description": "答案分布"},
+    {"field": "avg_analysis_length", "type": "number", "description": "平均解析长度"},
+    {"field": "min_analysis_length", "type": "integer", "description": "最短解析长度"},
+    {"field": "max_analysis_length", "type": "integer", "description": "最长解析长度"}
+  ],
+  "sample_response": {
+    "total_questions": 84,
+    "validation_pass_rate": 1.0,
+    "generation_request_success_rate": 1.0,
+    "knowledge_point_coverage": 12,
+    "difficulty_distribution": {
+      "easy": 17,
+      "medium": 54,
+      "hard": 13
+    },
+    "subject_distribution": {
+      "数据结构": 21,
+      "操作系统": 14,
+      "计算机组成原理": 21,
+      "计算机网络": 28
+    },
+    "bloom_distribution": {
+      "apply": 57,
+      "understand": 18,
+      "analyze": 9
+    },
+    "answer_distribution": {
+      "A": 27,
+      "B": 34,
+      "C": 20,
+      "D": 3
+    },
+    "avg_analysis_length": 62.12,
+    "min_analysis_length": 34,
+    "max_analysis_length": 108
+  }
+}

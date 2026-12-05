@@ -208,6 +208,22 @@ def test_blueprints_and_rag_search():
     assert rag["data"]["results"][0]["primary_kp_id"] == "KP-006"
 
 
+def test_generated_question_metrics_contract():
+    response = client.get("/api/metrics/questions/summary").json()
+    assert response["success"] is True
+    data = response["data"]
+    assert data["total_questions"] == 300
+    assert data["generated_questions"] == 200
+    assert data["seed_questions"] == 100
+    assert data["validation_pass_rate"] == 1.0
+    assert data["generation_request_success_rate"] == 1.0
+    assert data["knowledge_point_coverage"] == 110
+    assert list(data["difficulty_distribution"]) == ["easy", "medium", "hard"]
+    assert data["difficulty_distribution"] == {"easy": 57, "medium": 93, "hard": 50}
+    assert data["answer_distribution"] == {"A": 148, "B": 68, "C": 50, "D": 34}
+    assert data["unclassified_counts"] == {"difficulty": 100, "bloom": 100}
+
+
 def test_frozen_contract_generate_returns_mcquestion():
     response = client.post(
         "/api/question/generate",

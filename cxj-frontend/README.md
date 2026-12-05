@@ -60,6 +60,8 @@ http://127.0.0.1:8000/app/
 - `docs/e2e-metrics-log.md`：第三周指标联调问题。
 - `docs/image-resource-report.md`：图片资源匹配与安装报告。
 - `docs/quality-pipeline-integration.md`：第三周质量流水线、IRT 和指标口径对接说明。
+- `docs/generation-metrics-requirements.md`：生成题库指标面板维度需求。
+- `docs/generation-metrics-schema.json`：生成题库指标接口字段建议。
 
 ## 当前限制
 

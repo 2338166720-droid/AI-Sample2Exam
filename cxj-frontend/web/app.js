@@ -624,7 +624,39 @@ document.addEventListener("click", async event => {
   }
 });
 
+async function loadGeneratedQuestionMetrics() {
+  try {
+    const payload = await api("/api/metrics/questions/summary");
+    const data = payload.data;
+    $("#generated-metric-summary").innerHTML = `
+      <div class="health-row"><span>题目总数</span><strong>${data.total_questions}</strong></div>
+      <div class="health-row"><span>生成题 / 种子题</span><strong>${data.generated_questions} / ${data.seed_questions}</strong></div>
+      <div class="health-row"><span>验证通过率</span><strong>${(data.validation_pass_rate * 100).toFixed(1)}%</strong></div>
+      <div class="health-row"><span>生成请求成功率</span><strong>${(data.generation_request_success_rate * 100).toFixed(1)}%</strong></div>
+      <div class="health-row"><span>知识点覆盖</span><strong>${data.knowledge_point_coverage} / 110</strong></div>
+      <div class="health-row"><span>解析长度 平均 / 最短 / 最长</span><strong>${data.avg_analysis_length} / ${data.min_analysis_length} / ${data.max_analysis_length}</strong></div>
+      <div class="health-row"><span>未标注</span><strong>难度 ${data.unclassified_counts.difficulty} · Bloom ${data.unclassified_counts.bloom}</strong></div>
+    `;
+    const distribution = (title, object) => `
+      <h3>${title}</h3>
+      ${Object.entries(object || {}).map(([key, value]) => `
+        <div class="health-row"><span>${escapeHtml(key)}</span><strong>${value}</strong></div>
+      `).join("") || '<div class="empty-state">暂无数据</div>'}
+    `;
+    $("#generated-metric-distributions").innerHTML = [
+      distribution("难度", data.difficulty_distribution),
+      distribution("学科", data.subject_distribution),
+      distribution("Bloom", data.bloom_distribution),
+      distribution("答案", data.answer_distribution),
+      distribution("生成来源", data.source_distribution)
+    ].join("");
+  } catch (error) {
+    $("#generated-metric-summary").innerHTML = `<div class="error-box">${escapeHtml(error.message)}</div>`;
+  }
+}
+
 async function loadMetrics() {
+  loadGeneratedQuestionMetrics();
   try {
     const payload = await api("/api/metrics/dashboard");
     const data = payload.data;
