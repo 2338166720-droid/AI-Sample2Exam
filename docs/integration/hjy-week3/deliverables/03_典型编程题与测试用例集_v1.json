@@ -12,10 +12,10 @@
       "output_format": "true 或 false",
       "test_cases": [
         {"case_id": "CODE-001-01", "input": "()", "expected_output": "true"},
-        {"case_id": "CODE-001-02", "input": "()[]{}", "expected": "true"},
-        {"case_id": "CODE-001-03", "input": "(]", "expected": "false"},
-        {"case_id": "CODE-001-04", "input": "([)]", "expected": "false"},
-        {"case_id": "CODE-001-05", "input": "{[]}", "expected": "true"}
+        {"case_id": "CODE-001-02", "input": "()[]{}", "expected_output": "true"},
+        {"case_id": "CODE-001-03", "input": "(]", "expected_output": "false"},
+        {"case_id": "CODE-001-04", "input": "([)]", "expected_output": "false"},
+        {"case_id": "CODE-001-05", "input": "{[]}", "expected_output": "true"}
       ]
     },
     {
