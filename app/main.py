@@ -21,6 +21,7 @@ from app.rag_service import rag_search
 from app.runtime_store import RuntimeStore
 from core.api_models import (
     BaseResponse,
+    BatchQualityReportRequest,
     CalibrateDifficultyRequest,
     CalibrateDifficultyResponse,
     ComposePaperRequest,
@@ -29,12 +30,16 @@ from core.api_models import (
     GenerateQuestionResponse,
     ParseExamRequest,
     ParseExamResponse,
+    QualityReportRequest,
     ValidateQuestionRequest,
     ValidateQuestionResponse,
 )
-from core.schemas import QuestionType
+from core.quality_pipeline import QualityPipeline
+from core.schemas import MCQuestion, QuestionType
+from core.irt_calibrator import IRTCalibrator
 from core.week2_models import (
     ComposeParameters,
+    ConstraintCheck,
     ExportRequest,
     ExportReservation,
     GenerationConstraints,
@@ -83,6 +88,99 @@ def fail(msg: str) -> BaseResponse:
 
 def dump_model(value) -> dict:
     return value.model_dump(mode="json")
+
+
+def detail_to_mc_question(record: dict) -> MCQuestion | None:
+    detail = question_bank.to_detail(record, store.latest_decisions())
+    if not detail.options:
+        return None
+    return MCQuestion(
+        question_id=detail.question_id,
+        question_type=QuestionType.MULTIPLE_CHOICE,
+        stem=detail.stem_text,
+        options={option.label: option.text for option in detail.options},
+        answer=detail.answer,
+        knowledge_point=(
+            detail.knowledge_points[0].kp_name
+            if detail.knowledge_points
+            else "未标注知识点"
+        ),
+        difficulty=detail.difficulty or "medium",
+        bloom_level=detail.bloom_level or "understand",
+        misconception_tag=(
+            detail.misconception_tags[0].tag_name
+            if detail.misconception_tags
+            else None
+        ),
+        analysis=detail.explanation_text,
+        source="frozen_408",
+    )
+
+
+def apply_irt_calibration_to_result(result):
+    if not result.selected_items:
+        return result
+    questions = []
+    skipped = 0
+    for item in result.selected_items:
+        record = question_bank.get(item.question_id)
+        question = detail_to_mc_question(record) if record else None
+        if question:
+            questions.append(question)
+        else:
+            skipped += 1
+    if not questions:
+        return result
+    response = _calibrate_agent.run(
+        CalibrateDifficultyRequest(
+            questions=questions,
+            method="simulated_student_irt",
+        )
+    )
+    if not response.success or not response.data:
+        return result
+    counts = Counter(
+        IRTCalibrator.difficulty_to_level(param.difficulty_value).value
+        for param in response.data
+    )
+    total = sum(counts.values())
+    actual_ratios = {key: value / total for key, value in counts.items()}
+    target = {
+        "easy": 0.30,
+        "medium": 0.50,
+        "hard": 0.20,
+    }
+    all_keys = set(actual_ratios) | set(target)
+    deviation = 0.5 * sum(
+        abs(actual_ratios.get(key, 0.0) - target.get(key, 0.0))
+        for key in all_keys
+    )
+    result.irt_difficulty_distribution = dict(counts)
+    result.calibration_methods = sorted(
+        {param.calibrate_method for param in response.data}
+    )
+    result.constraint_report.append(
+        ConstraintCheck(
+            name="IRT难度分布",
+            expected=target,
+            actual={
+                "counts": dict(counts),
+                "ratios": {key: round(value, 4) for key, value in actual_ratios.items()},
+                "calibrated_questions": len(response.data),
+                "skipped_questions": skipped,
+            },
+            passed=deviation <= 0.15,
+            message=(
+                "IRT难度分布与目标接近"
+                if deviation <= 0.15
+                else f"IRT难度分布偏差 {deviation:.2f}，需调整题目池"
+            ),
+        )
+    )
+    result.notes.append(
+        f"已校准 {len(response.data)} 道选择题；{skipped} 道综合题未进入选择题IRT校准。"
+    )
+    return result
 
 
 # ========== Agent 骨架实例（最小链路联调接入） ==========
@@ -440,6 +538,8 @@ def compose_preview(params: ComposeParameters):
     except ValueError as exc:
         return fail(str(exc))
     result = question_bank.compose(params, store.latest_decisions())
+    if params.use_irt_calibration:
+        result = apply_irt_calibration_to_result(result)
     store.save_paper(
         paper_id=result.paper_id,
         title=result.paper_title,
@@ -501,6 +601,8 @@ def personalized_preview(req: PersonalizedPracticeRequest):
         seed=req.seed,
     )
     result = question_bank.compose(params, store.latest_decisions())
+    if params.use_irt_calibration:
+        result = apply_irt_calibration_to_result(result)
     store.save_paper(
         paper_id=result.paper_id,
         title=result.paper_title,
@@ -544,6 +646,7 @@ def metrics_dashboard():
     pending += total - len(decisions)
     review = store.review_summary()
     validation = store.validation_summary()
+    quality = store.quality_summary()
     latest = store.list_papers(limit=1)
     latest_summary = None
     if latest:
@@ -557,12 +660,16 @@ def metrics_dashboard():
             "coverage_rate": result["coverage_rate"],
             "subject_distribution": result["actual_subject_distribution"],
             "type_distribution": result["actual_type_distribution"],
-            "difficulty_distribution": dict(
-                Counter(
-                    item.get("difficulty") or "uncalibrated"
-                    for item in result["selected_items"]
+            "difficulty_distribution": (
+                result.get("irt_difficulty_distribution")
+                or dict(
+                    Counter(
+                        item.get("difficulty") or "uncalibrated"
+                        for item in result["selected_items"]
+                    )
                 )
             ),
+            "calibration_methods": result.get("calibration_methods", []),
             "personalization_weights": result.get("personalization_weights", {}),
             "created_at": paper["created_at"],
         }
@@ -574,11 +681,22 @@ def metrics_dashboard():
         pending_review_total=pending,
         reviewed_total=review["reviewed_total"],
         approval_rate=review["approval_rate"],
-        validation_run_total=validation["validation_run_total"],
-        validation_pass_rate=validation["validation_pass_rate"],
+        validation_run_total=(
+            quality["quality_validation_total"]
+            or validation["validation_run_total"]
+        ),
+        validation_pass_rate=(
+            quality["quality_validation_pass_rate"]
+            if quality["quality_validation_total"]
+            else validation["validation_pass_rate"]
+        ),
         generation_job_total=store.count_generation_jobs(),
         composed_paper_total=store.count_papers(),
         image_gap_total=stats["image_gap_total"],
+        quality_report_total=quality["quality_report_total"],
+        quality_status_distribution=quality["quality_status_distribution"],
+        mean_combined_confidence=quality["mean_combined_confidence"],
+        fail_category_distribution=quality["fail_category_distribution"],
         latest_paper=latest_summary,
     )
     return ok(dump_model(data))
@@ -648,6 +766,30 @@ def compose_paper(req: ComposePaperRequest):
     return agent_response(ComposePaperResponse, _compose_agent.run(req))
 
 
+# ========== 第三周新增：质量报告接口（验证 + 校准 + 审核标记） ==========
+@app.post("/api/quality/report", response_model=BaseResponse, summary="单题质量报告")
+def quality_report(req: QualityReportRequest):
+    try:
+        result = QualityPipeline.process_single_question(
+            req.question, question_pool=req.question_pool or []
+        )
+        store.record_quality_report(result)
+        return ok(result, msg="质量评估完成", confidence=result["combined_confidence"])
+    except Exception as exc:
+        logger.exception(f"[quality_report] 处理失败: {exc}")
+        return fail(str(exc))
+
+
+@app.post("/api/quality/report/batch", response_model=BaseResponse, summary="批量质量报告")
+def batch_quality_report(req: BatchQualityReportRequest):
+    try:
+        results = QualityPipeline.batch_process(req.questions)
+        for report in results:
+            store.record_quality_report(report)
+        return ok(results, msg=f"批量评估完成 {len(results)} 题")
+    except Exception as exc:
+        logger.exception(f"[batch_quality_report] 处理失败: {exc}")
+        return fail(str(exc))
 WEB_DIR = ROOT_DIR / "cxj-frontend" / "web"
 if WEB_DIR.exists():
     app.mount("/app", StaticFiles(directory=str(WEB_DIR), html=True), name="web")

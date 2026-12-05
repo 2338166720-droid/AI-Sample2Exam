@@ -180,6 +180,7 @@ class ComposeParameters(BaseModel):
     personalization_weights: Dict[str, float] = Field(default_factory=dict)
     only_approved: bool = False
     question_pool_ids: List[str] = Field(default_factory=list)
+    use_irt_calibration: bool = True
     seed: Optional[int] = None
 
     @model_validator(mode="after")
@@ -218,6 +219,8 @@ class ComposeResult(BaseModel):
     coverage_rate: float
     personalization_weights: Dict[str, float] = Field(default_factory=dict)
     pool_restriction: Optional[str] = None
+    irt_difficulty_distribution: Dict[str, int] = Field(default_factory=dict)
+    calibration_methods: List[str] = Field(default_factory=list)
     constraint_report: List[ConstraintCheck]
     notes: List[str]
     created_at: str
@@ -296,4 +299,8 @@ class MetricsDashboardData(BaseModel):
     generation_job_total: int
     composed_paper_total: int
     image_gap_total: int
+    quality_report_total: int = 0
+    quality_status_distribution: Dict[str, int] = Field(default_factory=dict)
+    mean_combined_confidence: Optional[float] = None
+    fail_category_distribution: Dict[str, int] = Field(default_factory=dict)
     latest_paper: Optional[Dict[str, Any]] = None

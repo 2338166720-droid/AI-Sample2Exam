@@ -100,7 +100,7 @@ async function loadHealth() {
       <div class="health-row"><span>已审核</span><strong>${data.reviewed_questions} 题</strong></div>
       <div class="health-row"><span>含图题缺资源</span><strong>${data.image_gap_total} 题</strong></div>
       <div class="health-row"><span>2026 Blind Test</span><strong>${data.blind_test_total} 题</strong></div>
-      <div class="error-box">冻结目录当前没有 images/ 资源，含图题会显示缺图告警。</div>
+      <div class="health-row"><span>图片资源</span><strong>${data.image_gap_total === 0 ? "已补齐" : `${data.image_gap_total} 题缺失`}</strong></div>
     `;
   } catch (error) {
     $("#api-status").className = "pill error";
@@ -193,7 +193,7 @@ function renderQuestionDetail(item) {
     ` : ""}
     ${item.options.length ? `
       <div class="question-actions">
-        <button class="btn small" type="button" data-validate-question="${escapeHtml(item.question_id)}">运行自动验证</button>
+        <button class="btn small" type="button" data-validate-question="${escapeHtml(item.question_id)}">运行质量流水线</button>
       </div>
       <div class="validation-result" data-validation-result="${escapeHtml(item.question_id)}"></div>
     ` : `<div class="empty-state">综合应用题暂不进入当前 MCQuestion 验证接口。</div>`}
@@ -222,7 +222,7 @@ document.addEventListener("click", async event => {
   }
   if (!item.options.length) return;
   button.disabled = true;
-  button.textContent = "验证中…";
+  button.textContent = "质量评估中…";
   const question = {
     question_id: item.question_id,
     question_type: "multiple_choice",
@@ -237,25 +237,40 @@ document.addEventListener("click", async event => {
     source: "frozen_408"
   };
   try {
-    const payload = await api("/api/question/validate", {
+    const payload = await api("/api/quality/report", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question })
+      body: JSON.stringify({ question, question_pool: [] })
     });
-    const report = payload.data;
+    const quality = payload.data;
+    const report = quality.validation_report;
+    const difficulty = quality.difficulty_params;
+    const statusClass = quality.review_status === "passed"
+      ? "valid"
+      : quality.review_status === "pending_review"
+        ? "pending"
+        : "invalid";
+    const statusLabel = {
+      passed: "质量流水线通过",
+      pending_review: "进入人工审核",
+      failed: "质量验证失败"
+    }[quality.review_status] || quality.review_status;
     resultBox.innerHTML = `
-      <div class="validation-box ${report.is_valid ? "valid" : "invalid"}">
-        <strong>${report.is_valid ? "自动验证通过" : "自动验证未通过"}</strong>
-        <span>置信度 ${report.confidence_score}</span>
+      <div class="validation-box ${statusClass}">
+        <strong>${escapeHtml(statusLabel)}</strong>
+        <span>综合置信度 ${quality.combined_confidence}</span>
         <p>Schema：${report.schema_valid ? "通过" : "失败"} · 答案唯一：${report.answer_unique ? "通过" : "失败"} · 重复检测：${report.semantic_duplicate ? "通过" : "失败"} · 知识点：${report.knowledge_match ? "通过" : "失败"}</p>
-        ${report.fail_reasons.length ? `<ul>${report.fail_reasons.map(reason => `<li>${escapeHtml(reason)}</li>`).join("")}</ul>` : ""}
+        ${difficulty ? `<p>IRT：b=${difficulty.difficulty_value} · a=${difficulty.discrimination} · 方法=${escapeHtml(difficulty.calibrate_method)}</p>` : ""}
+        <p>流水线：${quality.pipeline_steps.map(escapeHtml).join(" → ")}</p>
+        ${quality.fail_reasons.length ? `<ul>${quality.fail_reasons.map(reason => `<li>${escapeHtml(reason)}</li>`).join("")}</ul>` : ""}
       </div>
     `;
+    loadMetrics();
   } catch (error) {
     resultBox.innerHTML = `<div class="error-box">${escapeHtml(error.message)}</div>`;
   } finally {
     button.disabled = false;
-    button.textContent = "重新验证";
+    button.textContent = "重新运行质量流水线";
   }
 });
 
@@ -629,6 +644,10 @@ async function loadMetrics() {
       <div class="health-row"><span>误解标签</span><strong>${data.misconception_tag_total} 条</strong></div>
       <div class="health-row"><span>试卷蓝图</span><strong>${data.blueprint_total} 套</strong></div>
       <div class="health-row"><span>含图但缺资源</span><strong>${data.image_gap_total} 题</strong></div>
+      <div class="health-row"><span>质量报告</span><strong>${data.quality_report_total} 次</strong></div>
+      <div class="health-row"><span>综合置信度均值</span><strong>${data.mean_combined_confidence == null ? "N/A" : data.mean_combined_confidence}</strong></div>
+      <h3>质量状态分布</h3>${Object.entries(data.quality_status_distribution || {}).map(([key, value]) => `<div class="health-row"><span>${escapeHtml(key)}</span><strong>${value}</strong></div>`).join("") || '<div class="empty-state">暂无质量报告</div>'}
+      <h3>失败原因分类</h3>${Object.entries(data.fail_category_distribution || {}).map(([key, value]) => `<div class="health-row"><span>${escapeHtml(key)}</span><strong>${value}</strong></div>`).join("") || '<div class="empty-state">暂无失败分类</div>'}
     `;
 
     const paper = data.latest_paper;
@@ -646,6 +665,7 @@ async function loadMetrics() {
       <div class="health-row"><span>标题</span><strong>${escapeHtml(paper.title)}</strong></div>
       <div class="health-row"><span>题量 / 得分</span><strong>${paper.question_count} / ${paper.total_score}</strong></div>
       <div class="health-row"><span>知识点覆盖</span><strong>${(paper.coverage_rate * 100).toFixed(1)}%</strong></div>
+      <div class="health-row"><span>校准方法</span><strong>${escapeHtml((paper.calibration_methods || []).join(", ") || "未记录")}</strong></div>
       <h3>四科分布</h3>${distributionRows(paper.subject_distribution)}
       <h3>题型分布</h3>${distributionRows(paper.type_distribution)}
       <h3>难度分布</h3>${distributionRows(paper.difficulty_distribution)}

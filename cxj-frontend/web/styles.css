@@ -211,6 +211,7 @@ legend { padding: 0 6px; }
 .validation-box p { margin: 7px 0 0; color: var(--muted); }
 .validation-box ul { margin: 7px 0 0; padding-left: 18px; }
 .validation-box.valid { border-color: #9ccab5; background: var(--green-soft); }
+.validation-box.pending { border-color: #e4c070; background: var(--amber-soft); }
 .validation-box.invalid { border-color: #e1b2ad; background: var(--red-soft); }
 .question-images {
   display: grid;

@@ -93,6 +93,11 @@ class ValidationReport(BaseModel):
     fail_reasons: List[str] = Field(default_factory=list, description="失败原因清单")
     confidence_score: float = Field(ge=0, le=1, description="整体置信度得分")
     validate_time: Optional[str] = Field(default=None, description="验证时间")
+    # ===== 第三周新增：多维度校验量化输出（全部可选，向后兼容） =====
+    knowledge_match_score: Optional[float] = Field(default=None, description="知识点命中匹配度（0~1）")
+    semantic_similarity_score: Optional[float] = Field(default=None, description="语义重复相似度（0~1）")
+    option_conflicts: Optional[List[str]] = Field(default=None, description="选项冲突原因清单")
+    fail_categories: Optional[Dict[str, int]] = Field(default=None, description="失败原因分类统计")
 
 
 # ========== 4. 难度参数（校准Agent输出） ==========

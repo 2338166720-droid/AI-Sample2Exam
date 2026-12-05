@@ -41,10 +41,34 @@ class GenerateQuestionResponse(BaseResponse):
 # ========== 3. 题目验证接口 ==========
 class ValidateQuestionRequest(BaseModel):
     question: MCQuestion = Field(description="待验证题目")
+    # 第三周新增：语义查重的对比题库（可选，向后兼容）
+    question_pool: Optional[List[MCQuestion]] = Field(default=None, description="用于语义查重的已有题库")
 
 
 class ValidateQuestionResponse(BaseResponse):
     data: Optional[ValidationReport] = None
+
+
+# ========== 3.1 编程题验证（第三周新增） ==========
+class TestCodeCase(BaseModel):
+    input: str = Field(default="", description="标准输入（stdin）")
+    expected_output: str = Field(description="期望输出（stdout）")
+
+
+class ValidateCodeRequest(BaseModel):
+    code: str = Field(description="待验证的 Python 代码")
+    test_cases: List[TestCodeCase] = Field(description="测试用例列表（input/expected_output）")
+    timeout: int = Field(default=3, ge=1, description="单组用例超时（秒）")
+
+
+# ========== 3.2 质量报告（第三周新增） ==========
+class QualityReportRequest(BaseModel):
+    question: MCQuestion = Field(description="待评估题目")
+    question_pool: Optional[List[MCQuestion]] = Field(default=None, description="语义查重对比题库")
+
+
+class BatchQualityReportRequest(BaseModel):
+    questions: List[MCQuestion] = Field(description="待评估题目列表")
 
 
 # ========== 4. 难度校准接口 ==========

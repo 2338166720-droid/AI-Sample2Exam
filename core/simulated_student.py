@@ -1,0 +1,100 @@
+"""分层模拟学生作答引擎。
+
+按低/中/高三个能力层级生成模拟学生，基于题目难度动态调整作答正确率，
+批量生成作答矩阵，为 IRT 难度校准提供输入样本。
+
+模型采用 1PL 逻辑斯蒂（IRT）模型：P(答对) = sigmoid(θ - b)
+- θ：能力参数，由基础正确率反解（logit）得到，保证中等难度下正确率=基础正确率；
+- b：题目难度参数（越难 b 越大），难度越高正确率越低。
+"""
+import math
+import random
+from typing import Dict, List, Optional
+
+from core.schemas import DifficultyLevel
+
+
+class SimulatedStudent:
+    """模拟学生作答引擎。"""
+
+    BASE_CORRECT_RATE: Dict[str, float] = {
+        "low": 0.3,
+        "medium": 0.65,
+        "high": 0.9,
+    }
+    # 难度 → 难度参数 b（IRT 1PL：b 越大越难）
+    DIFFICULTY_B: Dict[DifficultyLevel, float] = {
+        DifficultyLevel.EASY: -1.0,
+        DifficultyLevel.MEDIUM: 0.0,
+        DifficultyLevel.HARD: 1.0,
+    }
+    # 批量模拟默认能力层级混合比例（低 30% / 中 50% / 高 20%）
+    DEFAULT_ABILITY_MIX: Dict[str, float] = {"low": 0.3, "medium": 0.5, "high": 0.2}
+
+    def __init__(self, ability_level: str = "medium"):
+        if ability_level not in self.BASE_CORRECT_RATE:
+            raise ValueError(
+                f"非法能力层级 {ability_level!r}，仅支持 {sorted(self.BASE_CORRECT_RATE)}"
+            )
+        self.ability_level = ability_level
+        self.base_correct_rate = self.BASE_CORRECT_RATE[ability_level]
+        # 能力参数 θ：由基础正确率反解（logit），中等难度下正确率恰为基础正确率
+        self.theta = self._logit(self.base_correct_rate)
+
+    def correct_probability(self, difficulty: DifficultyLevel) -> float:
+        """返回某难度下的作答正确率（确定性，不随机抽样）。"""
+        b = self.DIFFICULTY_B.get(difficulty, self.DIFFICULTY_B[DifficultyLevel.MEDIUM])
+        return self._sigmoid(self.theta - b)
+
+    def answer_question(self, difficulty: DifficultyLevel) -> bool:
+        """单题作答：按正确率随机抽样，返回是否答对。"""
+        return random.random() < self.correct_probability(difficulty)
+
+    @classmethod
+    def batch_simulate(
+        cls,
+        question_difficulties: List[DifficultyLevel],
+        sample_per_question: int = 200,
+        ability_mix: Optional[Dict[str, float]] = None,
+    ) -> List[List[int]]:
+        """批量生成作答矩阵。
+
+        :param question_difficulties: 每道题的难度列表（矩阵列）
+        :param sample_per_question: 每道题的作答样本数（=学生数，即矩阵行数）
+        :param ability_mix: 能力层级混合比例，如 {"low":0.3,"medium":0.5,"high":0.2}
+        :return: 作答矩阵，行=学生样本，列=题目，值 1=答对 / 0=答错
+        """
+        if sample_per_question <= 0:
+            raise ValueError("sample_per_question 必须 > 0")
+
+        mix = ability_mix or cls.DEFAULT_ABILITY_MIX
+        invalid = [lvl for lvl in mix if lvl not in cls.BASE_CORRECT_RATE]
+        if invalid:
+            raise ValueError(f"非法能力层级 {invalid}，仅支持 {sorted(cls.BASE_CORRECT_RATE)}")
+
+        levels = list(mix.keys())
+        weights = [max(0.0, mix[lvl]) for lvl in levels]
+        if sum(weights) <= 0:
+            raise ValueError("ability_mix 权重之和必须 > 0")
+
+        abilities = random.choices(levels, weights=weights, k=sample_per_question)
+
+        # 每个层级只实例化一次并复用（性能可控）
+        students = {level: cls(level) for level in cls.BASE_CORRECT_RATE}
+        matrix: List[List[int]] = []
+        for ability in abilities:
+            student = students[ability]
+            row = [1 if student.answer_question(d) else 0 for d in question_difficulties]
+            matrix.append(row)
+        return matrix
+
+    @staticmethod
+    def _sigmoid(x: float) -> float:
+        """逻辑斯蒂函数。"""
+        return 1.0 / (1.0 + math.exp(-x))
+
+    @staticmethod
+    def _logit(p: float) -> float:
+        """逻辑斯蒂反函数（概率 → 对数几率），夹在 (0,1) 内避免 log 越界。"""
+        p = max(1e-6, min(1.0 - 1e-6, p))
+        return math.log(p / (1.0 - p))

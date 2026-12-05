@@ -1,23 +1,33 @@
-"""校准 Agent：通过模拟学生作答 + IRT 估算题目难度与区分度参数。
+"""校准 Agent：模拟学生作答 + IRT 估算题目难度与区分度参数。
 
-本周为骨架实现，返回模拟参数；预留 IRT 与模拟学生作答入口。
+第三周：填充真实校准逻辑，串联第三周步骤3（分层模拟学生作答）与
+步骤4（IRT 难度校准），输出标准化 DifficultyParams。
 """
 from typing import Any, List
 
 from agent.base import BaseAgent
 from core.api_models import CalibrateDifficultyRequest
-from core.schemas import DifficultyLevel, DifficultyParams
+from core.irt_calibrator import IRTCalibrator
+from core.schemas import DifficultyParams
+from core.simulated_student import SimulatedStudent
 from utils.logger import logger
 
 
 class CalibrateAgent(BaseAgent):
-    """校准 Agent（骨架）。
+    """校准 Agent。
 
     输入：CalibrateDifficultyRequest（题目列表 + 校准方法）
     输出：list[DifficultyParams]
+
+    流程：按题目难度分层模拟学生作答 → 生成作答矩阵 → IRT 2PL 估计难度/区分度。
+
+    第三周步骤5：本 Agent 被 QualityPipeline 串联调用（多维度验证 → 难度校准 → 审核标记）。
     """
 
     agent_name = "calibrate_agent"
+
+    # 每道题的模拟作答样本数（满足 IRT 参数估计样本量）
+    SAMPLE_PER_QUESTION = 200
 
     def _validate_request(self, request_data: Any) -> CalibrateDifficultyRequest:
         """入参校验：dict / 模型实例统一转为 CalibrateDifficultyRequest。"""
@@ -31,29 +41,22 @@ class CalibrateAgent(BaseAgent):
         )
 
     def _execute(self, req: CalibrateDifficultyRequest) -> List[DifficultyParams]:
-        """模拟校准逻辑，返回每道题的难度参数。
+        if not req.questions:
+            return []
 
-        TODO: 后续接入 IRT 与模拟学生作答，替换下方按难度标签的简单映射。
-        """
-        logger.info(
-            f"[{self.agent_name}] 接收待校准题目 {len(req.questions)} 道，"
-            f"方法={req.method}"
+        question_ids = [q.question_id or f"Q{i + 1}" for i, q in enumerate(req.questions)]
+        difficulties = [q.difficulty for q in req.questions]
+
+        # 1. 分层模拟学生作答（第三周步骤3）
+        response_matrix = SimulatedStudent.batch_simulate(
+            difficulties, sample_per_question=self.SAMPLE_PER_QUESTION
         )
-        diff_map = {
-            DifficultyLevel.EASY: -1.0,
-            DifficultyLevel.MEDIUM: 0.0,
-            DifficultyLevel.HARD: 1.0,
-        }
-        params: List[DifficultyParams] = []
-        for i, q in enumerate(req.questions):
-            params.append(
-                DifficultyParams(
-                    question_id=q.question_id or f"Q{i + 1}",
-                    difficulty_value=diff_map.get(q.difficulty, 0.0),
-                    discrimination=1.0,
-                    guess_prob=0.25,
-                    predict_accuracy=0.75,
-                    calibrate_method=req.method,
-                )
-            )
+        # 2. IRT 难度校准（第三周步骤4）
+        params = IRTCalibrator.calibrate(response_matrix, question_ids)
+
+        logger.info(
+            f"[{self.agent_name}] 校准完成：题目数={len(params)}，"
+            f"样本/题={self.SAMPLE_PER_QUESTION}，"
+            f"方法={params[0].calibrate_method if params else '无'}"
+        )
         return params

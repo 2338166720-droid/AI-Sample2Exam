@@ -96,6 +96,18 @@ class RuntimeStore:
                     result_json TEXT NOT NULL,
                     created_at TEXT NOT NULL
                 );
+
+                CREATE TABLE IF NOT EXISTS quality_reports (
+                    report_id TEXT PRIMARY KEY,
+                    question_id TEXT NOT NULL,
+                    review_status TEXT NOT NULL,
+                    combined_confidence REAL NOT NULL,
+                    validation_json TEXT,
+                    difficulty_json TEXT,
+                    fail_reasons_json TEXT NOT NULL,
+                    pipeline_steps_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
                 """
             )
 
@@ -391,3 +403,63 @@ class RuntimeStore:
         with self._connect() as connection:
             row = connection.execute("SELECT COUNT(*) AS total FROM composed_papers").fetchone()
         return int(row["total"])
+
+    def record_quality_report(self, report: dict[str, Any]) -> str:
+        report_id = f"quality-{uuid.uuid4().hex}"
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO quality_reports(
+                    report_id, question_id, review_status, combined_confidence,
+                    validation_json, difficulty_json, fail_reasons_json,
+                    pipeline_steps_json, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    report_id,
+                    report["question_id"],
+                    report["review_status"],
+                    report["combined_confidence"],
+                    json.dumps(report.get("validation_report"), ensure_ascii=False),
+                    json.dumps(report.get("difficulty_params"), ensure_ascii=False),
+                    json.dumps(report.get("fail_reasons", []), ensure_ascii=False),
+                    json.dumps(report.get("pipeline_steps", []), ensure_ascii=False),
+                    now_iso(),
+                ),
+            )
+        return report_id
+
+    def quality_summary(self) -> dict[str, Any]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT review_status, combined_confidence, validation_json
+                FROM quality_reports
+                """
+            ).fetchall()
+        status_counts: dict[str, int] = {}
+        fail_categories: dict[str, int] = {}
+        confidences: list[float] = []
+        validation_total = 0
+        validation_passed = 0
+        for row in rows:
+            status_counts[row["review_status"]] = status_counts.get(row["review_status"], 0) + 1
+            confidences.append(float(row["combined_confidence"]))
+            validation = json.loads(row["validation_json"] or "null")
+            if validation:
+                validation_total += 1
+                validation_passed += int(bool(validation.get("is_valid")))
+            for category, count in ((validation or {}).get("fail_categories") or {}).items():
+                fail_categories[category] = fail_categories.get(category, 0) + int(count)
+        return {
+            "quality_report_total": len(rows),
+            "quality_status_distribution": status_counts,
+            "mean_combined_confidence": (
+                round(sum(confidences) / len(confidences), 4) if confidences else None
+            ),
+            "fail_category_distribution": fail_categories,
+            "quality_validation_total": validation_total,
+            "quality_validation_pass_rate": (
+                validation_passed / validation_total if validation_total else None
+            ),
+        }
