@@ -103,6 +103,10 @@ class ValidateAgent(BaseAgent):
         for conflict in conflicts:
             add_failure(self.CATEGORY_OPTION, conflict)
 
+        # 3.1 选项歧义（hjy 对齐 OPTION-001）
+        for ambiguity in QuestionValidator.check_option_ambiguity(question):
+            add_failure(self.CATEGORY_OPTION, ambiguity)
+
         # 4. 知识点命中（非空 + 在锁定词表内）
         kp_empty_reason = QuestionValidator.check_knowledge_point(question)
         if kp_empty_reason:
@@ -133,6 +137,11 @@ class ValidateAgent(BaseAgent):
         # 6. 产品级补充规则：例题必须带答案解析（错因诊断依赖）
         if not question.analysis or not question.analysis.strip():
             add_failure(self.CATEGORY_ANALYSIS, "缺少答案解析")
+
+        # 6.1 答案/解析一致性（hjy 对齐 ANS-001 / EXPLAIN-001）
+        consistency_reason = QuestionValidator.check_answer_analysis_consistency(question)
+        if consistency_reason:
+            add_failure(self.CATEGORY_ANALYSIS, consistency_reason)
 
         # 7. 整体置信度：每失败一个维度扣 0.2，限制 0~1
         confidence = max(0.0, min(1.0, 1.0 - len(fail_categories) * 0.2))

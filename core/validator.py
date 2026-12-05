@@ -317,3 +317,34 @@ class QuestionValidator:
             if (p in a and q in b) or (q in a and p in b):
                 return True
         return False
+
+    # ===== 第三周步骤6：对齐胡金燕生成失败样例清单新增规则 =====
+    @staticmethod
+    def check_option_ambiguity(question: MCQuestion) -> List[str]:
+        """选项歧义：选项文本与其标签同名（如选项 A 的文本也是「A」）。
+
+        对应失败样例 OPTION-001（选项文本与标签同名，未说明按元素名还是下标作答）。
+        """
+        issues: List[str] = []
+        for key, text in (question.options or {}).items():
+            t = (text or "").strip()
+            if t and t.lower() == key.strip().lower():
+                issues.append(f"选项「{key}」文本与标签同名，存在歧义")
+        return issues
+
+    @staticmethod
+    def check_answer_analysis_consistency(question: MCQuestion) -> str:
+        """答案/解析一致性：解析若明确写出「答案为 X」，应与答案一致。
+
+        对应失败样例 ANS-001（答案与解析冲突）、EXPLAIN-001（解析无法复核答案）。
+        """
+        analysis = (question.analysis or "").strip()
+        if not analysis:
+            return ""  # 缺解析由 check_analysis 独立处理
+        answer = question.answer.strip().upper()
+        import re
+        for match in re.finditer(r'答案\s*[为是:：]\s*([A-Da-d])', analysis):
+            letter = match.group(1).upper()
+            if letter != answer:
+                return f"解析明确指向「答案为 {letter}」，与答案「{answer}」不一致"
+        return ""
