@@ -10,6 +10,7 @@ from typing import List, Tuple
 from pydantic import ValidationError
 
 from core.knowledge_points import KP_BY_ID, TAG_TO_NAME
+from core.misconception_tags import TAG_BY_ID, TAG_BY_NAME, TAG_DETAIL, TAG_STATUS
 from core.schemas import MCQuestion
 
 
@@ -348,3 +349,49 @@ class QuestionValidator:
             if letter != answer:
                 return f"解析明确指向「答案为 {letter}」，与答案「{answer}」不一致"
         return ""
+
+    @staticmethod
+    def check_misconception_tag_informativeness(question: MCQuestion) -> str:
+        """误解标签信息量：标签是否仍为通用模板（未人工复核具体误区）。
+
+        对应失败样例 TAG-001（description / wrong_pattern 为全库通用模板）。
+        """
+        tag = (question.misconception_tag or "").strip()
+        if not tag:
+            return ""
+        tag_id = TAG_BY_NAME.get(tag, tag if tag in TAG_BY_ID else "")
+        if not tag_id:
+            return ""
+        if TAG_STATUS.get(tag_id, "draft") != "reviewed":
+            return f"误解标签「{tag}」仍为通用模板（未人工复核具体误区）"
+        return ""
+
+    @classmethod
+    def check_distractor_tag_relevance(cls, question: MCQuestion) -> List[str]:
+        """干扰项与误解标签相关性：干扰项应体现误解标签的具体误区。
+
+        对应失败样例 OPTION-002（干扰项与考点无关）。仅对已复核（reviewed）标签生效，
+        检查每个错误选项与标签具体 wrong_pattern 是否有字符二元组重合。
+        """
+        tag = (question.misconception_tag or "").strip()
+        if not tag:
+            return []
+        tag_id = TAG_BY_NAME.get(tag, tag if tag in TAG_BY_ID else "")
+        if not tag_id:
+            return []
+        detail = TAG_DETAIL.get(tag_id)
+        if not detail or detail.get("status") != "reviewed":
+            return []  # 仅已复核标签有具体误区可对照
+        wrong_pattern = (detail.get("wrong_pattern") or "").strip()
+        pattern_bigrams = cls._char_bigrams(wrong_pattern)
+        if not pattern_bigrams:
+            return []
+        issues: List[str] = []
+        answer = question.answer
+        for key, text in (question.options or {}).items():
+            if key == answer:
+                continue  # 只检查干扰项（错误选项）
+            option_bigrams = cls._char_bigrams((text or "").strip())
+            if not (option_bigrams & pattern_bigrams):
+                issues.append(f"干扰项「{key}」与误解标签「{tag}」的误区无关")
+        return issues

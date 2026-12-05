@@ -188,3 +188,35 @@ def test_code_executor_merge_sorted_lists():
     ]
     result = CodeExecutor.run_test_cases(code, cases)
     assert result["passed"] is True
+
+
+# ---------- 误解标签对齐回归（v2：14 条 reviewed + 96 条 draft） ----------
+def test_misconception_tag_template_detected():
+    # TAG-001：MIS-DS-002 仍为 draft（通用模板）
+    q = make_mc(misconception_tag="MIS-DS-002")
+    reason = QuestionValidator.check_misconception_tag_informativeness(q)
+    assert reason and "通用模板" in reason
+
+
+def test_misconception_tag_reviewed_ok():
+    # MIS-DS-001 已人工复核（reviewed，具体误区），不判模板化
+    q = make_mc(misconception_tag="MIS-DS-001")
+    assert QuestionValidator.check_misconception_tag_informativeness(q) == ""
+
+
+def test_distractor_tag_relevance_detected():
+    # OPTION-002：干扰项与已复核标签的具体误区无关
+    q = make_mc(
+        misconception_tag="MIS-DS-006",  # reviewed，wrong_pattern 关于栈 top/判满
+        answer="A",
+        options={"A": "栈顶指针指向栈顶元素", "B": "系统重启", "C": "链表", "D": "树"},
+    )
+    issues = QuestionValidator.check_distractor_tag_relevance(q)
+    assert any("B" in issue for issue in issues)
+
+
+def test_validate_agent_flags_templated_tag():
+    q = make_mc(misconception_tag="MIS-DS-002")
+    report = ValidateAgent().run(ValidateQuestionRequest(question=q)).data
+    assert report.is_valid is False
+    assert report.fail_categories.get("misconception_tag", 0) >= 1
