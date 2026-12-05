@@ -4,6 +4,7 @@
 - `kg_rag_question_generator.py`：KG-RAG 出题接口与离线回退模式。
 - `generate_misconception_distractors.py`：误解标签干扰项生成。
 - `finalize_week3.py`：本周批量生成、校验、合并脚本。
+- `dyh_validation_adapter.py`：内部题库转 dyh `MCQuestion` / 验证请求适配层。
 
 ## 基本用法
 ```python
@@ -24,6 +25,19 @@ questions = generate_questions(
 python utils/hjy-week3/generate_misconception_distractors.py \
   --input data/frozen/408/question_bank_v3/408_generated_questions_v3.jsonl \
   --output data/frozen/408/question_bank_v3/408_misconception_distractors_v3.jsonl
+```
+
+## dyh 接口适配
+```bash
+python utils/hjy-week3/dyh_validation_adapter.py \
+  --input data/frozen/408/question_bank_v3/408_question_bank_v3.jsonl \
+  --output data/frozen/408/question_bank_v3/408_question_bank_v3_dyh_mc_compatible.json
+```
+
+字段映射和题型转换规则见：
+
+```text
+docs/integration/hjy-week3/dyh_interface_alignment.md
 ```
 
 ## 说明

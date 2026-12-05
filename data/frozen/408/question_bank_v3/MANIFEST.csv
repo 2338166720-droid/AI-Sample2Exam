@@ -1,5 +1,6 @@
 ﻿repo_path,source_path,purpose
 data/frozen/408/question_bank_v3/408_question_bank_v3.jsonl,05_最终300题库_v3/408_question_bank_v3.jsonl,最终300道题库程序读取版
+data/frozen/408/question_bank_v3/408_question_bank_v3_dyh_mc_compatible.json,local,智能体板块MCQuestion兼容版题库
 data/frozen/408/question_bank_v3/408_question_bank_v3.csv,05_最终300题库_v3/408_question_bank_v3.csv,最终300道题库人工查看版
 data/frozen/408/question_bank_v3/408_generated_questions_v3.jsonl,05_最终300题库_v3/408_generated_questions_v3.jsonl,200道生成有效题
 data/frozen/408/question_bank_v3/408_generated_candidates_v3.jsonl,05_最终300题库_v3/408_generated_candidates_v3.jsonl,200道生成候选题本轮全部通过

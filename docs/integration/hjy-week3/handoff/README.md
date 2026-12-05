@@ -20,5 +20,6 @@
 ## 3. 注意事项
 
 - 本周题库已通过自动一致性校验。
+- 与 dyh 智能体板块的字段映射见 `docs/integration/hjy-week3/dyh_interface_alignment.md`。
 - 图片引用已补齐，不要再沿用旧的缺失路径。
 - 如果后续接入真实 LLM 重新生成题目，需要重新校验并人工抽查答案。
