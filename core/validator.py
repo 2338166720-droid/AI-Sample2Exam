@@ -395,3 +395,35 @@ class QuestionValidator:
             if not (option_bigrams & pattern_bigrams):
                 issues.append(f"干扰项「{key}」与误解标签「{tag}」的误区无关")
         return issues
+
+    @staticmethod
+    def check_stem_solvability(question: MCQuestion) -> str:
+        """题干可解性：代码片段中循环变量在 while 前未初始化。
+
+        对应失败样例 STEM-001（while(i<n) i*=2 缺少变量 i 的初始值）。
+        轻量启发式：检测 while(...) 循环变量在循环前是否已有声明或赋值。
+        """
+        stem = (question.stem or "").strip()
+        import re
+        for match in re.finditer(r'while\s*\(\s*([a-zA-Z_]\w*)\s*[<>=!]', stem):
+            var = match.group(1)
+            before = stem[: match.start()]
+            declared = re.search(rf'(?:int|float|double|long|char)\s+{var}\b', before)
+            assigned = re.search(rf'\b{var}\s*=', before)
+            if not declared and not assigned:
+                return f"题干代码片段中变量「{var}」在 while 循环中使用但未见初始化"
+        return ""
+
+    @staticmethod
+    def check_missing_image_risk(question: MCQuestion) -> str:
+        """无图风险：解析引用了图信息，但题干未提供图内容（无图硬约束）。
+
+        对应失败样例 MEDIA-001（题干缺少拓扑图信息但解析引用图中接口地址）。
+        """
+        analysis = (question.analysis or "").strip()
+        stem = (question.stem or "").strip()
+        import re
+        markers = re.compile(r'(如图|图中|上图|下图|图\s*\d+|图所示|见上图|见下图|拓扑图|示意图)')
+        if markers.search(analysis) and not markers.search(stem):
+            return "解析引用了图信息，但题干未提供图内容（无图硬约束）"
+        return ""

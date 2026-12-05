@@ -220,3 +220,28 @@ def test_validate_agent_flags_templated_tag():
     report = ValidateAgent().run(ValidateQuestionRequest(question=q)).data
     assert report.is_valid is False
     assert report.fail_categories.get("misconception_tag", 0) >= 1
+
+
+# ---------- 题干可解性（STEM-001）与无图风险（MEDIA-001） ----------
+def test_stem_solvability_detected():
+    # STEM-001：while(i<n) i*=2 缺少变量 i 初始值
+    q = make_mc(stem="执行以下代码后输出是什么：while(i<n) i*=2")
+    reason = QuestionValidator.check_stem_solvability(q)
+    assert reason and "初始化" in reason
+
+
+def test_stem_solvability_ok():
+    q = make_mc(stem="执行以下代码后输出是什么：int i=1; while(i<n) i*=2")
+    assert QuestionValidator.check_stem_solvability(q) == ""
+
+
+def test_missing_image_risk_detected():
+    # MEDIA-001：解析引用图信息，但题干未提供图内容
+    q = make_mc(stem="某网络中主机 A 与 B 通信", analysis="如图中所示，接口地址为 192.168.1.1")
+    reason = QuestionValidator.check_missing_image_risk(q)
+    assert reason and "无图" in reason
+
+
+def test_missing_image_risk_ok():
+    q = make_mc(stem="如图中拓扑所示，主机 A 与 B 通信", analysis="如图中所示，接口地址为 192.168.1.1")
+    assert QuestionValidator.check_missing_image_risk(q) == ""

@@ -85,13 +85,16 @@ class ValidateAgent(BaseAgent):
             fail_reasons.append(reason)
             fail_categories[category] = fail_categories.get(category, 0) + 1
 
-        # 1. Schema 校验（字段完整性 / 类型合法 + 题干长度）
+        # 1. Schema 校验（字段完整性 / 类型合法 + 题干长度 + 题干可解性）
         schema_valid, schema_msg = QuestionValidator.schema_validate(question)
         if not schema_valid:
             add_failure(self.CATEGORY_SCHEMA, schema_msg)
         stem_reason = QuestionValidator.check_stem(question)
         if stem_reason:
             add_failure(self.CATEGORY_SCHEMA, stem_reason)
+        solvability_reason = QuestionValidator.check_stem_solvability(question)
+        if solvability_reason:
+            add_failure(self.CATEGORY_SCHEMA, solvability_reason)
 
         # 2. 答案一致性（答案非空 / 在选项内 / 内容唯一）
         answer_reason = QuestionValidator.check_answer(question)
@@ -152,6 +155,11 @@ class ValidateAgent(BaseAgent):
         tag_reason = QuestionValidator.check_misconception_tag_informativeness(question)
         if tag_reason:
             add_failure(self.CATEGORY_TAG, tag_reason)
+
+        # 6.3 无图风险（hjy 对齐 MEDIA-001）
+        media_reason = QuestionValidator.check_missing_image_risk(question)
+        if media_reason:
+            add_failure(self.CATEGORY_ANALYSIS, media_reason)
 
         # 7. 整体置信度：每失败一个维度扣 0.2，限制 0~1
         confidence = max(0.0, min(1.0, 1.0 - len(fail_categories) * 0.2))
