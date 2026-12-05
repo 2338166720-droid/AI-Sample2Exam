@@ -8,6 +8,8 @@
 | `/api/papers` | GET | 查询已生成试卷 |
 | `/api/papers/{paper_id}` | GET | 查询试卷参数、题目与约束结果 |
 | `/api/metrics/dashboard` | GET | 汇总验证、审核、组卷和资源指标 |
+| `/api/quality/report` | POST | 单题验证 + IRT 校准 + 审核状态标记 |
+| `/api/quality/report/batch` | POST | 批量质量报告 |
 
 ## 扩展字段
 
@@ -25,6 +27,8 @@
 - `personalization_weights`：本次使用的权重；
 - `pool_restriction`：`approved_only` 或 `explicit_question_pool`；
 - `constraint_report`：题量、总分、四科、题型、知识覆盖和难度检查。
+- `irt_difficulty_distribution`：校准后的难度等级分布；
+- `calibration_methods`：本次使用的 IRT 校准方法。
 
 ## 数据持久化
 
@@ -33,6 +37,7 @@
 ```text
 validation_runs
 composed_papers
+quality_reports
 ```
 
 这两张表保存在：
@@ -54,3 +59,4 @@ data/runtime/week2.sqlite3
 3. 是否新增独立 `PaperDetail` 响应模型。
 4. 验证记录是否进入正式实验数据库。
 5. 个性化权重是否需要归一化和教师上限。
+6. 综合题是否需要独立 IRT 模型。

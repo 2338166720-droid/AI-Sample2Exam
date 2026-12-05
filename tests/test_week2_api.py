@@ -259,6 +259,43 @@ def test_fixed_validate_endpoint_uses_agent_pipeline():
     assert metrics["data"]["validation_pass_rate"] == 1.0
 
 
+def test_quality_pipeline_endpoint_records_unified_metrics():
+    question = {
+        "question_id": "quality-pipeline-integration-1",
+        "question_type": "multiple_choice",
+        "stem": "下列哪一种结构遵循先进先出原则？",
+        "options": {
+            "A": "队列",
+            "B": "栈",
+            "C": "树",
+            "D": "图"
+        },
+        "answer": "A",
+        "knowledge_point": "队列的定义与操作",
+        "difficulty": "easy",
+        "bloom_level": "understand",
+        "misconception_tag": "队列先进先出",
+        "analysis": "队列遵循先进先出原则。",
+        "source": "integration-test"
+    }
+    response = client.post(
+        "/api/quality/report",
+        json={"question": question, "question_pool": []},
+    ).json()
+    assert response["success"] is True
+    data = response["data"]
+    assert data["review_status"] in {"passed", "pending_review", "failed"}
+    assert 0 <= data["combined_confidence"] <= 1
+    assert data["validation_report"]["is_valid"] is True
+    assert data["pipeline_steps"] == ["validation", "calibration"]
+
+    metrics = client.get("/api/metrics/dashboard").json()["data"]
+    assert metrics["quality_report_total"] >= 1
+    assert metrics["quality_status_distribution"]
+    assert metrics["mean_combined_confidence"] is not None
+    assert isinstance(metrics["fail_category_distribution"], dict)
+
+
 def test_personalized_practice_persists_and_uses_weights():
     response = client.post(
         "/api/papers/personalized-preview",

@@ -59,6 +59,7 @@ http://127.0.0.1:8000/app/
 - `docs/e2e-validation-log.md`：第二周联调问题；
 - `docs/e2e-metrics-log.md`：第三周指标联调问题。
 - `docs/image-resource-report.md`：图片资源匹配与安装报告。
+- `docs/quality-pipeline-integration.md`：第三周质量流水线、IRT 和指标口径对接说明。
 
 ## 当前限制
 

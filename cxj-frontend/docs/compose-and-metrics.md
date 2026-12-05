@@ -2,7 +2,7 @@
 
 周期：2026-11-30 至 2026-12-06  
 负责人：陈星洁  
-本地分支：`feature/cxj-week3`  
+GitHub 分支：`feature/cxj-frontend`
 基线：第二周 `feature/cxj-week2` / `week2`
 
 ## 本周目标
@@ -34,6 +34,13 @@ GET /api/papers
 GET /api/papers/{paper_id}
 ```
 
+### IRT 难度分布
+
+- 组卷完成后，对所选选择题调用 CalibrateAgent 批量校准。
+- 使用 `IRTCalibrator.difficulty_to_level` 将 b 值映射成 easy/medium/hard。
+- 组卷结果返回 `irt_difficulty_distribution` 和 `calibration_methods`。
+- 综合题暂不进入选择题 IRT 校准，并在约束报告中记录跳过数量。
+
 ### 审核与验证
 
 - 题目详情可调用验证 Agent。
@@ -56,6 +63,8 @@ GET /api/metrics/dashboard
 - 待审核题目数；
 - 教师批准率；
 - 自动验证次数与通过率；
+- 质量流水线状态分布 `passed/pending_review/failed`；
+- 综合置信度均值和验证失败原因分类；
 - 生成任务数量；
 - 已组卷数量；
 - 最近一张试卷的知识点覆盖率、四科分布、题型分布和难度分布；
@@ -73,7 +82,7 @@ GET /api/metrics/dashboard
 
 - 难度元数据仍不完整，指标面板会单独显示 `uncalibrated`。
 - 文件上传没有接入真实样例卷解析。
-- 验证 Agent 的语义重复和知识点匹配仍是预留位。
+- 验证 Agent 已升级为 Schema、答案、选项冲突、知识点和语义查重多维校验。
 - 导出仍为任务预留，不生成真实 PDF/DOCX。
 - 个性化权重来自手工输入或测试数据，尚未接真实学生作答档案。
 - 220 个图片引用已安装并能按题目访问；部分资源带水印，正式演示前需清理。
