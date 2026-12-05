@@ -41,6 +41,8 @@ class GenerateQuestionResponse(BaseResponse):
 # ========== 3. 题目验证接口 ==========
 class ValidateQuestionRequest(BaseModel):
     question: MCQuestion = Field(description="待验证题目")
+    # 第三周新增：语义查重的对比题库（可选，向后兼容）
+    question_pool: Optional[List[MCQuestion]] = Field(default=None, description="用于语义查重的已有题库")
 
 
 class ValidateQuestionResponse(BaseResponse):

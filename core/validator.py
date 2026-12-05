@@ -9,6 +9,7 @@ from typing import List, Tuple
 
 from pydantic import ValidationError
 
+from core.knowledge_points import KP_BY_ID, TAG_TO_NAME
 from core.schemas import MCQuestion
 
 
@@ -156,3 +157,163 @@ class QuestionValidator:
             if overlap >= threshold:
                 return f"与题库第{idx}道题重复度过高（重叠率 {overlap:.0%}）"
         return ""
+
+    # ===== 第三周新增：多维度校验（知识点命中 / 语义查重 / 选项冲突） =====
+
+    SEMANTIC_DUP_THRESHOLD = 0.8
+
+    # 互斥矛盾检测的基础反义词对（轻量版，不依赖 NLP）
+    CONTRADICT_PAIRS = (
+        ("是", "不是"), ("正确", "错误"), ("对", "错"),
+        ("有", "无"), ("增大", "减小"), ("升高", "降低"),
+        ("上升", "下降"), ("先进先出", "后进先出"), ("fifo", "lifo"),
+    )
+
+    @classmethod
+    def knowledge_match_validate(
+        cls, question: MCQuestion, knowledge_base: List[str] | None = None
+    ) -> Tuple[bool, float]:
+        """知识点命中校验：判断题目声明知识点是否在知识库范围内。
+
+        - 归一化：kp_id / 原始别名 → 规范名（对齐胡金燕锁定词表）
+        - 精确命中：规范名在知识库内 → (True, 1.0)
+        - 未命中：取与库内所有条目的字符二元组相似度最大值作为匹配度 → (False, score)
+
+        返回 (是否命中, 匹配度 0~1)。未命中时 score 即与库内最接近条目的相似度，
+        供下游「低置信度 → 人工审核」与分类统计使用。
+        """
+        if knowledge_base is None:
+            knowledge_base = list(KP_BY_ID.values())
+        declared = (question.knowledge_point or "").strip()
+        if not declared:
+            return False, 0.0
+        normalized = cls._normalize_knowledge_point(declared)
+        if not normalized:
+            return False, 0.0
+        if normalized in knowledge_base:
+            return True, 1.0
+        best = max(
+            (cls._bigram_similarity(normalized, entry) for entry in knowledge_base),
+            default=0.0,
+        )
+        return False, round(best, 3)
+
+    @classmethod
+    def semantic_duplicate_validate(
+        cls, question: MCQuestion, question_pool: List[MCQuestion] | None = None
+    ) -> Tuple[bool, float]:
+        """语义重复校验：与已有题库对比，检测高度相似题目。
+
+        基于题干字符二元组 Dice 相似度（词频/关键词重合度的基础版），
+        超过阈值判定为重复。返回 (是否重复, 最大相似度)。
+
+        预留扩展位：后续可替换为向量相似度（sentence-transformers 已就绪）。
+        """
+        if not question_pool:
+            return False, 0.0
+        stem = (question.stem or "").strip()
+        if not stem:
+            return False, 0.0
+        max_score = 0.0
+        for other in question_pool:
+            other_stem = (getattr(other, "stem", "") or "").strip()
+            score = cls._bigram_similarity(stem, other_stem)
+            if score > max_score:
+                max_score = score
+        is_dup = max_score >= cls.SEMANTIC_DUP_THRESHOLD
+        return is_dup, round(max_score, 3)
+
+    @classmethod
+    def option_conflict_validate(cls, question: MCQuestion) -> Tuple[bool, List[str]]:
+        """选项冲突校验：检测选项语义包含、互斥矛盾、表述重复。
+
+        返回 (是否存在冲突, 冲突原因列表)。
+        """
+        conflicts: List[str] = []
+        items = list((question.options or {}).items())
+        n = len(items)
+
+        # 1. 表述重复（去空格/大小写后内容相同）
+        seen: dict = {}
+        for key, text in items:
+            norm = (text or "").strip().lower()
+            if norm in seen:
+                conflicts.append(f"选项「{seen[norm]}」与「{key}」表述重复")
+            else:
+                seen[norm] = key
+
+        # 2. 语义包含（某选项是另一选项的子串）
+        for i in range(n):
+            ki, vi = items[i]
+            ni = (vi or "").strip().lower()
+            for j in range(i + 1, n):
+                kj, vj = items[j]
+                nj = (vj or "").strip().lower()
+                if not ni or not nj or ni == nj:
+                    continue
+                shorter, longer = (ni, nj) if len(ni) <= len(nj) else (nj, ni)
+                if len(shorter) >= 2 and shorter in longer:
+                    conflicts.append(
+                        f"选项「{ki}」与「{kj}」存在语义包含（{shorter} 是 {longer} 的子串）"
+                    )
+
+        # 3. 互斥矛盾（基础反义词对）
+        for i in range(n):
+            ki, vi = items[i]
+            for j in range(i + 1, n):
+                kj, vj = items[j]
+                if cls._is_contradictory(vi, vj):
+                    conflicts.append(f"选项「{ki}」与「{kj}」语义互斥矛盾")
+
+        return len(conflicts) > 0, conflicts
+
+    # ---------- 多维度校验辅助方法 ----------
+    @staticmethod
+    def _normalize_knowledge_point(kp: str) -> str:
+        """知识点命名规范化（对齐胡金燕锁定词表）。"""
+        kp = (kp or "").strip()
+        if not kp:
+            return ""
+        if kp in KP_BY_ID:
+            return KP_BY_ID[kp]
+        if kp in TAG_TO_NAME:
+            return TAG_TO_NAME[kp]
+        return kp
+
+    @staticmethod
+    def _char_bigrams(text: str) -> set:
+        """字符二元组集合（中文无空格场景下的基础分词替代）。"""
+        text = (text or "").strip().lower()
+        if len(text) < 2:
+            return {text} if text else set()
+        return {text[i : i + 2] for i in range(len(text) - 1)}
+
+    @classmethod
+    def _bigram_similarity(cls, a: str, b: str) -> float:
+        """两个字符串的字符二元组 Dice 相似度（0~1）。"""
+        a = (a or "").strip().lower()
+        b = (b or "").strip().lower()
+        if not a and not b:
+            return 1.0
+        if not a or not b:
+            return 0.0
+        if a == b:
+            return 1.0
+        ba = cls._char_bigrams(a)
+        bb = cls._char_bigrams(b)
+        if not ba or not bb:
+            return 0.0
+        inter = len(ba & bb)
+        return round(2 * inter / (len(ba) + len(bb)), 3)
+
+    @classmethod
+    def _is_contradictory(cls, a: str, b: str) -> bool:
+        """轻量级互斥矛盾检测：命中基础反义词对即判为矛盾。"""
+        a = (a or "").strip().lower()
+        b = (b or "").strip().lower()
+        if not a or not b:
+            return False
+        for p, q in cls.CONTRADICT_PAIRS:
+            if (p in a and q in b) or (q in a and p in b):
+                return True
+        return False

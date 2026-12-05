@@ -1,10 +1,11 @@
-"""验证 Agent：前置过滤明显不合格的题目，输出验证报告。
+"""验证 Agent：多维度自动验证，输出统一验证报告。
 
-复用 core.validator.QuestionValidator 的公共校验能力，覆盖最常见的生成问题：
-字段缺失、答案错误、选项重复 / 冲突，输出统一 ValidationReport。
+第三周升级：在第二周基础校验之上，落地 4 维度全量校验（Schema / 答案一致性 /
+知识点命中 / 语义查重）+ 选项冲突检测，支持按失败类型分类统计，低置信度题目
+进入人工审核队列（下游消费 confidence_score 与 fail_categories）。
 """
 from datetime import datetime
-from typing import Any
+from typing import Any, Dict, List
 
 from agent.base import BaseAgent
 from core.api_models import ValidateQuestionRequest
@@ -16,19 +17,27 @@ from utils.logger import logger
 class ValidateAgent(BaseAgent):
     """验证 Agent。
 
-    输入：ValidateQuestionRequest（内含单道 MCQuestion）
+    输入：ValidateQuestionRequest（单道 MCQuestion + 可选 question_pool）
     输出：ValidationReport
 
-    本周落地的基础校验（四标志统一语义：True=通过/合格）：
-    - schema_valid        结构合规（Pydantic：字段完整 / 类型合法）
+    四标志统一语义（True=通过/合格）：
+    - schema_valid        结构合规（Pydantic + 题干长度）
     - answer_unique       答案唯一（答案在选项 key 中且内容唯一）
-    - semantic_duplicate  预留位，默认通过（题目级语义重复检测，后续升级为向量相似度）
-    - knowledge_match     预留位，默认通过（知识点匹配度，后续增强）
+    - knowledge_match     知识点命中（声明知识点在胡金燕锁定词表内）
+    - semantic_duplicate  无语义重复（与题库相似度低于阈值）
 
-    置信度规则：初始 1.0，每失败一项扣 0.2，限制在 0~1。
+    置信度规则：初始 1.0，每失败一个维度扣 0.2，限制在 0~1。
     """
 
     agent_name = "validate_agent"
+
+    # 失败分类键（供 fail_categories 统计与日志使用）
+    CATEGORY_SCHEMA = "schema"
+    CATEGORY_ANSWER = "answer_consistency"
+    CATEGORY_OPTION = "option_conflict"
+    CATEGORY_KNOWLEDGE = "knowledge_match"
+    CATEGORY_DUPLICATE = "semantic_duplicate"
+    CATEGORY_ANALYSIS = "analysis"
 
     def _validate_request(self, request_data: Any) -> ValidateQuestionRequest:
         """入参校验：dict / 模型实例统一转为 ValidateQuestionRequest。"""
@@ -43,38 +52,74 @@ class ValidateAgent(BaseAgent):
 
     def _execute(self, req: ValidateQuestionRequest) -> ValidationReport:
         question = req.question
-        fail_reasons = []
+        question_pool = req.question_pool or []
+        fail_reasons: List[str] = []
+        fail_categories: Dict[str, int] = {}
 
-        # 1. Schema 基础校验（字段完整性、类型合法性）
+        def add_failure(category: str, reason: str) -> None:
+            fail_reasons.append(reason)
+            fail_categories[category] = fail_categories.get(category, 0) + 1
+
+        # 1. Schema 校验（字段完整性 / 类型合法 + 题干长度）
         schema_valid, schema_msg = QuestionValidator.schema_validate(question)
         if not schema_valid:
-            fail_reasons.append(schema_msg)
+            add_failure(self.CATEGORY_SCHEMA, schema_msg)
+        stem_reason = QuestionValidator.check_stem(question)
+        if stem_reason:
+            add_failure(self.CATEGORY_SCHEMA, stem_reason)
 
-        # 2. 业务规则校验（题干长度、答案合法、选项去重、知识点非空）
-        _, business_errors = QuestionValidator.business_validate(question)
-        fail_reasons.extend(business_errors)
+        # 2. 答案一致性（答案非空 / 在选项内 / 内容唯一）
+        answer_reason = QuestionValidator.check_answer(question)
+        answer_unique = answer_reason == ""
+        if answer_reason:
+            add_failure(self.CATEGORY_ANSWER, answer_reason)
 
-        # 3. 答案唯一性（答案在选项 key 中且该选项内容唯一）
-        answer_unique = QuestionValidator.check_answer(question) == ""
+        # 3. 选项冲突（表述重复 / 语义包含 / 互斥矛盾）
+        has_conflict, conflicts = QuestionValidator.option_conflict_validate(question)
+        for conflict in conflicts:
+            add_failure(self.CATEGORY_OPTION, conflict)
 
-        # 4. 选项冲突校验（语义包含关系，基础版）
-        conflict_reason = QuestionValidator.check_option_conflict(question)
-        if conflict_reason:
-            fail_reasons.append(conflict_reason)
+        # 4. 知识点命中（非空 + 在锁定词表内）
+        kp_empty_reason = QuestionValidator.check_knowledge_point(question)
+        if kp_empty_reason:
+            add_failure(self.CATEGORY_KNOWLEDGE, kp_empty_reason)
+            knowledge_match = False
+            knowledge_match_score = 0.0
+        else:
+            knowledge_match, knowledge_match_score = (
+                QuestionValidator.knowledge_match_validate(question)
+            )
+            if not knowledge_match:
+                add_failure(
+                    self.CATEGORY_KNOWLEDGE,
+                    f"知识点「{question.knowledge_point}」不在知识库内"
+                    f"（最佳匹配度 {knowledge_match_score}）",
+                )
 
-        # 5. 产品级补充规则：例题必须带答案解析（错因诊断依赖）
+        # 5. 语义查重（与已有题库对比）
+        is_duplicate, similarity = QuestionValidator.semantic_duplicate_validate(
+            question, question_pool
+        )
+        if is_duplicate:
+            add_failure(
+                self.CATEGORY_DUPLICATE,
+                f"与题库题目语义重复（相似度 {similarity}）",
+            )
+
+        # 6. 产品级补充规则：例题必须带答案解析（错因诊断依赖）
         if not question.analysis or not question.analysis.strip():
-            fail_reasons.append("缺少答案解析")
+            add_failure(self.CATEGORY_ANALYSIS, "缺少答案解析")
 
-        # 6. 计算整体置信度：初始 1.0，每失败一项扣 0.2，限制 0~1
-        confidence = max(0.0, min(1.0, 1.0 - len(fail_reasons) * 0.2))
+        # 7. 整体置信度：每失败一个维度扣 0.2，限制 0~1
+        confidence = max(0.0, min(1.0, 1.0 - len(fail_categories) * 0.2))
         confidence = round(confidence, 2)
-
         is_valid = len(fail_reasons) == 0
 
         logger.info(
             f"[{self.agent_name}] 验证完成：题目={question.question_id or 'temp'}，"
-            f"通过={is_valid}，置信度={confidence}，失败原因数={len(fail_reasons)}"
+            f"通过={is_valid}，置信度={confidence}，"
+            f"失败分类={fail_categories or '无'}，"
+            f"知识点匹配度={knowledge_match_score}，语义相似度={similarity}"
         )
 
         return ValidationReport(
@@ -82,9 +127,13 @@ class ValidateAgent(BaseAgent):
             is_valid=is_valid,
             schema_valid=schema_valid,
             answer_unique=answer_unique,
-            semantic_duplicate=True,   # 预留位：题目级语义重复检测未实现，默认视为「通过」（后续升级为向量相似度）
-            knowledge_match=True,      # 预留位：知识点匹配度未实现，默认视为「通过」（后续增强）
+            semantic_duplicate=not is_duplicate,   # 统一 True=通过：无重复
+            knowledge_match=knowledge_match,       # 统一 True=通过：在词表内
             fail_reasons=fail_reasons,
             confidence_score=confidence,
             validate_time=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            knowledge_match_score=knowledge_match_score,
+            semantic_similarity_score=similarity,
+            option_conflicts=conflicts or None,
+            fail_categories=fail_categories or None,
         )
