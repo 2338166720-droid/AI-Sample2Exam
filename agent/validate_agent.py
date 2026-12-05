@@ -8,7 +8,8 @@ from datetime import datetime
 from typing import Any, Dict, List
 
 from agent.base import BaseAgent
-from core.api_models import ValidateQuestionRequest
+from core.api_models import ValidateCodeRequest, ValidateQuestionRequest
+from core.code_executor import CodeExecutor
 from core.schemas import ValidationReport
 from core.validator import QuestionValidator
 from utils.logger import logger
@@ -39,18 +40,39 @@ class ValidateAgent(BaseAgent):
     CATEGORY_DUPLICATE = "semantic_duplicate"
     CATEGORY_ANALYSIS = "analysis"
 
-    def _validate_request(self, request_data: Any) -> ValidateQuestionRequest:
-        """入参校验：dict / 模型实例统一转为 ValidateQuestionRequest。"""
-        if isinstance(request_data, ValidateQuestionRequest):
+    def _validate_request(self, request_data: Any):
+        """入参校验：支持 MC 题目（ValidateQuestionRequest）与编程题（ValidateCodeRequest）。"""
+        if isinstance(request_data, (ValidateQuestionRequest, ValidateCodeRequest)):
             return request_data
         if isinstance(request_data, dict):
+            if "code" in request_data:
+                return ValidateCodeRequest(**request_data)
             return ValidateQuestionRequest(**request_data)
         raise ValueError(
-            f"[{self.agent_name}] 入参类型错误，期望 dict/ValidateQuestionRequest，"
+            f"[{self.agent_name}] 入参类型错误，期望 "
+            f"ValidateQuestionRequest/ValidateCodeRequest/dict，"
             f"实际为 {type(request_data).__name__}"
         )
 
-    def _execute(self, req: ValidateQuestionRequest) -> ValidationReport:
+    def _execute(self, req):
+        """统一入口分发：编程题走代码执行分支，其余走 MC 多维度校验。"""
+        if isinstance(req, ValidateCodeRequest):
+            return self._execute_code(req)
+        return self._execute_question(req)
+
+    def _execute_code(self, req: ValidateCodeRequest) -> dict:
+        """编程题验证分支：运行候选代码并逐组执行测试用例。"""
+        test_cases = [case.model_dump() for case in req.test_cases]
+        result = CodeExecutor.run_test_cases(req.code, test_cases, timeout=req.timeout)
+        logger.info(
+            f"[{self.agent_name}] 编程题验证完成：通过={result['passed']}，"
+            f"通过率={result['pass_rate']}，"
+            f"通过 {result['passed_count']}/{result['total_count']}，"
+            f"耗时={result['elapsed_time']}s，失败 {len(result['failures'])} 组"
+        )
+        return result
+
+    def _execute_question(self, req: ValidateQuestionRequest) -> ValidationReport:
         question = req.question
         question_pool = req.question_pool or []
         fail_reasons: List[str] = []
