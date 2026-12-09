@@ -1,0 +1,28 @@
+{
+  "format": "jsonl",
+  "one_record_per_generated_question_or_request": true,
+  "required_fields": {
+    "run_id": "string",
+    "group": "no_blueprint | no_validation | no_kg | no_misconception_tag",
+    "question_id": "string",
+    "generation_success": "boolean",
+    "validation_passed": "boolean | null",
+    "answer_unique": "boolean | null",
+    "knowledge_point_hit": "boolean | null",
+    "distractor_traceable": "boolean | null",
+    "teacher_acceptance": "number 1-5 | null",
+    "latency_ms": "number | null"
+  },
+  "example": {
+    "run_id": "ablation-20261212-001",
+    "group": "no_blueprint",
+    "question_id": "Q-PILOT-001",
+    "generation_success": true,
+    "validation_passed": true,
+    "answer_unique": true,
+    "knowledge_point_hit": false,
+    "distractor_traceable": true,
+    "teacher_acceptance": 4,
+    "latency_ms": 1850
+  }
+}

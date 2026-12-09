@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import io
+import json
 import os
 from pathlib import Path
+from zipfile import ZipFile
 
 TEST_DB = Path("data/runtime/test_week2.sqlite3").resolve()
 TEST_DB.parent.mkdir(parents=True, exist_ok=True)
@@ -21,8 +24,8 @@ def test_health_and_dataset_counts():
     assert response.status_code == 200
     payload = response.json()
     assert payload["success"] is True
-    assert payload["data"]["dataset_questions"] == 846
-    assert payload["data"]["blind_test_total"] == 47
+    assert payload["data"]["dataset_questions"] == 300
+    assert payload["data"]["blind_test_total"] == 0
     assert payload["data"]["image_gap_total"] == 0
 
 
@@ -48,6 +51,34 @@ def test_question_list_hides_answers_and_supports_filters():
     assert "source_url" not in payload["data"]["items"][0]
 
 
+def test_main_question_bank_uses_300_baseline_contract():
+    page = client.get(
+        "/api/questions",
+        params={"page": 1, "page_size": 1},
+    ).json()["data"]
+    assert page["total"] == 184
+    full_page = client.get(
+        "/api/questions",
+        params={"page": 1, "page_size": 1, "include_fallback": "true"},
+    ).json()["data"]
+    assert full_page["total"] == 300
+    item = page["items"][0]
+    for field in (
+        "question_id",
+        "subject",
+        "question_type",
+        "primary_kp_id",
+        "primary_kp_name",
+        "source_type",
+        "generation_status",
+        "validation_status",
+    ):
+        assert field in item
+    detail = client.get(f"/api/questions/{item['question_id']}").json()["data"]
+    assert "generation_trace" in detail
+    assert "answer" in detail
+
+
 def test_facets_and_teacher_detail():
     facets = client.get("/api/questions/facets").json()
     assert facets["success"] is True
@@ -62,23 +93,14 @@ def test_facets_and_teacher_detail():
     assert detail["data"]["stem_text"]
 
 
-def test_image_resources_are_question_scoped_and_served():
+def test_new_300_question_baseline_has_no_missing_image_references():
     page = client.get(
         "/api/questions",
         params={"page": 1, "page_size": 50, "has_images": "true"},
     ).json()
-    question_id = page["data"]["items"][0]["question_id"]
-    detail = client.get(f"/api/questions/{question_id}").json()
-    assert detail["data"]["image_resources"]
-    resource = detail["data"]["image_resources"][0]
-    assert resource["available"] is True
-
-    image = client.get(resource["url"])
-    assert image.status_code == 200
-    assert image.headers["content-type"].startswith("image/")
-
-    solution = client.get("/api/questions/408-2025-003/images/0")
-    assert solution.status_code == 404
+    assert page["data"]["total"] == 0
+    health = client.get("/health").json()["data"]
+    assert health["image_gap_total"] == 0
 
 
 def test_upload_accepts_pdf_and_rejects_other_extensions():
@@ -121,6 +143,10 @@ def test_generation_review_and_history():
     assert generated["data"]["retrieval_mode"] == "tfidf_seed_rag"
     assert all(
         item["misconception_tags"][0]["tag_id"] == "MIS-DS-006"
+        for item in generated["data"]["items"]
+    )
+    assert all(
+        item["source_type"] != "kg_rag_deterministic_fallback"
         for item in generated["data"]["items"]
     )
     question_id = generated["data"]["question_ids"][0]
@@ -170,6 +196,10 @@ def test_compose_preview_and_export_reservation():
     assert composed["success"] is True
     assert composed["data"]["question_count_actual"] == 8
     assert composed["data"]["total_score_actual"] == 16
+    assert all(
+        item["source_type"] != "kg_rag_deterministic_fallback"
+        for item in composed["data"]["selected_items"]
+    )
     paper_id = composed["data"]["paper_id"]
 
     stored = client.get(f"/api/papers/{paper_id}").json()
@@ -187,6 +217,109 @@ def test_compose_preview_and_export_reservation():
     ).json()
     assert exported["success"] is True
     assert exported["data"]["status"] == "reserved"
+
+
+def _compose_export_test_paper(count: int = 5):
+    return client.post(
+        "/api/paper/compose-preview",
+        json={
+            "paper_title": "第四周导出测试卷",
+            "total_score": count * 2,
+            "question_count": count,
+            "subject_ratios": {
+                "数据结构": 0.25,
+                "计算机组成原理": 0.25,
+                "操作系统": 0.25,
+                "计算机网络": 0.25,
+            },
+            "question_type_ratios": {"单选题": 1.0},
+            "difficulty_distribution": {"easy": 0.3, "medium": 0.5, "hard": 0.2},
+            "knowledge_point_ids": [],
+            "year_from": 2009,
+            "year_to": 2025,
+            "ratio_basis": "question_count",
+            "score_per_type": {"单选题": 2},
+            "time_limit": 30,
+            "include_blind_test": False,
+            "seed": 2027,
+        },
+    ).json()
+
+
+def test_real_paper_export_generates_docx_and_json():
+    composed = _compose_export_test_paper()
+    assert composed["success"] is True
+    paper_id = composed["data"]["paper_id"]
+
+    docx = client.get(
+        f"/api/papers/{paper_id}/export",
+        params={"format": "docx", "include_answers": "true", "include_rubric": "true"},
+    )
+    assert docx.status_code == 200
+    assert docx.headers["content-type"].startswith(
+        "application/vnd.openxmlformats-officedocument"
+    )
+    with ZipFile(io.BytesIO(docx.content)) as package:
+        names = package.namelist()
+        assert "word/document.xml" in names
+        assert "word/styles.xml" in names
+        assert "参考答案与解析" in package.read("word/document.xml").decode("utf-8")
+
+    exported_json = client.get(
+        f"/api/papers/{paper_id}/export",
+        params={"format": "json", "include_answers": "true"},
+    )
+    assert exported_json.status_code == 200
+    payload = json.loads(exported_json.content.decode("utf-8"))
+    assert payload["paper"]["paper_id"] == paper_id
+    assert len(payload["questions"]) == 5
+    assert len(payload["answers"]) == 5
+    assert "answer" not in payload["questions"][0]
+
+    metrics = client.get("/api/metrics/dashboard").json()["data"]
+    assert metrics["export_total"] >= 2
+
+
+def test_blind_review_updates_dashboard_and_stage4_csv():
+    composed = _compose_export_test_paper(count=5)
+    paper_id = composed["data"]["paper_id"]
+    reviewed = client.post(
+        "/api/reviews/blind",
+        json={
+            "paper_id": paper_id,
+            "reviewer_alias": "T-TEST",
+            "familiarity": "familiar",
+            "structure_similarity": 4,
+            "clarity": 5,
+            "difficulty_fit": 4,
+            "item_quality": 4,
+            "overall_acceptance": 5,
+            "recommendation": "accept",
+            "comment": "结构完整，可直接进入试评。",
+        },
+    ).json()
+    assert reviewed["success"] is True
+    assert reviewed["data"]["recommendation"] == "accept"
+
+    summary = client.get(
+        "/api/reviews/blind/summary",
+        params={"paper_id": paper_id},
+    ).json()
+    assert summary["success"] is True
+    assert summary["data"]["total"] >= 1
+    assert summary["data"]["mean_clarity"] == 5.0
+    assert summary["data"]["recommendation_distribution"]["accept"] >= 1
+
+    dashboard = client.get("/api/metrics/dashboard").json()["data"]
+    assert dashboard["blind_review_total"] >= 1
+    assert dashboard["blind_review_summary"]["mean_overall_acceptance"] >= 4
+
+    stage4 = client.get("/api/metrics/stage4.csv")
+    assert stage4.status_code == 200
+    assert "text/csv" in stage4.headers["content-type"]
+    text = stage4.content.decode("utf-8-sig")
+    assert "indicator_id,indicator,value,target,status,source" in text
+    assert "HUMAN-01" in text
 
 
 def test_blueprints_and_rag_search():
@@ -212,16 +345,95 @@ def test_generated_question_metrics_contract():
     response = client.get("/api/metrics/questions/summary").json()
     assert response["success"] is True
     data = response["data"]
+    assert data["source_dataset"] == (
+        "data/frozen/408/question_bank_v3/408_question_bank_v3.jsonl"
+    )
     assert data["total_questions"] == 300
     assert data["generated_questions"] == 200
     assert data["seed_questions"] == 100
     assert data["validation_pass_rate"] == 1.0
     assert data["generation_request_success_rate"] == 1.0
     assert data["knowledge_point_coverage"] == 110
-    assert list(data["difficulty_distribution"]) == ["easy", "medium", "hard"]
-    assert data["difficulty_distribution"] == {"easy": 57, "medium": 93, "hard": 50}
+    assert list(data["difficulty_distribution"]) == [
+        "easy",
+        "medium",
+        "hard",
+        "unlabeled",
+    ]
+    assert data["difficulty_distribution"] == {
+        "easy": 57,
+        "medium": 93,
+        "hard": 50,
+        "unlabeled": 100,
+    }
     assert data["answer_distribution"] == {"A": 148, "B": 68, "C": 50, "D": 34}
     assert data["unclassified_counts"] == {"difficulty": 100, "bloom": 100}
+    assert data["source_type_distribution"] == {
+        "kg_rag_deterministic_fallback": 116,
+        "seed": 100,
+        "kg_rag_generated": 84,
+    }
+    assert data["question_type_distribution"] == {
+        "single_choice": 200,
+        "单选题": 100,
+    }
+    assert len(data["knowledge_point_counts"]) == 110
+
+
+def test_experiment_metrics_contract():
+    response = client.get("/api/metrics/experiment").json()
+    assert response["success"] is True
+    data = response["data"]
+    assert data["overall"]["total"] == 300
+    assert data["overall"]["passed"] == 300
+    assert data["overall"]["pass_rate"] == 1.0
+    assert set(data["failure_distribution"]) == {
+        "schema_error",
+        "answer_error",
+        "knowledge_mismatch",
+        "semantic_duplicate",
+        "option_conflict",
+        "code_run_error",
+    }
+    assert data["knowledge_coverage"]["covered"] == 110
+    assert data["difficulty_distribution"]["unlabeled"] == 100
+
+
+def test_generated_question_bank_list_filters_and_detail():
+    page = client.get(
+        "/api/generated-questions",
+        params={"page": 1, "page_size": 20},
+    ).json()
+    assert page["success"] is True
+    assert page["data"]["total"] == 184
+    assert len(page["data"]["items"]) == 20
+    assert page["data"]["items"][0]["question_type_label"] == "单选题"
+
+    filtered = client.get(
+        "/api/generated-questions",
+        params={"page": 1, "page_size": 100, "source_type": "kg_rag_generated"},
+    ).json()
+    assert filtered["data"]["total"] == 84
+    assert all(
+        item["source_type"] == "kg_rag_generated"
+        for item in filtered["data"]["items"]
+    )
+
+    fallback = client.get(
+        "/api/generated-questions",
+        params={
+            "page": 1,
+            "page_size": 100,
+            "source_type": "kg_rag_deterministic_fallback",
+        },
+    ).json()
+    assert fallback["data"]["total"] == 116
+
+    question_id = page["data"]["items"][0]["question_id"]
+    detail = client.get(f"/api/generated-questions/{question_id}").json()
+    assert detail["success"] is True
+    assert detail["data"]["answer"]
+    assert len(detail["data"]["options"]) == 4
 
 
 def test_frozen_contract_generate_returns_mcquestion():
@@ -300,10 +512,12 @@ def test_quality_pipeline_endpoint_records_unified_metrics():
     ).json()
     assert response["success"] is True
     data = response["data"]
-    assert data["review_status"] in {"passed", "pending_review", "failed"}
+    assert data["review_status"] in {"valid", "pending_review", "invalid"}
+    assert data["confidence_level"] in {"high", "medium", "low"}
     assert 0 <= data["combined_confidence"] <= 1
     assert data["validation_report"]["is_valid"] is True
     assert data["pipeline_steps"] == ["validation", "calibration"]
+    assert data["elapsed_time"] >= 0
 
     metrics = client.get("/api/metrics/dashboard").json()["data"]
     assert metrics["quality_report_total"] >= 1
@@ -343,3 +557,6 @@ def test_frontend_is_served():
     response = client.get("/app/")
     assert response.status_code == 200
     assert "408 智能测评工作台" in response.text
+    assert 'id="blind"' in response.text
+    assert 'id="generated-bank"' in response.text
+    assert "导出阶段实验表" in response.text

@@ -150,7 +150,7 @@ def test_agent_unknown_knowledge_point_flagged_with_category():
     assert report.is_valid is False
     assert report.knowledge_match is False
     assert report.knowledge_match_score < 0.5
-    assert report.fail_categories["knowledge_match"] == 1
+    assert report.fail_categories["knowledge_mismatch"] == 1
     assert report.confidence_score < 1.0
 
 

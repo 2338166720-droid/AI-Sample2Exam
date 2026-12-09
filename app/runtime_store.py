@@ -75,6 +75,31 @@ class RuntimeStore:
                     created_at TEXT NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS export_artifacts (
+                    export_id TEXT PRIMARY KEY,
+                    paper_id TEXT NOT NULL,
+                    format TEXT NOT NULL,
+                    filename TEXT NOT NULL,
+                    media_type TEXT NOT NULL,
+                    size_bytes INTEGER NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS blind_reviews (
+                    review_id TEXT PRIMARY KEY,
+                    paper_id TEXT NOT NULL,
+                    reviewer_alias TEXT NOT NULL,
+                    familiarity TEXT NOT NULL,
+                    structure_similarity INTEGER NOT NULL,
+                    clarity INTEGER NOT NULL,
+                    difficulty_fit INTEGER NOT NULL,
+                    item_quality INTEGER NOT NULL,
+                    overall_acceptance INTEGER NOT NULL,
+                    recommendation TEXT NOT NULL,
+                    comment TEXT,
+                    created_at TEXT NOT NULL
+                );
+
                 CREATE TABLE IF NOT EXISTS validation_runs (
                     validation_id TEXT PRIMARY KEY,
                     question_id TEXT NOT NULL,
@@ -297,6 +322,134 @@ class RuntimeStore:
                     now_iso(),
                 ),
             )
+
+    def record_export(
+        self,
+        *,
+        export_id: str,
+        paper_id: str,
+        format: str,
+        filename: str,
+        media_type: str,
+        size_bytes: int,
+    ) -> dict[str, Any]:
+        record = {
+            "export_id": export_id,
+            "paper_id": paper_id,
+            "format": format,
+            "filename": filename,
+            "media_type": media_type,
+            "size_bytes": size_bytes,
+            "created_at": now_iso(),
+        }
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO export_artifacts(
+                    export_id, paper_id, format, filename, media_type,
+                    size_bytes, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    record["export_id"],
+                    record["paper_id"],
+                    record["format"],
+                    record["filename"],
+                    record["media_type"],
+                    record["size_bytes"],
+                    record["created_at"],
+                ),
+            )
+        return record
+
+    def count_exports(self) -> int:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT COUNT(*) AS total FROM export_artifacts"
+            ).fetchone()
+        return int(row["total"])
+
+    def add_blind_review(self, review: dict[str, Any]) -> dict[str, Any]:
+        record = {
+            **review,
+            "review_id": f"blind-{uuid.uuid4().hex}",
+            "created_at": now_iso(),
+        }
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO blind_reviews(
+                    review_id, paper_id, reviewer_alias, familiarity,
+                    structure_similarity, clarity, difficulty_fit,
+                    item_quality, overall_acceptance, recommendation,
+                    comment, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    record["review_id"],
+                    record["paper_id"],
+                    record["reviewer_alias"],
+                    record["familiarity"],
+                    record["structure_similarity"],
+                    record["clarity"],
+                    record["difficulty_fit"],
+                    record["item_quality"],
+                    record["overall_acceptance"],
+                    record["recommendation"],
+                    record.get("comment"),
+                    record["created_at"],
+                ),
+            )
+        return record
+
+    def list_blind_reviews(
+        self,
+        limit: int = 50,
+        paper_id: str | None = None,
+    ) -> list[dict[str, Any]]:
+        query = """
+            SELECT review_id, paper_id, reviewer_alias, familiarity,
+                   structure_similarity, clarity, difficulty_fit,
+                   item_quality, overall_acceptance, recommendation,
+                   comment, created_at
+            FROM blind_reviews
+        """
+        params: list[Any] = []
+        if paper_id:
+            query += " WHERE paper_id = ?"
+            params.append(paper_id)
+        query += " ORDER BY created_at DESC LIMIT ?"
+        params.append(limit)
+        with self._connect() as connection:
+            rows = connection.execute(query, params).fetchall()
+        return [dict(row) for row in rows]
+
+    def blind_review_summary(self, paper_id: str | None = None) -> dict[str, Any]:
+        rows = self.list_blind_reviews(limit=100_000, paper_id=paper_id)
+        recommendation_distribution: dict[str, int] = {}
+        for row in rows:
+            recommendation = row["recommendation"]
+            recommendation_distribution[recommendation] = (
+                recommendation_distribution.get(recommendation, 0) + 1
+            )
+
+        def mean(field: str) -> float | None:
+            if not rows:
+                return None
+            return round(
+                sum(int(row[field]) for row in rows) / len(rows),
+                4,
+            )
+
+        return {
+            "total": len(rows),
+            "recommendation_distribution": recommendation_distribution,
+            "mean_structure_similarity": mean("structure_similarity"),
+            "mean_clarity": mean("clarity"),
+            "mean_difficulty_fit": mean("difficulty_fit"),
+            "mean_item_quality": mean("item_quality"),
+            "mean_overall_acceptance": mean("overall_acceptance"),
+        }
 
     def record_validation(self, question_id: str, report: dict[str, Any]) -> str:
         validation_id = f"validation-{uuid.uuid4().hex}"

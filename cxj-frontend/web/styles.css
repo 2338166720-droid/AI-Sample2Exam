@@ -133,6 +133,7 @@ h1, h2, h3, p { margin-top: 0; }
 h1 { margin-bottom: 6px; font-size: clamp(28px, 4vw, 42px); letter-spacing: -.04em; }
 h2 { margin-bottom: 5px; font-size: 19px; }
 .page-head p:last-child { margin-bottom: 0; color: var(--muted); }
+.page-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .eyebrow { margin-bottom: 5px; color: var(--blue); font-size: 11px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
 .grid { display: grid; gap: 16px; }
 .grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -176,7 +177,7 @@ h2 { margin-bottom: 5px; font-size: 19px; }
   gap: 8px;
   margin-bottom: 13px;
 }
-input, select {
+input, select, textarea {
   width: 100%;
   min-height: 38px;
   padding: 8px 10px;
@@ -185,7 +186,8 @@ input, select {
   color: var(--ink);
   background: #fff;
 }
-input:focus, select:focus { outline: 3px solid rgba(39, 95, 126, .16); border-color: var(--blue); }
+textarea { resize: vertical; line-height: 1.7; }
+input:focus, select:focus, textarea:focus { outline: 3px solid rgba(39, 95, 126, .16); border-color: var(--blue); }
 .form-card { display: grid; gap: 14px; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
 .field { display: grid; gap: 5px; }
@@ -194,6 +196,8 @@ fieldset { margin: 0; padding: 12px; border: 1px solid #e2e8e6; border-radius: 8
 legend { padding: 0 6px; }
 .ratio-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
 .ratio-grid label { display: grid; gap: 4px; color: var(--muted); font-size: 11px; }
+.blind-score-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.blind-score-grid label { display: grid; gap: 4px; color: var(--muted); font-size: 11px; }
 .check-row { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .check-row input { width: auto; min-height: auto; }
 .dropzone { padding: 26px; border: 2px dashed #c9d5d2; border-radius: 9px; background: #f9fbfa; text-align: center; }
@@ -293,7 +297,7 @@ legend { padding: 0 6px; }
 }
 @media (max-width: 760px) {
   .topbar, .page-head { align-items: flex-start; flex-direction: column; }
-  .grid.two, .form-grid, .ratio-grid { grid-template-columns: 1fr; }
+  .grid.two, .form-grid, .ratio-grid, .blind-score-grid { grid-template-columns: 1fr; }
   .filters { grid-template-columns: 1fr; }
   .options-grid { grid-template-columns: 1fr; }
   .question-images { grid-template-columns: 1fr; }

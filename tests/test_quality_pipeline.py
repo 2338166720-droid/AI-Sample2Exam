@@ -36,7 +36,8 @@ def test_single_question_pipeline_passes():
     result = QualityPipeline.process_single_question(make_question())
 
     assert result["question_id"] == "Q1"
-    assert result["review_status"] in ("passed", "pending_review")
+    assert result["review_status"] in ("valid", "pending_review")
+    assert result["confidence_level"] in ("high", "medium", "low")
     assert result["difficulty_params"] is not None
     assert result["validation_report"]["is_valid"] is True
     assert result["pipeline_steps"] == ["validation", "calibration"]
@@ -48,7 +49,7 @@ def test_validation_failed_skips_calibration():
         make_question(knowledge_point="默认知识点")  # 知识点不在库内 → 验证失败
     )
 
-    assert result["review_status"] == "failed"
+    assert result["review_status"] == "invalid"
     assert result["difficulty_params"] is None  # 未进入校准
     assert result["pipeline_steps"] == ["validation"]
     assert result["fail_reasons"]
@@ -67,7 +68,7 @@ def test_batch_process_returns_all():
     assert len(results) == 4
     assert {r["question_id"] for r in results} == {"Q1", "Q2", "Q3", "Q4"}
     failed = next(r for r in results if r["question_id"] == "Q4")
-    assert failed["review_status"] == "failed"
+    assert failed["review_status"] == "invalid"
     assert failed["difficulty_params"] is None
 
 

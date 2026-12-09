@@ -41,7 +41,7 @@ config/*.json
 
 # ===== 数据与日志（整目录强制屏蔽） =====
 logs/
-data/
+data/runtime/
 output/
 **/output/
 baseline/pytasksyn/output/
@@ -49,10 +49,13 @@ baseline/pytasksyn/output/
 *.xlsx
 *.pdf
 *.docx
-
 !data/frozen/
 !data/frozen/408/
 !data/frozen/408/**
+!data/frozen/408/question_bank_v3/
+!data/frozen/408/question_bank_v3
+!data/frozen/408/question_bank_v3/**
+!data/frozen/408/question_bank_v3/*.csv
 
 # ===== 其他 =====
 *.pyc

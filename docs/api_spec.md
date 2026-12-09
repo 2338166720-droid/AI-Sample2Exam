@@ -73,14 +73,90 @@ class QuestionAgent:
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | question_id | string | 题目 ID |
-| review_status | string | `passed` / `pending_review` / `failed` |
-| combined_confidence | float | 综合置信度（0~1，<0.6 标记 pending_review） |
+| review_status | string | `valid` / `pending_review` / `invalid` |
+| confidence_level | string | `high` / `medium` / `low` |
+| combined_confidence | float | 综合置信度；≥0.8 为 valid，0.8 以下进入 pending_review |
 | validation_report | object | 多维度验证报告（ValidationReport） |
 | difficulty_params | object/null | IRT 难度参数（验证失败时为 null） |
 | fail_reasons | string[] | 失败原因清单 |
 | pipeline_steps | string[] | 已执行步骤，如 ["validation", "calibration"] |
+| elapsed_time | float | 本次流水线耗时（秒） |
 
-流程：Schema 校验 → 业务规则校验 → 语义查重 → 难度校准 → 审核标记；验证失败的题目不进入校准，直接返回 `review_status=failed`。
+流程：Schema 校验 → 业务规则校验 → 语义查重 → 难度校准 → 审核标记；验证失败的题目不进入校准，直接返回 `review_status=invalid`。
+
+## 3.2 第四周新增接口（导出、盲评与阶段实验）
+
+| 接口路径 | 方法 | 功能 |
+|---|---|---|
+| `/api/papers/{paper_id}/export` | GET | 实际生成并下载 DOCX 或 JSON 试卷 |
+| `/api/reviews/blind` | POST | 提交匿名整卷盲评 |
+| `/api/reviews/blind` | GET | 查询匿名盲评记录 |
+| `/api/reviews/blind/summary` | GET | 查询盲评均值和建议分布 |
+| `/api/metrics/stage4.csv` | GET | 导出第四周阶段实验表 |
+| `/api/metrics/experiment` | GET | 按邓誉华 `ExperimentMetrics` 口径输出批量实验指标 |
+| `/api/generated-questions` | GET | 分页筛选 300 题冻结生成题库 |
+| `/api/generated-questions/facets` | GET | 查询生成题库筛选项 |
+| `/api/generated-questions/{question_id}` | GET | 查询生成题详情 |
+
+主题目列表读取：
+
+```text
+data/frozen/408/question_bank_v3/408_question_bank_v3.jsonl
+```
+
+生成题库页面和题目详情读取：
+
+```text
+data/frozen/408/question_bank_v3/408_question_bank_v3.csv
+```
+
+指标面板优先读取：
+
+```text
+data/frozen/408/question_bank_v3/408_generation_metrics_v3_summary.json
+```
+
+智能体校验以原始 300 题为唯一输入：
+
+```text
+data/frozen/408/question_bank_v3/408_question_bank_v3.jsonl
+```
+
+当前生成题题型为 `single_choice`。zip 中的 `408_question_bank_v3_dyh_mc_compatible.json` 是旧版 `multiple_choice` 兼容文件，已弃用，不得作为正式基线。
+
+第四周统一为 6 类失败原因：
+
+- `schema_error`：Schema、格式或题干可解性错误；
+- `answer_error`：答案、解析冲突或解析缺失；
+- `knowledge_mismatch`：知识点不在库内或误解标签仍是模板；
+- `semantic_duplicate`：语义重复；
+- `option_conflict`：选项冲突、歧义或干扰项偏离；
+- `code_run_error`：编程题运行错误。
+
+固定接口路径和请求模型不变，前端按 `fail_categories` 动态展示。
+
+题目列表和生成题库接口默认排除
+`source_type=kg_rag_deterministic_fallback`，因此演示口径为 184 题：
+
+- 种子题 100；
+- 非回退生成题 84。
+
+显式传入 `include_fallback=true` 时才返回完整 300 题。组卷和题目生成的候选池也默认排除 116 道确定性回退题。
+
+文件下载接口直接返回文件流，不使用 `BaseResponse`；下载失败时返回 `404` 或 `422`。
+
+试卷导出参数：
+
+- `format`：`docx` 或 `json`；
+- `include_answers`：是否包含参考答案和解析；
+- `include_rubric`：是否在开放题答案中包含评分要点。
+
+盲评字段：
+
+- `paper_id`、`reviewer_alias`、`familiarity`；
+- `structure_similarity`、`clarity`、`difficulty_fit`、`item_quality`、`overall_acceptance`，均为 1—5 分；
+- `recommendation`：`accept`、`revise`、`reject`；
+- `comment`：可选匿名文字意见。
 
 ## 4. 统一错误码规范
 

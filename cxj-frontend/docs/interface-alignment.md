@@ -1,5 +1,7 @@
 # 第二周三方接口对接总表
 
+> 第四周更新：以 `week4-interface-lock.md` 和新目录 `data/frozen/408/question_bank_v3/` 为准；本文保留第二、三周历史记录。
+
 更新日期：2026-11-29  
 前端负责人：陈星洁  
 GitHub 分支：`feature/cxj-week2`  

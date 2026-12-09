@@ -2,13 +2,15 @@ from __future__ import annotations
 
 import sys
 import uuid
+import csv
 from collections import Counter
+from io import StringIO
 from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
@@ -20,6 +22,8 @@ from app.question_metrics import question_metrics
 from app.blueprint_service import blueprint_service
 from app.rag_service import rag_search
 from app.runtime_store import RuntimeStore
+from app.paper_export import build_docx, build_json, sanitize_filename
+from app.generated_question_bank import generated_question_bank
 from core.api_models import (
     BaseResponse,
     BatchQualityReportRequest,
@@ -36,9 +40,13 @@ from core.api_models import (
     ValidateQuestionResponse,
 )
 from core.quality_pipeline import QualityPipeline
+from core.metrics import ExperimentMetrics
 from core.schemas import MCQuestion, QuestionType
 from core.irt_calibrator import IRTCalibrator
 from core.week2_models import (
+    BlindReviewCreateRequest,
+    BlindReviewRecord,
+    BlindReviewSummaryData,
     ComposeParameters,
     ConstraintCheck,
     ExportRequest,
@@ -65,7 +73,7 @@ from agent.validate_agent import ValidateAgent
 app = FastAPI(
     title="AI-Sample2Exam 自动出题系统 API",
     description="样例卷驱动的可验证自动出题与个性化模考系统接口契约",
-    version="0.3.0-week3",
+    version="0.4.1-week4",
 )
 app.add_middleware(
     CORSMiddleware,
@@ -77,6 +85,8 @@ app.add_middleware(
 store = RuntimeStore()
 UPLOAD_DIR = ROOT_DIR / "data" / "runtime" / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+EXPORT_DIR = ROOT_DIR / "data" / "runtime" / "exports"
+EXPORT_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def ok(data=None, msg: str = "ok", confidence: float | None = None) -> BaseResponse:
@@ -209,7 +219,12 @@ def agent_response(response_model, resp):
 @app.get("/health", response_model=BaseResponse, summary="服务健康检查")
 def health_check():
     decisions = store.latest_decisions()
-    _, total, stats = question_bank.list_questions(page=1, page_size=1, decisions=decisions)
+    _, total, stats = question_bank.list_questions(
+        page=1,
+        page_size=1,
+        decisions=decisions,
+        include_fallback=True,
+    )
     return ok(
         {
             "status": "running",
@@ -273,6 +288,9 @@ def list_questions(
     knowledge_point: Optional[str] = None,
     search: Optional[str] = None,
     review_status: Optional[str] = None,
+    validation_status: Optional[str] = None,
+    include_fallback: bool = False,
+    source_type: Optional[str] = None,
     has_images: Optional[bool] = None,
     difficulty: Optional[str] = None,
     sort: str = Query(default="year_desc", pattern="^(year|subject|review)_(asc|desc)$"),
@@ -288,6 +306,9 @@ def list_questions(
         knowledge_point=knowledge_point,
         search=search,
         review_status=review_status,
+        validation_status=validation_status,
+        include_fallback=include_fallback,
+        source_type=source_type,
         has_images=has_images,
         difficulty=difficulty,
         sort=sort,
@@ -307,6 +328,56 @@ def list_questions(
 @app.get("/api/questions/facets", response_model=BaseResponse, summary="题目筛选项与统计")
 def question_facets():
     return ok(dump_model(question_bank.facets(store.latest_decisions())))
+
+
+@app.get(
+    "/api/generated-questions",
+    response_model=BaseResponse,
+    summary="分页查询第四周冻结生成题库",
+)
+def list_generated_questions(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    subject: Optional[str] = None,
+    question_type: Optional[str] = None,
+    validation_status: Optional[str] = None,
+    source_type: Optional[str] = None,
+    search: Optional[str] = None,
+    include_fallback: bool = False,
+):
+    return ok(
+        generated_question_bank.list(
+            page=page,
+            page_size=page_size,
+            subject=subject,
+            question_type=question_type,
+            validation_status=validation_status,
+            source_type=source_type,
+            search=search,
+            include_fallback=include_fallback,
+        )
+    )
+
+
+@app.get(
+    "/api/generated-questions/facets",
+    response_model=BaseResponse,
+    summary="查询生成题库筛选项",
+)
+def generated_question_facets():
+    return ok(generated_question_bank.facets())
+
+
+@app.get(
+    "/api/generated-questions/{question_id}",
+    response_model=BaseResponse,
+    summary="查询生成题库题目详情",
+)
+def generated_question_detail(question_id: str):
+    item = generated_question_bank.get(question_id)
+    if not item:
+        return fail("题目不存在")
+    return ok(item)
 
 
 @app.get("/api/blueprints", response_model=BaseResponse, summary="查询官方试卷蓝图")
@@ -463,6 +534,43 @@ def review_history(question_id: str):
 
 
 @app.post(
+    "/api/reviews/blind",
+    response_model=BaseResponse,
+    summary="提交匿名整卷盲评",
+)
+def create_blind_review(req: BlindReviewCreateRequest):
+    if not store.get_paper(req.paper_id):
+        return fail("试卷不存在")
+    record = store.add_blind_review(req.model_dump(mode="python"))
+    return ok(
+        dump_model(BlindReviewRecord(**record)),
+        msg="盲评结果已保存",
+        confidence=1.0,
+    )
+
+
+@app.get(
+    "/api/reviews/blind/summary",
+    response_model=BaseResponse,
+    summary="查询匿名整卷盲评汇总",
+)
+def blind_review_summary(paper_id: Optional[str] = None):
+    return ok(dump_model(BlindReviewSummaryData(**store.blind_review_summary(paper_id))))
+
+
+@app.get(
+    "/api/reviews/blind",
+    response_model=BaseResponse,
+    summary="查询匿名整卷盲评记录",
+)
+def list_blind_reviews(
+    limit: int = Query(default=20, ge=1, le=100),
+    paper_id: Optional[str] = None,
+):
+    return ok(store.list_blind_reviews(limit=limit, paper_id=paper_id))
+
+
+@app.post(
     "/api/generation/request",
     response_model=BaseResponse,
     summary="创建题目生成任务并返回候选结果",
@@ -597,6 +705,7 @@ def personalized_preview(req: PersonalizedPracticeRequest):
         score_per_type={"单选题": 2},
         time_limit=req.time_limit,
         include_blind_test=req.include_blind_test,
+        include_fallback=req.include_fallback,
         personalization_weights=weights,
         only_approved=req.only_approved,
         seed=req.seed,
@@ -636,18 +745,93 @@ def paper_detail(paper_id: str):
 
 
 @app.get(
+    "/api/papers/{paper_id}/export",
+    response_class=FileResponse,
+    summary="生成并下载试卷文件",
+)
+def export_paper_file(
+    paper_id: str,
+    export_format: str = Query(
+        default="docx",
+        alias="format",
+        pattern="^(docx|json)$",
+    ),
+    include_answers: bool = False,
+    include_rubric: bool = False,
+):
+    paper = store.get_paper(paper_id)
+    if not paper:
+        raise HTTPException(status_code=404, detail="试卷不存在")
+    decisions = store.latest_decisions()
+    details = []
+    for item in (paper.get("result") or {}).get("selected_items", []):
+        record = question_bank.get(item["question_id"])
+        if record:
+            details.append(
+                dump_model(question_bank.to_detail(record, decisions))
+            )
+    if not details:
+        raise HTTPException(status_code=422, detail="试卷没有可导出的题目")
+
+    if export_format == "docx":
+        content = build_docx(
+            paper,
+            details,
+            include_answers=include_answers,
+            include_rubric=include_rubric,
+        )
+        media_type = (
+            "application/vnd.openxmlformats-officedocument."
+            "wordprocessingml.document"
+        )
+    else:
+        content = build_json(
+            paper,
+            details,
+            include_answers=include_answers,
+            include_rubric=include_rubric,
+        )
+        media_type = "application/json; charset=utf-8"
+
+    export_id = f"export-{uuid.uuid4().hex}"
+    stored_path = EXPORT_DIR / f"{export_id}.{export_format}"
+    stored_path.write_bytes(content)
+    filename = f"{sanitize_filename(paper['title'])}.{export_format}"
+    store.record_export(
+        export_id=export_id,
+        paper_id=paper_id,
+        format=export_format,
+        filename=filename,
+        media_type=media_type,
+        size_bytes=len(content),
+    )
+    return FileResponse(
+        stored_path,
+        media_type=media_type,
+        filename=filename,
+        headers={"Cache-Control": "private, no-store"},
+    )
+
+
+@app.get(
     "/api/metrics/dashboard",
     response_model=BaseResponse,
     summary="第三周实验指标面板",
 )
 def metrics_dashboard():
     decisions = store.latest_decisions()
-    _, total, stats = question_bank.list_questions(page=1, page_size=1, decisions=decisions)
+    _, total, stats = question_bank.list_questions(
+        page=1,
+        page_size=1,
+        decisions=decisions,
+        include_fallback=True,
+    )
     pending = sum(decision not in {"approve", "reject"} for decision in decisions.values())
     pending += total - len(decisions)
     review = store.review_summary()
     validation = store.validation_summary()
     quality = store.quality_summary()
+    blind = BlindReviewSummaryData(**store.blind_review_summary())
     latest = store.list_papers(limit=1)
     latest_summary = None
     if latest:
@@ -698,6 +882,9 @@ def metrics_dashboard():
         quality_status_distribution=quality["quality_status_distribution"],
         mean_combined_confidence=quality["mean_combined_confidence"],
         fail_category_distribution=quality["fail_category_distribution"],
+        export_total=store.count_exports(),
+        blind_review_total=blind.total,
+        blind_review_summary=blind,
         latest_paper=latest_summary,
     )
     return ok(dump_model(data))
@@ -710,6 +897,96 @@ def metrics_dashboard():
 )
 def generated_question_metrics():
     return ok(dump_model(question_metrics.summary()))
+
+
+@app.get(
+    "/api/metrics/experiment",
+    response_model=BaseResponse,
+    summary="统一批量实验指标",
+)
+def experiment_metrics():
+    rows = [
+        {
+            "question_id": row["question_id"],
+            "primary_kp_id": row.get("primary_kp_id"),
+            "difficulty": row.get("difficulty_level") or row.get("difficulty"),
+            "is_valid": row.get("validation_status") == "passed",
+            "confidence_score": 1.0 if row.get("validation_status") == "passed" else 0.0,
+            "fail_categories": {},
+            "fail_reasons": [],
+        }
+        for row in generated_question_bank.records
+    ]
+    return ok(ExperimentMetrics.calculate_batch_metrics(rows))
+
+
+@app.get(
+    "/api/metrics/stage4.csv",
+    summary="导出第四周阶段实验表",
+)
+def export_stage4_metrics():
+    decisions = store.latest_decisions()
+    _, question_total, stats = question_bank.list_questions(
+        page=1,
+        page_size=1,
+        decisions=decisions,
+        include_fallback=True,
+    )
+    generated = question_metrics.summary()
+    quality = store.quality_summary()
+    review = store.review_summary()
+    blind = store.blind_review_summary()
+    latest = store.list_papers(limit=1)
+    latest_result = latest[0]["result"] if latest else {}
+    accept_count = blind["recommendation_distribution"].get("accept", 0)
+    blind_accept_rate = accept_count / blind["total"] if blind["total"] else None
+    validation_pass_rate = (
+        quality["quality_validation_pass_rate"]
+        if quality["quality_validation_total"]
+        else generated.validation_pass_rate
+    )
+
+    def status_at_least(value, target):
+        if value is None:
+            return "pending"
+        return "pass" if float(value) >= target else "review"
+
+    rows = [
+        ("DATA-01", "冻结题库总量", question_total, "", "recorded", "question_bank"),
+        ("DATA-02", "生成题数量", generated.generated_questions, ">= 200", "pass" if generated.generated_questions >= 200 else "review", "v3 metrics"),
+        ("DATA-03", "知识点覆盖", generated.knowledge_point_coverage, "110", "pass" if generated.knowledge_point_coverage >= 110 else "review", "v3 metrics"),
+        ("QUAL-01", "自动验证通过率", validation_pass_rate, ">= 0.90", status_at_least(validation_pass_rate, 0.90), "quality pipeline"),
+        ("QUAL-02", "生成请求成功率", generated.generation_request_success_rate, ">= 0.95", status_at_least(generated.generation_request_success_rate, 0.95), "v3 metrics"),
+        ("QUAL-03", "教师题目批准率", review["approval_rate"], ">= 0.80", status_at_least(review["approval_rate"], 0.80), "review records"),
+        ("QUAL-04", "含图题资源缺口", stats["image_gap_total"], "= 0", "pass" if stats["image_gap_total"] == 0 else "review", "question bank"),
+        ("PAPER-01", "已生成试卷数", store.count_papers(), ">= 1", "pass" if store.count_papers() else "pending", "composed papers"),
+        ("PAPER-02", "最近试卷知识点覆盖", latest_result.get("coverage_rate"), ">= 0.80", status_at_least(latest_result.get("coverage_rate"), 0.80), "latest paper"),
+        ("PAPER-03", "实际导出次数", store.count_exports(), ">= 1", "pass" if store.count_exports() else "pending", "export artifacts"),
+        ("HUMAN-01", "盲评样本数", blind["total"], ">= 3", "pass" if blind["total"] >= 3 else "pending", "blind reviews"),
+        ("HUMAN-02", "整卷接受度均值", blind["mean_overall_acceptance"], ">= 4.0", status_at_least(blind["mean_overall_acceptance"], 4.0), "blind reviews"),
+        ("HUMAN-03", "题意清晰度均值", blind["mean_clarity"], ">= 4.0", status_at_least(blind["mean_clarity"], 4.0), "blind reviews"),
+        ("HUMAN-04", "难度适配均值", blind["mean_difficulty_fit"], ">= 4.0", status_at_least(blind["mean_difficulty_fit"], 4.0), "blind reviews"),
+        ("HUMAN-05", "题目质量均值", blind["mean_item_quality"], ">= 4.0", status_at_least(blind["mean_item_quality"], 4.0), "blind reviews"),
+        ("HUMAN-06", "结构相似度均值", blind["mean_structure_similarity"], ">= 4.0", status_at_least(blind["mean_structure_similarity"], 4.0), "blind reviews"),
+        ("HUMAN-07", "建议直接接受比例", blind_accept_rate, ">= 0.70", status_at_least(blind_accept_rate, 0.70), "blind reviews"),
+    ]
+    buffer = StringIO()
+    writer = csv.writer(buffer, lineterminator="\n")
+    writer.writerow(
+        ["indicator_id", "indicator", "value", "target", "status", "source"]
+    )
+    for row in rows:
+        value = "" if row[2] is None else row[2]
+        writer.writerow((*row[:2], value, *row[3:]))
+    return Response(
+        content="\ufeff" + buffer.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": (
+                'attachment; filename="stage4-experiment-results.csv"'
+            )
+        },
+    )
 
 
 @app.post(

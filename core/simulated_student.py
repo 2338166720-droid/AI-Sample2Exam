@@ -18,9 +18,11 @@ class SimulatedStudent:
     """模拟学生作答引擎。"""
 
     BASE_CORRECT_RATE: Dict[str, float] = {
+        "very_low": 0.15,
         "low": 0.3,
         "medium": 0.65,
         "high": 0.9,
+        "very_high": 0.97,
     }
     # 难度 → 难度参数 b（IRT 1PL：b 越大越难）
     DIFFICULTY_B: Dict[DifficultyLevel, float] = {
@@ -29,7 +31,13 @@ class SimulatedStudent:
         DifficultyLevel.HARD: 1.0,
     }
     # 批量模拟默认能力层级混合比例（低 30% / 中 50% / 高 20%）
-    DEFAULT_ABILITY_MIX: Dict[str, float] = {"low": 0.3, "medium": 0.5, "high": 0.2}
+    DEFAULT_ABILITY_MIX: Dict[str, float] = {
+        "very_low": 0.10,
+        "low": 0.20,
+        "medium": 0.40,
+        "high": 0.20,
+        "very_high": 0.10,
+    }
 
     def __init__(self, ability_level: str = "medium"):
         if ability_level not in self.BASE_CORRECT_RATE:

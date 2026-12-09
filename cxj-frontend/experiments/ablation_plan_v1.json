@@ -1,0 +1,52 @@
+{
+  "version": "v1",
+  "status": "framework_ready_waiting_for_hjy_design",
+  "owner": "陈星洁（实验脚本）/ 胡金燕（对照设计）",
+  "groups": [
+    {
+      "id": "no_blueprint",
+      "label": "无蓝图",
+      "removed_component": "blueprint"
+    },
+    {
+      "id": "no_validation",
+      "label": "无验证",
+      "removed_component": "validation"
+    },
+    {
+      "id": "no_kg",
+      "label": "无知识图谱",
+      "removed_component": "knowledge_graph"
+    },
+    {
+      "id": "no_misconception_tag",
+      "label": "无误解标签",
+      "removed_component": "misconception_tag"
+    }
+  ],
+  "fixed_variables": [
+    "question_count",
+    "subject_ratios",
+    "question_type_ratios",
+    "year_range",
+    "random_seed",
+    "prompt_template",
+    "model_name",
+    "temperature"
+  ],
+  "metrics": {
+    "generation_success": "生成请求成功率",
+    "validation_passed": "自动验证通过率",
+    "answer_unique": "答案唯一率",
+    "knowledge_point_hit": "知识点命中率",
+    "distractor_traceable": "干扰项可追溯率",
+    "teacher_acceptance": "教师接受度均值（1-5）",
+    "latency_ms": "端到端耗时（毫秒）"
+  },
+  "minimum_samples_per_group": 20,
+  "notes": [
+    "四组均使用同一冻结输入和同一模型配置",
+    "真实 LLM 试点阶段先保留全部原始输出和失败记录",
+    "胡金燕提交正式设计后，以正式设计中的变量和样本量覆盖本文件"
+  ]
+}

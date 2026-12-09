@@ -7,6 +7,7 @@
 执行顺序：Schema 校验 → 业务规则校验 → 语义查重 →（编程题）代码验证 → 难度校准。
 （本流水线面向 MCQuestion；编程题代码验证由 ValidateAgent 的 code 分支负责。）
 """
+import time
 from typing import Any, Dict, List, Optional
 
 from agent.calibrate_agent import CalibrateAgent
@@ -23,11 +24,11 @@ _calibrate_agent = CalibrateAgent()
 class QualityPipeline:
     """题目质量全链路流水线（类方法形式，无需实例化）。"""
 
-    REVIEW_CONFIDENCE_THRESHOLD = 0.6
+    REVIEW_CONFIDENCE_THRESHOLD = 0.8
 
-    REVIEW_STATUS_PASSED = "passed"
+    REVIEW_STATUS_VALID = "valid"
     REVIEW_STATUS_PENDING = "pending_review"
-    REVIEW_STATUS_FAILED = "failed"
+    REVIEW_STATUS_INVALID = "invalid"
 
     # 综合置信度中「验证置信度」与「校准置信度」的权重
     VALIDATION_WEIGHT = 0.5
@@ -48,6 +49,7 @@ class QualityPipeline:
         :return: 质量报告 dict（question_id / review_status / combined_confidence /
                  validation_report / difficulty_params / fail_reasons / pipeline_steps）
         """
+        started_at = time.perf_counter()
         question_id = question.question_id or "temp"
 
         # 1. 多维度验证
@@ -79,11 +81,7 @@ class QualityPipeline:
             + cls.CALIBRATION_WEIGHT * calibration_confidence,
             4,
         )
-        review_status = (
-            cls.REVIEW_STATUS_PENDING
-            if combined < cls.REVIEW_CONFIDENCE_THRESHOLD
-            else cls.REVIEW_STATUS_PASSED
-        )
+        review_status = cls._review_status(combined)
 
         logger.info(
             f"[quality_pipeline] 题目 {question_id} 处理完成：审核状态={review_status}，"
@@ -93,11 +91,13 @@ class QualityPipeline:
         return {
             "question_id": question_id,
             "review_status": review_status,
+            "confidence_level": cls._confidence_level(combined),
             "combined_confidence": combined,
             "validation_report": report.model_dump(mode="json"),
             "difficulty_params": params.model_dump(mode="json") if params else None,
             "fail_reasons": report.fail_reasons,
             "pipeline_steps": ["validation", "calibration"],
+            "elapsed_time": round(time.perf_counter() - started_at, 4),
         }
 
     @classmethod
@@ -135,14 +135,11 @@ class QualityPipeline:
                     + cls.CALIBRATION_WEIGHT * calibration_confidence,
                     4,
                 )
-                review_status = (
-                    cls.REVIEW_STATUS_PENDING
-                    if combined < cls.REVIEW_CONFIDENCE_THRESHOLD
-                    else cls.REVIEW_STATUS_PASSED
-                )
+                review_status = cls._review_status(combined)
                 results[idx] = {
                     "question_id": question.question_id or "temp",
                     "review_status": review_status,
+                    "confidence_level": cls._confidence_level(combined),
                     "combined_confidence": combined,
                     "validation_report": report.model_dump(mode="json"),
                     "difficulty_params": params.model_dump(mode="json") if params else None,
@@ -164,15 +161,33 @@ class QualityPipeline:
         return max(0.0, min(1.0, params.discrimination / 2.0))
 
     @classmethod
+    def _review_status(cls, combined_confidence: float) -> str:
+        return (
+            cls.REVIEW_STATUS_VALID
+            if combined_confidence >= cls.REVIEW_CONFIDENCE_THRESHOLD
+            else cls.REVIEW_STATUS_PENDING
+        )
+
+    @staticmethod
+    def _confidence_level(combined_confidence: float) -> str:
+        if combined_confidence >= 0.8:
+            return "high"
+        if combined_confidence >= 0.6:
+            return "medium"
+        return "low"
+
+    @classmethod
     def _failed_result(cls, question: MCQuestion, report) -> Dict[str, Any]:
         """构造验证失败时的质量报告（未进入校准环节）。"""
         confidence = report.confidence_score if report else 0.0
         return {
             "question_id": question.question_id or "temp",
-            "review_status": cls.REVIEW_STATUS_FAILED,
+            "review_status": cls.REVIEW_STATUS_INVALID,
+            "confidence_level": "low",
             "combined_confidence": confidence,
             "validation_report": report.model_dump(mode="json") if report else None,
             "difficulty_params": None,
             "fail_reasons": report.fail_reasons if report else ["验证 Agent 执行失败"],
             "pipeline_steps": ["validation"],
+            "elapsed_time": 0.0,
         }

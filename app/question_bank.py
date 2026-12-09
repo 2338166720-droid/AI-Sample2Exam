@@ -17,15 +17,18 @@ from core.week2_models import (
     QuestionFacets,
     QuestionListItem,
 )
+from core.misconception_tags import TAG_BY_ID, TAG_DETAIL, TAG_STATUS
 
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 FROZEN_DIR = ROOT_DIR / "data" / "frozen" / "408"
-QUESTION_FILE = FROZEN_DIR / "408_questions_v2_4_1.jsonl"
+QUESTION_FILE = FROZEN_DIR / "question_bank_v3" / "408_question_bank_v3.jsonl"
+LEGACY_QUESTION_FILE = FROZEN_DIR / "408_questions_v2_4_1.jsonl"
 KNOWLEDGE_FILE = FROZEN_DIR / "408_knowledge_points_final_v1_locked.jsonl"
 GOLD_FILE = FROZEN_DIR / "evaluation" / "408_gold_samples_v2_frozen_v1.jsonl"
-SEED_FILE = FROZEN_DIR / "seed_questions" / "408_seed_questions_v1_enriched.jsonl"
-MISCONCEPTION_FILE = FROZEN_DIR / "misconception_tags" / "misconception_tags_v1.jsonl"
+GENERATION_TRACE_FILE = (
+    FROZEN_DIR / "question_bank_v3" / "kg_rag_generation_trace_v3.jsonl"
+)
 
 
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -62,23 +65,81 @@ def _bloom_value(value: Any) -> str | None:
 class FrozenQuestionBank:
     def __init__(self) -> None:
         self.records = read_jsonl(QUESTION_FILE)
+        legacy_by_id = {
+            row["id"]: row
+            for row in read_jsonl(LEGACY_QUESTION_FILE)
+        }
+        for index, row in enumerate(self.records, start=1):
+            row["id"] = row.get("id") or row.get("question_id")
+            row["stem_text"] = row.get("stem_text") or row.get("stem") or ""
+            row["explanation_text"] = (
+                row.get("explanation_text")
+                or row.get("analysis")
+                or ""
+            )
+            row["year"] = int(row.get("year") or 0)
+            row["question_number"] = int(
+                row.get("question_number")
+                or row.get("source_number")
+                or index
+            )
+            knowledge_points = row.get("knowledge_points")
+            if not knowledge_points and row.get("primary_kp_id"):
+                knowledge_points = [
+                    {
+                        "kp_id": row["primary_kp_id"],
+                        "kp_name": row.get("primary_kp_name") or "",
+                    }
+                ]
+            row["knowledge_points"] = knowledge_points or []
+            row["knowledge_point_ids"] = row.get("knowledge_point_ids") or [
+                item["kp_id"]
+                for item in row["knowledge_points"]
+                if item.get("kp_id")
+            ]
+            row["tags"] = row.get("tags") or []
+            row["images"] = (
+                row.get("images")
+                or (legacy_by_id.get(row["id"]) or {}).get("images")
+                or []
+            )
+            row["answer_available"] = row.get("answer_available", True)
         self.knowledge_points = read_jsonl(KNOWLEDGE_FILE)
         self.gold = {row["id"]: row for row in read_jsonl(GOLD_FILE)}
-        self.seed_by_id = {row["id"]: row for row in read_jsonl(SEED_FILE)}
+        self.seed_by_id = {
+            row["id"]: row
+            for row in self.records
+            if row.get("source_type") == "seed"
+        }
+        self.generation_trace_by_id = (
+            {
+                row["question_id"]: row
+                for row in read_jsonl(GENERATION_TRACE_FILE)
+            }
+            if GENERATION_TRACE_FILE.exists()
+            else {}
+        )
         self.misconception_by_id = {
-            row["tag_id"]: row for row in read_jsonl(MISCONCEPTION_FILE)
+            tag_id: {
+                **TAG_DETAIL[tag_id],
+                "tag_id": tag_id,
+                "tag_name": tag_name,
+                "status": TAG_STATUS.get(tag_id, "draft"),
+            }
+            for tag_id, tag_name in TAG_BY_ID.items()
         }
         self.by_id = {row["id"]: row for row in self.records}
         self.kp_by_id = {row["kp_id"]: row for row in self.knowledge_points}
 
     def _question_type(self, record: dict[str, Any]) -> str:
-        return record.get("question_type", "")
+        value = record.get("question_type", "")
+        return "单选题" if value in {"单选题", "single_choice"} else value
 
     def _review_decision_text(self, decisions: dict[str, str], question_id: str) -> str | None:
         return decisions.get(question_id)
 
     def _images(self, record: dict[str, Any]) -> list[str]:
-        return [str(image) for image in record.get("images", []) if image]
+        return [str(image) for image in (record.get("images") or []) if image]
 
     def images_for(self, record: dict[str, Any]) -> list[str]:
         return self._images(record)
@@ -126,6 +187,9 @@ class FrozenQuestionBank:
         return result
 
     def _difficulty(self, record: dict[str, Any]) -> str | None:
+        direct = record.get("difficulty_level") or record.get("difficulty")
+        if direct in {"easy", "medium", "hard"}:
+            return direct
         seed = self.seed_by_id.get(record["id"])
         if seed and seed.get("difficulty_level"):
             return seed["difficulty_level"]
@@ -133,6 +197,16 @@ class FrozenQuestionBank:
         return _difficulty_from_gold(gold.get("difficulty"))
 
     def _bloom(self, record: dict[str, Any]) -> str | None:
+        direct = record.get("bloom_level")
+        if direct in {
+            "remember",
+            "understand",
+            "apply",
+            "analyze",
+            "evaluate",
+            "create",
+        }:
+            return direct
         seed = self.seed_by_id.get(record["id"])
         if seed and seed.get("bloom_level"):
             return seed["bloom_level"]
@@ -142,6 +216,20 @@ class FrozenQuestionBank:
     def _misconception_views(self, record: dict[str, Any]):
         from core.week2_models import MisconceptionTagView
 
+        direct_id = record.get("misconception_tag_id")
+        if direct_id:
+            return [
+                MisconceptionTagView(
+                    tag_id=direct_id,
+                    tag_name=(
+                        record.get("misconception_tag")
+                        or self.misconception_by_id.get(direct_id, {}).get(
+                            "tag_name",
+                            direct_id,
+                        )
+                    ),
+                )
+            ]
         seed = self.seed_by_id.get(record["id"])
         if not seed or not seed.get("misconception_tag_id"):
             return []
@@ -169,8 +257,21 @@ class FrozenQuestionBank:
             tags=record.get("tags") or [],
             difficulty=self._difficulty(record),
             bloom_level=self._bloom(record),
-            difficulty_source=(self.seed_by_id.get(record["id"]) or {}).get("difficulty_source"),
-            bloom_level_source=(self.seed_by_id.get(record["id"]) or {}).get("bloom_level_source"),
+            difficulty_source=(
+                "question_bank_v3"
+                if record.get("difficulty_level") or record.get("difficulty")
+                else (self.seed_by_id.get(record["id"]) or {}).get("difficulty_source")
+            ),
+            bloom_level_source=(
+                "question_bank_v3"
+                if record.get("bloom_level")
+                else (self.seed_by_id.get(record["id"]) or {}).get("bloom_level_source")
+            ),
+            primary_kp_id=record.get("primary_kp_id"),
+            primary_kp_name=record.get("primary_kp_name"),
+            source_type=record.get("source_type"),
+            generation_status=record.get("generation_status"),
+            validation_status=record.get("validation_status"),
             misconception_tags=self._misconception_views(record),
             seed_priority=(self.seed_by_id.get(record["id"]) or {}).get("seed_priority"),
             review_status=record.get("review_status") or "unknown",
@@ -210,6 +311,7 @@ class FrozenQuestionBank:
                 for index, image in enumerate(images)
             ],
             shared_context_id=record.get("shared_context_id") or "",
+            generation_trace=self.generation_trace_by_id.get(record["id"]),
         )
 
     def get(self, question_id: str) -> dict[str, Any] | None:
@@ -220,6 +322,7 @@ class FrozenQuestionBank:
             return None
         return {
             "multiple_choice": "单选题",
+            "single_choice": "单选题",
             "short_answer": "综合应用题",
             "programming": "综合应用题",
         }.get(value, value)
@@ -235,9 +338,12 @@ class FrozenQuestionBank:
         knowledge_point: str | None = None,
         search: str | None = None,
         review_status: str | None = None,
+        validation_status: str | None = None,
         has_images: bool | None = None,
         difficulty: str | None = None,
         include_blind_test: bool = True,
+        include_fallback: bool = False,
+        source_type: str | None = None,
     ) -> bool:
         if not include_blind_test and record.get("year") == 2026:
             return False
@@ -246,11 +352,22 @@ class FrozenQuestionBank:
         normalized_type = self._normalize_type_filter(question_type)
         if normalized_type and self._question_type(record) != normalized_type:
             return False
-        if year_from is not None and record.get("year", 0) < year_from:
+        record_year = int(record.get("year") or 0)
+        if year_from is not None and record_year and record_year < year_from:
             return False
-        if year_to is not None and record.get("year", 0) > year_to:
+        if year_to is not None and record_year and record_year > year_to:
+            return False
+        if source_type and record.get("source_type") != source_type:
+            return False
+        if (
+            not include_fallback
+            and not source_type
+            and record.get("source_type") == "kg_rag_deterministic_fallback"
+        ):
             return False
         if review_status and record.get("review_status") != review_status:
+            return False
+        if validation_status and record.get("validation_status") != validation_status:
             return False
         if has_images is not None and bool(self._images(record)) is not has_images:
             return False
@@ -289,8 +406,11 @@ class FrozenQuestionBank:
         knowledge_point: str | None = None,
         search: str | None = None,
         review_status: str | None = None,
+        validation_status: str | None = None,
         has_images: bool | None = None,
         difficulty: str | None = None,
+        include_fallback: bool = False,
+        source_type: str | None = None,
         sort: str = "year_desc",
         decisions: dict[str, str] | None = None,
     ) -> tuple[list[QuestionListItem], int, dict[str, Any]]:
@@ -307,8 +427,11 @@ class FrozenQuestionBank:
                 knowledge_point=knowledge_point,
                 search=search,
                 review_status=review_status,
+                validation_status=validation_status,
                 has_images=has_images,
                 difficulty=difficulty,
+                include_fallback=include_fallback,
+                source_type=source_type,
             )
         ]
         reverse = sort.endswith("_desc")
@@ -342,6 +465,9 @@ class FrozenQuestionBank:
             question_types=dict(Counter(self._question_type(row) for row in self.records)),
             years={str(year): count for year, count in sorted(Counter(row["year"] for row in self.records).items())},
             review_statuses=dict(Counter(row.get("review_status", "unknown") for row in self.records)),
+            validation_statuses=dict(
+                Counter(row.get("validation_status", "unknown") for row in self.records)
+            ),
             knowledge_points=[
                 KnowledgePointView(kp_id=row["kp_id"], kp_name=row["name"])
                 for row in sorted(self.knowledge_points, key=lambda item: item["kp_id"])
@@ -366,10 +492,9 @@ class FrozenQuestionBank:
         from core.week2_models import GenerationConstraints
         from app.rag_service import rag_search
 
-        seed_records = [self.by_id[question_id] for question_id in self.seed_by_id if question_id in self.by_id]
         rows = [
             record
-            for record in seed_records
+            for record in self.records
             if self._matches(
                 record,
                 subject=constraints.subject,
@@ -379,8 +504,9 @@ class FrozenQuestionBank:
                 knowledge_point=constraints.knowledge_points[0] if len(constraints.knowledge_points) == 1 else None,
                 difficulty=constraints.difficulty,
                 include_blind_test=constraints.include_blind_test,
+                include_fallback=constraints.include_fallback,
             )
-            and record.get("question_type") in constraints.question_types
+            and self._question_type(record) in constraints.question_types
             and (
                 not constraints.knowledge_points
                 or bool(set(record.get("knowledge_point_ids") or []) & set(constraints.knowledge_points))
@@ -392,7 +518,7 @@ class FrozenQuestionBank:
             and (
                 not constraints.misconception_tag_ids
                 or (
-                    self.seed_by_id.get(record["id"], {}).get("misconception_tag_id")
+                    record.get("misconception_tag_id")
                     in constraints.misconception_tag_ids
                 )
             )
@@ -452,6 +578,10 @@ class FrozenQuestionBank:
             for row in self.records
             if params.year_from <= row["year"] <= params.year_to
             and (params.include_blind_test or row["year"] != 2026)
+            and (
+                params.include_fallback
+                or row.get("source_type") != "kg_rag_deterministic_fallback"
+            )
             and (not params.only_approved or row["id"] in approved_ids)
             and (not explicit_pool_ids or row["id"] in explicit_pool_ids)
         ]

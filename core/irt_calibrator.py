@@ -100,7 +100,7 @@ class IRTCalibrator:
         total = matrix.sum(axis=1)
         ability = (total - total.mean()) / (total.std() + 1e-9)
         return cls._build_params(
-            question_ids, matrix, difficulty, discrimination, ability, "moment_estimation_2pl"
+            question_ids, matrix, difficulty, discrimination, ability, "self_2pl"
         )
 
     @classmethod
@@ -124,6 +124,7 @@ class IRTCalibrator:
                     guess_prob=cls.GUESS_PROB,
                     predict_accuracy=round(accuracy, 4),
                     calibrate_method=method,
+                    calibration_status="completed",
                 )
             )
         return params

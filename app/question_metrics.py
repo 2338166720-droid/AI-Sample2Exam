@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from collections import Counter
 from pathlib import Path
 from statistics import mean
@@ -9,15 +10,21 @@ from core.week2_models import QuestionBankMetricsData
 
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
-METRICS_DIR = ROOT_DIR / "data" / "frozen" / "408" / "generated_questions"
+METRICS_DIR = ROOT_DIR / "data" / "frozen" / "408" / "question_bank_v3"
 QUESTION_CSV = METRICS_DIR / "408_question_bank_v3.csv"
 METRICS_CSV = METRICS_DIR / "408_generation_metrics_v3.csv"
+SUMMARY_JSON = METRICS_DIR / "408_generation_metrics_v3_summary.json"
 
 
 class GeneratedQuestionMetrics:
     def __init__(self) -> None:
         with QUESTION_CSV.open(encoding="utf-8-sig", newline="") as handle:
             self.rows = list(csv.DictReader(handle))
+        self.summary_data = (
+            json.loads(SUMMARY_JSON.read_text(encoding="utf-8"))
+            if SUMMARY_JSON.exists()
+            else {}
+        )
 
     @staticmethod
     def _ordered(counter: Counter, keys: list[str]) -> dict[str, int]:
@@ -35,67 +42,126 @@ class GeneratedQuestionMetrics:
             row.get("generation_status") == "passed" for row in generated_rows
         )
         analysis_lengths = [len(row.get("analysis") or "") for row in self.rows]
-        difficulty = Counter(
+        computed_difficulty = Counter(
             row.get("difficulty_level")
             for row in self.rows
             if row.get("difficulty_level")
         )
-        bloom = Counter(
+        computed_bloom = Counter(
             row.get("bloom_level")
             for row in self.rows
             if row.get("bloom_level")
         )
-        answers = Counter(row.get("answer") for row in self.rows)
-        subjects = Counter(row.get("subject") for row in self.rows)
-        sources = Counter(row.get("source_type") for row in self.rows)
+        computed_answers = Counter(row.get("answer") for row in self.rows)
+        computed_subjects = Counter(row.get("subject") for row in self.rows)
+        computed_sources = Counter(row.get("source_type") for row in self.rows)
+        computed_types = Counter(row.get("question_type") for row in self.rows)
+        knowledge_point_counts = Counter(
+            row.get("primary_kp_id")
+            for row in self.rows
+            if row.get("primary_kp_id")
+        )
+        structured = self.summary_data
+        difficulty = structured.get("difficulty_distribution") or {
+            **dict(computed_difficulty),
+            "unlabeled": total - sum(computed_difficulty.values()),
+        }
+        bloom = structured.get("bloom_distribution") or {
+            **dict(computed_bloom),
+            "unlabeled": total - sum(computed_bloom.values()),
+        }
+        answers = structured.get("answer_distribution") or dict(computed_answers)
+        subjects = structured.get("subject_distribution") or dict(computed_subjects)
+        sources = (
+            structured.get("source_type_distribution")
+            or dict(computed_sources)
+        )
+        question_types = (
+            structured.get("question_type_distribution")
+            or dict(computed_types)
+        )
+        knowledge_counts = structured.get("knowledge_point_counts") or [
+            {"primary_kp_id": kp_id, "count": count}
+            for kp_id, count in sorted(knowledge_point_counts.items())
+        ]
         return QuestionBankMetricsData(
-            version="v3",
-            source_dataset=(
-                "data/frozen/408/generated_questions/"
-                "408_question_bank_v3.csv"
+            version=structured.get("version", "v3"),
+            source_dataset=structured.get(
+                "source_dataset",
+                "data/frozen/408/question_bank_v3/408_question_bank_v3.jsonl",
             ),
             total_questions=total,
             generated_questions=len(generated_rows),
             seed_questions=total - len(generated_rows),
-            validation_pass_rate=round(validation_passed / total, 4) if total else 0.0,
+            validation_pass_rate=structured.get(
+                "validation_pass_rate",
+                round(validation_passed / total, 4) if total else 0.0,
+            ),
             generation_request_success_rate=(
-                round(generated_success / len(generated_rows), 4)
-                if generated_rows
-                else 0.0
+                structured.get("generation_request_success_rate")
+                or (
+                    round(generated_success / len(generated_rows), 4)
+                    if generated_rows
+                    else 0.0
+                )
             ),
-            knowledge_point_coverage=len(
-                {row.get("primary_kp_id") for row in self.rows if row.get("primary_kp_id")}
+            knowledge_point_coverage=structured.get(
+                "knowledge_point_coverage",
+                len(
+                    {
+                        row.get("primary_kp_id")
+                        for row in self.rows
+                        if row.get("primary_kp_id")
+                    }
+                ),
             ),
-            difficulty_distribution=self._ordered(
-                difficulty, ["easy", "medium", "hard"]
-            ),
+            difficulty_distribution={
+                key: difficulty.get(key, 0)
+                for key in ["easy", "medium", "hard", "unlabeled"]
+                if difficulty.get(key, 0)
+            },
             subject_distribution=dict(
                 sorted(subjects.items(), key=lambda item: item[1], reverse=True)
             ),
-            bloom_distribution=self._ordered(
-                bloom,
-                [
+            bloom_distribution={
+                key: bloom.get(key, 0)
+                for key in [
                     "remember",
                     "understand",
                     "apply",
                     "analyze",
                     "evaluate",
                     "create",
-                ],
-            ),
-            answer_distribution=self._ordered(answers, ["A", "B", "C", "D"]),
+                    "unlabeled",
+                ]
+                if bloom.get(key, 0)
+            },
+            answer_distribution={
+                key: answers.get(key, 0)
+                for key in ["A", "B", "C", "D"]
+                if answers.get(key, 0)
+            },
             source_distribution=dict(
                 sorted(sources.items(), key=lambda item: item[1], reverse=True)
             ),
             unclassified_counts={
-                "difficulty": total - sum(difficulty.values()),
-                "bloom": total - sum(bloom.values()),
+                "difficulty": difficulty.get(
+                    "unlabeled",
+                    total - sum(computed_difficulty.values()),
+                ),
+                "bloom": bloom.get(
+                    "unlabeled",
+                    total - sum(computed_bloom.values()),
+                ),
             },
             avg_analysis_length=(
                 round(mean(analysis_lengths), 2) if analysis_lengths else 0.0
             ),
             min_analysis_length=min(analysis_lengths, default=0),
             max_analysis_length=max(analysis_lengths, default=0),
+            source_type_distribution=dict(sources),
+            question_type_distribution=dict(question_types),
+            knowledge_point_counts=knowledge_counts,
         )
 
 

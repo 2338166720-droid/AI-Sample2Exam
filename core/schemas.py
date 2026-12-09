@@ -109,6 +109,7 @@ class DifficultyParams(BaseModel):
     guess_prob: float = Field(ge=0, le=1, default=0.25, description="猜测概率c值")
     predict_accuracy: float = Field(ge=0, le=1, description="预测正确率")
     calibrate_method: str = Field(default="simulated_student_irt", description="校准方法")
+    calibration_status: str = Field(default="completed", description="校准状态")
 
 
 # ========== 5. 成套试卷（组卷Agent输出） ==========

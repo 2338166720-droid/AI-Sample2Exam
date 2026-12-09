@@ -50,6 +50,11 @@ class QuestionListItem(BaseModel):
     bloom_level: Optional[str] = None
     difficulty_source: Optional[str] = None
     bloom_level_source: Optional[str] = None
+    primary_kp_id: Optional[str] = None
+    primary_kp_name: Optional[str] = None
+    source_type: Optional[str] = None
+    generation_status: Optional[str] = None
+    validation_status: Optional[str] = None
     misconception_tags: List[MisconceptionTagView] = Field(default_factory=list)
     seed_priority: Optional[str] = None
     review_status: str
@@ -68,6 +73,7 @@ class QuestionDetail(QuestionListItem):
     images: List[str] = Field(default_factory=list)
     image_resources: List[QuestionImageView] = Field(default_factory=list)
     shared_context_id: str = ""
+    generation_trace: Optional[Dict[str, Any]] = None
 
 
 class QuestionPageData(BaseModel):
@@ -84,6 +90,7 @@ class QuestionFacets(BaseModel):
     question_types: Dict[str, int]
     years: Dict[str, int]
     review_statuses: Dict[str, int]
+    validation_statuses: Dict[str, int] = Field(default_factory=dict)
     knowledge_points: List[KnowledgePointView]
     misconception_tags: List[MisconceptionTagView] = Field(default_factory=list)
 
@@ -109,6 +116,7 @@ class GenerationConstraints(BaseModel):
     year_to: int = Field(default=2025, ge=2009, le=2026)
     count: int = Field(default=5, ge=1, le=20)
     include_blind_test: bool = False
+    include_fallback: bool = False
     seed: Optional[int] = None
 
     @model_validator(mode="after")
@@ -177,6 +185,7 @@ class ComposeParameters(BaseModel):
     )
     time_limit: int = Field(default=180, ge=10, le=600)
     include_blind_test: bool = False
+    include_fallback: bool = False
     personalization_weights: Dict[str, float] = Field(default_factory=dict)
     only_approved: bool = False
     question_pool_ids: List[str] = Field(default_factory=list)
@@ -244,6 +253,44 @@ class ExportReservation(BaseModel):
     message: str
 
 
+class ExportArtifact(BaseModel):
+    export_id: str
+    paper_id: str
+    format: Literal["docx", "json"]
+    filename: str
+    media_type: str
+    size_bytes: int
+    created_at: str
+
+
+class BlindReviewCreateRequest(BaseModel):
+    paper_id: str
+    reviewer_alias: str = Field(min_length=1, max_length=80)
+    familiarity: Literal["very_familiar", "familiar", "general", "limited"] = "general"
+    structure_similarity: int = Field(ge=1, le=5)
+    clarity: int = Field(ge=1, le=5)
+    difficulty_fit: int = Field(ge=1, le=5)
+    item_quality: int = Field(ge=1, le=5)
+    overall_acceptance: int = Field(ge=1, le=5)
+    recommendation: Literal["accept", "revise", "reject"]
+    comment: Optional[str] = Field(default=None, max_length=2000)
+
+
+class BlindReviewRecord(BlindReviewCreateRequest):
+    review_id: str
+    created_at: str
+
+
+class BlindReviewSummaryData(BaseModel):
+    total: int
+    recommendation_distribution: Dict[str, int] = Field(default_factory=dict)
+    mean_structure_similarity: Optional[float] = None
+    mean_clarity: Optional[float] = None
+    mean_difficulty_fit: Optional[float] = None
+    mean_item_quality: Optional[float] = None
+    mean_overall_acceptance: Optional[float] = None
+
+
 class BlueprintListItem(BaseModel):
     blueprint_id: str
     scope: str
@@ -283,6 +330,7 @@ class PersonalizedPracticeRequest(BaseModel):
     subject: Optional[str] = None
     only_approved: bool = False
     include_blind_test: bool = False
+    include_fallback: bool = False
     seed: Optional[int] = None
 
 
@@ -303,6 +351,9 @@ class MetricsDashboardData(BaseModel):
     quality_status_distribution: Dict[str, int] = Field(default_factory=dict)
     mean_combined_confidence: Optional[float] = None
     fail_category_distribution: Dict[str, int] = Field(default_factory=dict)
+    export_total: int = 0
+    blind_review_total: int = 0
+    blind_review_summary: Optional[BlindReviewSummaryData] = None
     latest_paper: Optional[Dict[str, Any]] = None
 
 
@@ -324,3 +375,6 @@ class QuestionBankMetricsData(BaseModel):
     avg_analysis_length: float
     min_analysis_length: int
     max_analysis_length: int
+    source_type_distribution: Dict[str, int] = Field(default_factory=dict)
+    question_type_distribution: Dict[str, int] = Field(default_factory=dict)
+    knowledge_point_counts: List[Dict[str, Any]] = Field(default_factory=list)

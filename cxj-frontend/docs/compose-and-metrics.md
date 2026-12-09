@@ -63,7 +63,7 @@ GET /api/metrics/dashboard
 - 待审核题目数；
 - 教师批准率；
 - 自动验证次数与通过率；
-- 质量流水线状态分布 `passed/pending_review/failed`；
+- 质量流水线状态分布 `valid/pending_review/invalid`；
 - 综合置信度均值和验证失败原因分类；
 - 生成任务数量；
 - 已组卷数量；

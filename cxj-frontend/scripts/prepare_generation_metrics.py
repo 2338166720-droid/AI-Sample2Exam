@@ -9,9 +9,9 @@ from pathlib import Path
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DATA_ROOT = REPO_ROOT / "data" / "frozen" / "408" / "generated_questions"
+DATA_ROOT = REPO_ROOT / "data" / "frozen" / "408" / "question_bank_v3"
 SOURCE = DATA_ROOT / "408_question_bank_v3.csv"
-TARGET = DATA_ROOT / "kg_rag_generated_questions_v3_2_frozen.jsonl"
+TARGET = DATA_ROOT / "408_question_bank_v3_frontend.jsonl"
 
 
 def main() -> None:

@@ -35,12 +35,14 @@ class ValidateAgent(BaseAgent):
     agent_name = "validate_agent"
 
     # 失败分类键（供 fail_categories 统计与日志使用）
-    CATEGORY_SCHEMA = "schema"
-    CATEGORY_ANSWER = "answer_consistency"
+    CATEGORY_SCHEMA = "schema_error"
+    CATEGORY_ANSWER = "answer_error"
     CATEGORY_OPTION = "option_conflict"
-    CATEGORY_KNOWLEDGE = "knowledge_match"
+    CATEGORY_KNOWLEDGE = "knowledge_mismatch"
     CATEGORY_DUPLICATE = "semantic_duplicate"
-    CATEGORY_ANALYSIS = "analysis"
+    CATEGORY_ANALYSIS = "answer_error"
+    CATEGORY_TAG = "knowledge_mismatch"
+    CATEGORY_CODE = "code_run_error"
 
     def _validate_request(self, request_data: Any):
         """入参校验：支持 MC 题目（ValidateQuestionRequest）与编程题（ValidateCodeRequest）。"""
@@ -66,6 +68,11 @@ class ValidateAgent(BaseAgent):
         """编程题验证分支：运行候选代码并逐组执行测试用例。"""
         test_cases = [case.model_dump() for case in req.test_cases]
         result = CodeExecutor.run_test_cases(req.code, test_cases, timeout=req.timeout)
+        result["fail_categories"] = (
+            {self.CATEGORY_CODE: len(result["failures"])}
+            if result["failures"]
+            else {}
+        )
         logger.info(
             f"[{self.agent_name}] 编程题验证完成：通过={result['passed']}，"
             f"通过率={result['pass_rate']}，"
@@ -84,13 +91,16 @@ class ValidateAgent(BaseAgent):
             fail_reasons.append(reason)
             fail_categories[category] = fail_categories.get(category, 0) + 1
 
-        # 1. Schema 校验（字段完整性 / 类型合法 + 题干长度）
+        # 1. Schema 校验（字段完整性 / 类型合法 + 题干长度 + 题干可解性）
         schema_valid, schema_msg = QuestionValidator.schema_validate(question)
         if not schema_valid:
             add_failure(self.CATEGORY_SCHEMA, schema_msg)
         stem_reason = QuestionValidator.check_stem(question)
         if stem_reason:
             add_failure(self.CATEGORY_SCHEMA, stem_reason)
+        solvability_reason = QuestionValidator.check_stem_solvability(question)
+        if solvability_reason:
+            add_failure(self.CATEGORY_SCHEMA, solvability_reason)
 
         # 2. 答案一致性（答案非空 / 在选项内 / 内容唯一）
         answer_reason = QuestionValidator.check_answer(question)
@@ -102,6 +112,14 @@ class ValidateAgent(BaseAgent):
         has_conflict, conflicts = QuestionValidator.option_conflict_validate(question)
         for conflict in conflicts:
             add_failure(self.CATEGORY_OPTION, conflict)
+
+        # 3.1 选项歧义（hjy 对齐 OPTION-001）
+        for ambiguity in QuestionValidator.check_option_ambiguity(question):
+            add_failure(self.CATEGORY_OPTION, ambiguity)
+
+        # 3.2 干扰项与误解标签相关性（hjy 对齐 OPTION-002）
+        for relevance_issue in QuestionValidator.check_distractor_tag_relevance(question):
+            add_failure(self.CATEGORY_OPTION, relevance_issue)
 
         # 4. 知识点命中（非空 + 在锁定词表内）
         kp_empty_reason = QuestionValidator.check_knowledge_point(question)
@@ -133,6 +151,21 @@ class ValidateAgent(BaseAgent):
         # 6. 产品级补充规则：例题必须带答案解析（错因诊断依赖）
         if not question.analysis or not question.analysis.strip():
             add_failure(self.CATEGORY_ANALYSIS, "缺少答案解析")
+
+        # 6.1 答案/解析一致性（hjy 对齐 ANS-001 / EXPLAIN-001）
+        consistency_reason = QuestionValidator.check_answer_analysis_consistency(question)
+        if consistency_reason:
+            add_failure(self.CATEGORY_ANALYSIS, consistency_reason)
+
+        # 6.2 误解标签信息量（hjy 对齐 TAG-001）
+        tag_reason = QuestionValidator.check_misconception_tag_informativeness(question)
+        if tag_reason:
+            add_failure(self.CATEGORY_TAG, tag_reason)
+
+        # 6.3 无图风险（hjy 对齐 MEDIA-001）
+        media_reason = QuestionValidator.check_missing_image_risk(question)
+        if media_reason:
+            add_failure(self.CATEGORY_ANALYSIS, media_reason)
 
         # 7. 整体置信度：每失败一个维度扣 0.2，限制 0~1
         confidence = max(0.0, min(1.0, 1.0 - len(fail_categories) * 0.2))

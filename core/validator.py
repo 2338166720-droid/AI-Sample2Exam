@@ -10,6 +10,7 @@ from typing import List, Tuple
 from pydantic import ValidationError
 
 from core.knowledge_points import KP_BY_ID, TAG_TO_NAME
+from core.misconception_tags import TAG_BY_ID, TAG_BY_NAME, TAG_DETAIL, TAG_STATUS
 from core.schemas import MCQuestion
 
 
@@ -317,3 +318,112 @@ class QuestionValidator:
             if (p in a and q in b) or (q in a and p in b):
                 return True
         return False
+
+    # ===== 第三周步骤6：对齐胡金燕生成失败样例清单新增规则 =====
+    @staticmethod
+    def check_option_ambiguity(question: MCQuestion) -> List[str]:
+        """选项歧义：选项文本与其标签同名（如选项 A 的文本也是「A」）。
+
+        对应失败样例 OPTION-001（选项文本与标签同名，未说明按元素名还是下标作答）。
+        """
+        issues: List[str] = []
+        for key, text in (question.options or {}).items():
+            t = (text or "").strip()
+            if t and t.lower() == key.strip().lower():
+                issues.append(f"选项「{key}」文本与标签同名，存在歧义")
+        return issues
+
+    @staticmethod
+    def check_answer_analysis_consistency(question: MCQuestion) -> str:
+        """答案/解析一致性：解析若明确写出「答案为 X」，应与答案一致。
+
+        对应失败样例 ANS-001（答案与解析冲突）、EXPLAIN-001（解析无法复核答案）。
+        """
+        analysis = (question.analysis or "").strip()
+        if not analysis:
+            return ""  # 缺解析由 check_analysis 独立处理
+        answer = question.answer.strip().upper()
+        import re
+        for match in re.finditer(r'答案\s*[为是:：]\s*([A-Da-d])', analysis):
+            letter = match.group(1).upper()
+            if letter != answer:
+                return f"解析明确指向「答案为 {letter}」，与答案「{answer}」不一致"
+        return ""
+
+    @staticmethod
+    def check_misconception_tag_informativeness(question: MCQuestion) -> str:
+        """误解标签信息量：标签是否仍为通用模板（未人工复核具体误区）。
+
+        对应失败样例 TAG-001（description / wrong_pattern 为全库通用模板）。
+        """
+        tag = (question.misconception_tag or "").strip()
+        if not tag:
+            return ""
+        tag_id = TAG_BY_NAME.get(tag, tag if tag in TAG_BY_ID else "")
+        if not tag_id:
+            return ""
+        if TAG_STATUS.get(tag_id, "draft") != "reviewed":
+            return f"误解标签「{tag}」仍为通用模板（未人工复核具体误区）"
+        return ""
+
+    @classmethod
+    def check_distractor_tag_relevance(cls, question: MCQuestion) -> List[str]:
+        """干扰项与误解标签相关性：干扰项应体现误解标签的具体误区。
+
+        对应失败样例 OPTION-002（干扰项与考点无关）。仅对已复核（reviewed）标签生效，
+        检查每个错误选项与标签具体 wrong_pattern 是否有字符二元组重合。
+        """
+        tag = (question.misconception_tag or "").strip()
+        if not tag:
+            return []
+        tag_id = TAG_BY_NAME.get(tag, tag if tag in TAG_BY_ID else "")
+        if not tag_id:
+            return []
+        detail = TAG_DETAIL.get(tag_id)
+        if not detail or detail.get("status") != "reviewed":
+            return []  # 仅已复核标签有具体误区可对照
+        wrong_pattern = (detail.get("wrong_pattern") or "").strip()
+        pattern_bigrams = cls._char_bigrams(wrong_pattern)
+        if not pattern_bigrams:
+            return []
+        issues: List[str] = []
+        answer = question.answer
+        for key, text in (question.options or {}).items():
+            if key == answer:
+                continue  # 只检查干扰项（错误选项）
+            option_bigrams = cls._char_bigrams((text or "").strip())
+            if not (option_bigrams & pattern_bigrams):
+                issues.append(f"干扰项「{key}」与误解标签「{tag}」的误区无关")
+        return issues
+
+    @staticmethod
+    def check_stem_solvability(question: MCQuestion) -> str:
+        """题干可解性：代码片段中循环变量在 while 前未初始化。
+
+        对应失败样例 STEM-001（while(i<n) i*=2 缺少变量 i 的初始值）。
+        轻量启发式：检测 while(...) 循环变量在循环前是否已有声明或赋值。
+        """
+        stem = (question.stem or "").strip()
+        import re
+        for match in re.finditer(r'while\s*\(\s*([a-zA-Z_]\w*)\s*[<>=!]', stem):
+            var = match.group(1)
+            before = stem[: match.start()]
+            declared = re.search(rf'(?:int|float|double|long|char)\s+{var}\b', before)
+            assigned = re.search(rf'\b{var}\s*=', before)
+            if not declared and not assigned:
+                return f"题干代码片段中变量「{var}」在 while 循环中使用但未见初始化"
+        return ""
+
+    @staticmethod
+    def check_missing_image_risk(question: MCQuestion) -> str:
+        """无图风险：解析引用了图信息，但题干未提供图内容（无图硬约束）。
+
+        对应失败样例 MEDIA-001（题干缺少拓扑图信息但解析引用图中接口地址）。
+        """
+        analysis = (question.analysis or "").strip()
+        stem = (question.stem or "").strip()
+        import re
+        markers = re.compile(r'(如图|图中|上图|下图|图\s*\d+|图所示|见上图|见下图|拓扑图|示意图)')
+        if markers.search(analysis) and not markers.search(stem):
+            return "解析引用了图信息，但题干未提供图内容（无图硬约束）"
+        return ""

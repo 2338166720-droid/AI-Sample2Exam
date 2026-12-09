@@ -8,8 +8,9 @@
 cxj-frontend/
   docs/          页面流程、接口需求、指标、评审、测试、报告和对接文档
   prototype/     第一周交互原型
-  web/           当前由 FastAPI 托管的第三周前端工作台
+  web/           当前由 FastAPI 托管的第四周前端工作台
   scripts/       图片资源校验与安装工具
+  experiments/   消融实验配置与 A/B 一致性规则
   start.bat      Windows 双击启动入口
   start.ps1      检查端口并启动服务
 ```
@@ -62,12 +63,29 @@ http://127.0.0.1:8000/app/
 - `docs/quality-pipeline-integration.md`：第三周质量流水线、IRT 和指标口径对接说明。
 - `docs/generation-metrics-requirements.md`：生成题库指标面板维度需求。
 - `docs/generation-metrics-schema.json`：生成题库指标接口字段建议。
+- `docs/week4-integration.md`：第四周集成范围、实际导出、盲评与验收步骤。
+- `docs/blind-review-runbook.md`：匿名整卷盲评执行清单和评分口径。
+- `docs/stage4-experiment-guide.md`：第四周阶段实验表字段与使用规则。
+- `docs/stage4-experiment-results_v1.csv`：2026-12-09 阶段实验初始快照。
+- `docs/frontend_checklist_v1.md`：12/10 的 300 题展示检查清单。
+- `docs/frontend_metrics_demo.md`：12/11 的指标面板展示说明。
+- `docs/frontend_issue_list_v1.md`：12/12 的前端问题清单。
+- `docs/week4_integration_issue_list.md`：接口、字段和性能联调问题清单。
+- `docs/week4-interface-lock.md`：胡金燕题库、邓誉华 `MCQuestion` 与前端字段的锁定口径。
+- `docs/dyh-week4-contract.md`：邓誉华第四周质量状态、IRT 和失败分类接口。
+- `docs/frontend-remediation-task.md`：胡金燕下发的正式数据库切换整改任务。
+- `docs/frontend_data_source_check.md`：旧数据源到 300 题正式源的切换记录。
+- `docs/frontend_checklist_v2.md`：300 题基线和字段映射整改验收清单。
+- `docs/handoff-integration-week4.md`：胡金燕第四周联调交接说明。
+- `docs/frontend_e2e_demo.md`：12/13 的端到端演示脚本。
+- `docs/frontend_freeze_note.md`：12/14 的前端冻结草稿。
 
 ## 当前限制
 
 - 生成仍是“种子题 + RAG”演示，未接真实 LLM；
 - 解析 Agent 尚未接上传文件；
-- 导出仍是预留任务；
+- 试卷已支持实际导出 DOCX 和 JSON，PDF 尚未生成；
+- 已支持匿名整卷盲评和阶段实验表导出，真实样本仍需组织教师或同学采集；
 - 220 个引用图片已安装，SVG 使用 PNG 预览；抽查发现部分图片仍含水印，正式展示前需筛选；
 - 难度元数据不足；
 - 当前仅适合本地开发，无角色权限。

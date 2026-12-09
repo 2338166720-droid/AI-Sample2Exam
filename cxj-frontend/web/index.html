@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AI-Sample2Exam · 第二周工作台</title>
+  <title>AI-Sample2Exam · 第四周工作台</title>
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -12,12 +12,12 @@
       <span class="brand-mark">A2E</span>
       <div>
         <strong>408 智能测评工作台</strong>
-        <small>第三周 · 组卷、个性化与指标</small>
+        <small>第四周 · 审核、导出、盲评与实验</small>
       </div>
     </div>
     <div class="top-status">
       <span id="api-status" class="pill warning">正在连接后端</span>
-      <span class="pill">v0.3.0-week3</span>
+      <span class="pill">v0.4.1-week4</span>
     </div>
   </header>
 
@@ -32,10 +32,12 @@
         <button class="nav" data-page="review"><b>05</b>人工审核</button>
         <button class="nav" data-page="compose"><b>06</b>组卷与导出</button>
         <button class="nav" data-page="metrics"><b>07</b>指标面板</button>
+        <button class="nav" data-page="blind"><b>08</b>教师盲评</button>
+        <button class="nav" data-page="generated-bank"><b>09</b>生成题库</button>
       </nav>
       <div class="side-note">
         <strong>数据状态</strong>
-        <p>846 道冻结题；2026 年题默认作为 Blind Test，不参与开发生成。</p>
+        <p>300 道正式冻结题；100 道种子题与 200 道生成题统一展示。</p>
       </div>
     </aside>
 
@@ -44,8 +46,8 @@
         <div class="page-head">
           <div>
             <p class="eyebrow">Overview</p>
-            <h1>第二周联调概览</h1>
-            <p>使用胡金燕冻结的 408 题库，完成上传、列表、生成、审核和组卷的最小闭环。</p>
+            <h1>第四周联调概览</h1>
+            <p>完成上传、审核、组卷、真实导出、匿名盲评和阶段实验统计的可演示闭环。</p>
           </div>
           <button class="btn primary" data-go="questions">查看题目列表</button>
         </div>
@@ -59,9 +61,10 @@
             <div class="section-head"><div><p class="eyebrow">Boundary</p><h2>当前实现边界</h2></div></div>
             <ul class="compact-list">
               <li>生成接口当前检索冻结题库，不调用大模型。</li>
-              <li>样例卷接口完成文件保存，解析仍等待解析 Agent。</li>
-              <li>导出接口已预留，暂不实际生成 PDF/DOCX。</li>
-              <li>2026 年题默认不参与开发调优。</li>
+              <li>样例卷接口完成文件保存，结构化解析仍等待解析 Agent。</li>
+              <li>试卷支持实际下载 Word 和 JSON，PDF 保留为后续格式。</li>
+              <li>整卷盲评可保存匿名评分，并汇总到阶段实验表。</li>
+              <li>300 题中 100 道未标注难度和 Bloom，界面显示 unlabeled。</li>
             </ul>
           </article>
         </div>
@@ -107,9 +110,11 @@
           <select id="filter-type"><option value="">全部题型</option></select>
           <select id="filter-year"><option value="">全部年份</option></select>
           <select id="filter-review">
-            <option value="">全部审核状态</option>
-            <option value="parsed_from_web_v2_1">原始解析</option>
-            <option value="gold_v2_frozen">Gold 冻结</option>
+            <option value="">全部验证状态</option>
+            <option value="passed">通过</option>
+            <option value="pending">待核验</option>
+            <option value="candidate">候选</option>
+            <option value="rejected">驳回</option>
           </select>
           <select id="filter-images">
             <option value="">全部图片状态</option>
@@ -224,7 +229,7 @@
           </form>
           <article class="card">
             <div class="section-head"><h2>组卷报告</h2><span id="compose-state" class="pill">未运行</span></div>
-            <div id="compose-result" class="empty-state">运行后显示约束检查、题目清单与导出预留入口。</div>
+            <div id="compose-result" class="empty-state">运行后显示约束检查、题目清单与真实导出入口。</div>
           </article>
         </div>
       </section>
@@ -232,7 +237,10 @@
       <section class="page" id="metrics">
         <div class="page-head">
           <div><p class="eyebrow">Metrics</p><h1>实验指标面板</h1><p>汇总验证通过率、教师审核、知识点覆盖、难度分布和试卷结构。</p></div>
-          <button class="btn" id="refresh-metrics">刷新指标</button>
+          <div class="page-actions">
+            <button class="btn" id="export-stage4-metrics" type="button">导出阶段实验表</button>
+            <button class="btn" id="refresh-metrics">刷新指标</button>
+          </div>
         </div>
         <div class="stats" id="metrics-stats"></div>
         <div class="grid two">
@@ -254,6 +262,101 @@
             <div class="section-head"><div><p class="eyebrow">Distributions</p><h2>题目分布</h2></div></div>
             <div id="generated-metric-distributions"></div>
           </article>
+        </div>
+      </section>
+
+      <section class="page" id="blind">
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">Blind review</p>
+            <h1>教师盲评</h1>
+            <p>评阅前不展示模型名称、自动验证分数或系统推荐结论，只记录匿名整卷评分。</p>
+          </div>
+          <button class="btn" id="refresh-blind" type="button">刷新汇总</button>
+        </div>
+        <div class="grid two">
+          <form id="blind-form" class="card form-card">
+            <div class="field">
+              <label for="blind-paper">待评试卷</label>
+              <select id="blind-paper" required></select>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="blind-alias">匿名评阅编号</label>
+                <input id="blind-alias" value="T-001" maxlength="80" required>
+              </div>
+              <div class="field">
+                <label for="blind-familiarity">408 考纲熟悉度</label>
+                <select id="blind-familiarity">
+                  <option value="very_familiar">非常熟悉</option>
+                  <option value="familiar">较熟悉</option>
+                  <option value="general" selected>一般</option>
+                  <option value="limited">有限</option>
+                </select>
+              </div>
+            </div>
+            <fieldset>
+              <legend>整卷评分（1 最差，5 最好）</legend>
+              <div class="blind-score-grid">
+                <label>结构相似度<input id="blind-structure" type="number" min="1" max="5" value="4" required></label>
+                <label>题意清晰度<input id="blind-clarity" type="number" min="1" max="5" value="4" required></label>
+                <label>难度适配<input id="blind-difficulty-fit" type="number" min="1" max="5" value="4" required></label>
+                <label>题目质量<input id="blind-quality" type="number" min="1" max="5" value="4" required></label>
+                <label>总体接受度<input id="blind-acceptance" type="number" min="1" max="5" value="4" required></label>
+              </div>
+            </fieldset>
+            <div class="field">
+              <label for="blind-recommendation">处理建议</label>
+              <select id="blind-recommendation">
+                <option value="accept">直接接受</option>
+                <option value="revise">修改后接受</option>
+                <option value="reject">暂不使用</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="blind-comment">文字意见</label>
+              <textarea id="blind-comment" rows="4" maxlength="2000" placeholder="记录主要优点、最需要修改的题目及原因"></textarea>
+            </div>
+            <button class="btn primary" type="submit">提交匿名盲评</button>
+          </form>
+          <article class="card">
+            <div class="section-head"><h2>盲评汇总</h2><span id="blind-state" class="pill">尚未加载</span></div>
+            <div id="blind-summary" class="stack"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="page" id="generated-bank">
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">Generated bank</p>
+            <h1>生成题库</h1>
+            <p>默认展示 184 道非回退题；选择“规则回退”时可查看全部 300 题。</p>
+          </div>
+          <button class="btn" id="refresh-generated-bank" type="button">刷新</button>
+        </div>
+        <div class="stats" id="generated-bank-stats"></div>
+        <form id="generated-bank-filters" class="filters">
+          <input id="generated-search" placeholder="搜索题干、知识点或误解标签">
+          <select id="generated-subject"><option value="">全部科目</option></select>
+          <select id="generated-status">
+            <option value="">全部验证状态</option>
+            <option value="passed">验证通过</option>
+          </select>
+          <select id="generated-source">
+            <option value="">全部来源</option>
+            <option value="seed">种子题</option>
+            <option value="kg_rag_generated">KG-RAG 生成</option>
+            <option value="kg_rag_deterministic_fallback">规则回退</option>
+          </select>
+          <button class="btn primary" type="submit">筛选</button>
+        </form>
+        <div class="list-meta" id="generated-bank-meta">正在加载…</div>
+        <div id="generated-bank-list" class="question-list"></div>
+        <div class="pager">
+          <button class="btn" id="generated-prev" type="button">上一页</button>
+          <span id="generated-page-label">-</span>
+          <button class="btn" id="generated-next" type="button">下一页</button>
         </div>
       </section>
     </main>

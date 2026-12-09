@@ -72,7 +72,8 @@ def test_calibrate_fallback_when_girth_unavailable(monkeypatch):
     params = IRTCalibrator.calibrate(matrix, ["easy", "hard"])
 
     assert len(params) == 2
-    assert all(p.calibrate_method == "moment_estimation_2pl" for p in params)
+    assert all(p.calibrate_method == "self_2pl" for p in params)
+    assert all(p.calibration_status == "completed" for p in params)
     # 兜底路径同样满足：简单题难度低、难题难度高
     assert params[0].difficulty_value < params[1].difficulty_value
 
