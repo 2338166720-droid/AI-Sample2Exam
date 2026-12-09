@@ -1,7 +1,7 @@
 [
   {
     "question_id": "408-2024-010",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "初始有三个升序序列 (3, 5)、(7, 9)、(6)，若按从左至右的次序选择有序序列进行二路归并排序，则关键字之间的总比较次数是（）。",
     "options": {
       "A": "3",
@@ -19,7 +19,7 @@
   },
   {
     "question_id": "408-2009-002",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "设栈 S 和队列 Q 的初始状态均为空，元素 a, b, c, d, e, f, g 依次进入栈 S 。若每个元素出栈后立即进入队列 Q，且 7 个元素出队的顺序是 b, d, c, f, e, a, g，则栈 S 的容量至少是（ ）。",
     "options": {
       "A": "1",
@@ -37,7 +37,7 @@
   },
   {
     "question_id": "408-2025-009",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列关于散列法处理冲突的叙述中，正确的是（ ）。",
     "options": {
       "A": "只要散列表不满，线性探查再散列一定能找到一个空闲位置",
@@ -55,7 +55,7 @@
   },
   {
     "question_id": "408-2010-002",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "某队列允许在其两端进行入队操作，但仅允许在一端进行出队操作，若元素 a, b, c, d, e 依次入此队列后再进行出队操作，则不可能得到的出队序列是（ ）。",
     "options": {
       "A": "b, a, c, d, e",
@@ -73,7 +73,7 @@
   },
   {
     "question_id": "408-2023-007",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列关于非空 B 树的叙述中，正确的是（ ） I. 插入操作可能增加树的高度 II. 删除操作一定会导致叶结点的变化 III. 查找某关键字一定是要查找到叶结点 IV. 插入的新关键字最终位于叶结点中",
     "options": {
       "A": "仅 I",
@@ -91,7 +91,7 @@
   },
   {
     "question_id": "408-2024-001",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "已知带头结点的非空单链表 L 的头指针为 h ，指针 p 指向 L 中间的一个链表结点（不是第一个和最后一个结点）。 q=p->next ， p->next=q->next ， q->next=h->next ， h->next=q 。这段代码的功能是（）。",
     "options": {
       "A": "把 q 指向的结点插入到 p 的后面",
@@ -109,7 +109,7 @@
   },
   {
     "question_id": "408-2015-008",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "已知字符串 s 为 “ abaabaabacacaabaabcc ”，模式串 t 为 “ abaabc ”。采用 KMP 算法进行匹配，第一次出现“失配”（ s[i] ≠ t[j] ）时， i = j = 5 ，则下次开始匹配时， i 和 j 的值分别是（ ）。",
     "options": {
       "A": "i = 1, j = 0",
@@ -127,7 +127,7 @@
   },
   {
     "question_id": "408-2012-008",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列关于最小生成树的叙述中，正确的是（）。 Ⅰ．最小生成树的代价唯一 Ⅱ．所有权值最小的边一定会出现在所有的最小生成树中 Ⅲ．使用普里姆（Prim）算法从不同顶点开始得到的最小生成树一定相同 Ⅳ．使用普里姆算法和克鲁斯卡尔（Kruskal）算法得到的最小生成树总不相同",
     "options": {
       "A": "仅Ⅰ",
@@ -145,7 +145,7 @@
   },
   {
     "question_id": "408-2014-001",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列程序段的时间复杂度是（ ）。 count = 0; for (k = 1; k <= n; k *= 2) for (j = 1; j <= n; j++) count++;",
     "options": {
       "A": "O ( l o g^2 n )",
@@ -163,7 +163,7 @@
   },
   {
     "question_id": "408-2020-001",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "将一个 10*10 对称矩阵 M 的上三角部分的元素 m^i , j ( 1 ≤ i ≤ j ≤ 10 ) ，按列优先存入 C 语言的一维数组 N 中，元素 m^7 , 2 在 N 中的下标是（ ）",
     "options": {
       "A": "15",
@@ -181,7 +181,7 @@
   },
   {
     "question_id": "408-2012-006",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "若用邻接矩阵存储有向图，矩阵中主对角线以下的元素均为零，则关于该图拓扑序列的结论是（ ）。",
     "options": {
       "A": "存在，且唯一",
@@ -199,7 +199,7 @@
   },
   {
     "question_id": "408-2025-005",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "设字符集 S 包含 7 个字符，各字符出现的频次分别是 2, 3, 4, 6, 8, 10, 11。 为 S 中的各字符构造哈夫曼编码，编码长度不小于 3 的字符个数是（ ）。",
     "options": {
       "A": "2",
@@ -217,7 +217,7 @@
   },
   {
     "question_id": "408-2019-002",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "若将一棵树 T 转化为对应的二又树 BT，则下列对 BT 的遍历中，其遍历序列与 T 的后根遍历序列相同的是（ ）。",
     "options": {
       "A": "先序遍历",
@@ -235,7 +235,7 @@
   },
   {
     "question_id": "408-2017-007",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "已知无向图 G 含有 16 条边，其中度为 4 的顶点个数为 3，度为 3 的顶点个数为 4，其他顶点的度均小于 3。图 G 所含的顶点个数至少是（）",
     "options": {
       "A": "10",
@@ -253,7 +253,7 @@
   },
   {
     "question_id": "408-2025-003",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "若二叉树的节点值均为正整数，采用顺序存储方式保存在数组 R 中，用 -1 表示节点不存在，则下列数组中，不能表示一棵二叉树的是（）。",
     "options": {
       "A": "R[] = {20, 15, 40, -1, -1, 35}",
@@ -271,7 +271,7 @@
   },
   {
     "question_id": "408-2020-006",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "修改递归方式实现的图的深度优先搜索（DFS）算法，将输出（访问）定点信息的语句移到退出递归前（即执行输出语句后立刻退出递归）。采用修改后的算法遍历有向无环图 G，若输出结果中包含 G 中的全部顶点，则输出的顶点序列是 G 的（ ）。",
     "options": {
       "A": "拓扑有序序列",
@@ -289,7 +289,7 @@
   },
   {
     "question_id": "408-2012-003",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "若一棵二叉树的前序遍历序列为 a, e, b, d, c，后序遍历序列为 b, c, d, e, a，则根结点的孩子结点（ ）。",
     "options": {
       "A": "只有 e",
@@ -307,7 +307,7 @@
   },
   {
     "question_id": "408-2020-008",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "若使 AOE 网估算工程进度则下列叙述中正确的是（ ）。",
     "options": {
       "A": "关键路径是从原点到汇点边数最多的一条路径",
@@ -325,7 +325,7 @@
   },
   {
     "question_id": "408-2013-006",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "在任意一棵非空二叉排序树 T1 中，删除某结点 v 之后形成二叉排序树 T2 ，再将 v 插入 T2 形成二叉排序树 T3 。下列关于 T1 与 T3 的叙述中，正确的是（ ）。 I. 若 v 是 T1 的叶结点，则 T1 与 T3 不同 II. 若 v 是 T1 的叶结点，则 T1 与 T3 相同 III. 若 v 不是 T1 的叶结点，则 T1 与 T3 不同 IV. 若 v 不是 T1 的叶结点，则 T1 与 T3 相同",
     "options": {
       "A": "仅 I、III",
@@ -343,7 +343,7 @@
   },
   {
     "question_id": "408-2023-001",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列对顺序存储的有序表（长度为 n）实现给定操作的算法中平均时间复杂度为 O(1) 的是（ ）。",
     "options": {
       "A": "查找包含指定值元素的算法",
@@ -361,7 +361,7 @@
   },
   {
     "question_id": "408-2020-009",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列关于大根堆（至少含 2 个元素）的叙述中正确的是（ ）。 I. 可以将堆看成一颗完全二叉树；II. 可采用顺序存储方式保存堆； III. 可以将堆看成一棵二叉排序树；IV. 堆中的次大值一定在根的下一层。",
     "options": {
       "A": "仅 I，II",
@@ -379,7 +379,7 @@
   },
   {
     "question_id": "408-2009-001",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "为解决计算机与打印机之间速度不匹配的问题，通常设置一个打印数据缓冲区，主机将要输出的数据依次写入该缓冲区，而打印机则依次从该缓冲区中取出数据。该缓冲区的逻辑结构应该是（ ）。",
     "options": {
       "A": "栈",
@@ -397,7 +397,7 @@
   },
   {
     "question_id": "408-2015-004",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "现有一棵无重复关键字的平衡二叉树（AVL 树），对其进行中序遍历可得到一个降序序列。下列关于该平衡二叉树的叙述中，正确的是（ ）。",
     "options": {
       "A": "根结点的度一定为 2",
@@ -415,7 +415,7 @@
   },
   {
     "question_id": "408-2013-005",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "若 X 是后序线索二叉树中的叶结点，且 X 存在左兄弟结点 Y 。则 X 的右线索指的是（ ）。",
     "options": {
       "A": "X 的父结点",
@@ -433,7 +433,7 @@
   },
   {
     "question_id": "408-2022-011",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "对数据进行排序时，若采用直接插入排序而不采用快速排序，则可能的原因是（ ）。 I. 大部分元素已有序 II. 待排序元素数量很少 III. 要求空间复杂度为 O(1) IV. 要求排序算法是稳定的",
     "options": {
       "A": "仅 I、II",
@@ -451,7 +451,7 @@
   },
   {
     "question_id": "408-2024-020",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "某存储器总线的时钟频率为 420 MHz，总线宽度为 64 位，每个时钟周期传送 2 次数据；其总线事务支持突发传送方式，最多传送 8 次数据，第 1 个时钟周期传送地址和读/写命令，从第 4 个至第 7 个时钟周期连续传送 8 次数据。该总线的总线带宽（最大传输速率）为（ ）。",
     "options": {
       "A": "3.84GB/s",
@@ -469,7 +469,7 @@
   },
   {
     "question_id": "408-2010-014",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "假定变量 i 、 f 和 d 的数据类型分别为 int ， float 和 double （ int 用补码表示， float 和 double 分别用 IEEE754 单精度和双精度浮点数格式表示），已 i=785 ， f=1.5678e3 ， d=1.5e100 。若在 32 位机器中执行下列关系表达式，则结果为 “真” 的是（）。 I. i == (int)(float)i II. f == (float)(int)f III. f == (float)(double)f IV. (d+f)-d == f",
     "options": {
       "A": "仅 I 和 II",
@@ -487,7 +487,7 @@
   },
   {
     "question_id": "408-2020-022",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "若设备采用周期挪用 DMA 方式进行输入输出，每次 DMA 传送的数据块大小为 512 字节，相应的 I/O 接口中有一个 32 位数数据缓冲寄存器，对于数据输入过程，下列叙述中错误的是（ ）。",
     "options": {
       "A": "每准备好 32 位数据，DMA 控制器就发出一次总线请求；",
@@ -505,7 +505,7 @@
   },
   {
     "question_id": "408-2020-012",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列给出的部件中其位数（宽度）一定与机器字长相同的是（ ）。 I、ALU II、指令寄存器 III、通用寄存器 IV、浮点寄存器",
     "options": {
       "A": "Ⅰ，Ⅱ",
@@ -523,7 +523,7 @@
   },
   {
     "question_id": "408-2025-015",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "某 32 计算机按字节编址，采用小端方式存放数据，编译器按边界对齐方式为下列 C 语言结构型数组变量 employce 分配储存空间。 struct record { int id; char name[10]; int salary; } employee[200]; 数组 employee 的起始地址为 0000A0B0H，employee[1].id 的机器数为 12345678H，问 56H 的地址是多少？（ ）。",
     "options": {
       "A": "0000 A0C3H",
@@ -541,7 +541,7 @@
   },
   {
     "question_id": "408-2016-020",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "单周期处理器中所有指令的指令周期为一个时钟周期。下列关干单周期处理器的叙述中，错误的是（ ）。",
     "options": {
       "A": "可以采用单总线结构数据通路",
@@ -559,7 +559,7 @@
   },
   {
     "question_id": "408-2014-014",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "float 型数据常用 IEEE754 单精度浮点格式表示。假设两个 float 型变量 x 和 y 分别存放在 32 位寄存器 f1 和 f2 中，若 (f1)=CC90 0000H，(f2)=B0C0 0000H，则 x 和 y 之间的关系为（ ）。",
     "options": {
       "A": "x<y 且符号相同",
@@ -577,7 +577,7 @@
   },
   {
     "question_id": "408-2013-022",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列关于中断 I/O 方式和 DMA 方式比较的叙述中，错误的是（ ）。",
     "options": {
       "A": "中断 I/O 方式请求的是方式请求的是 CPU 处理时间，DMA 方式请求的是总线使用权",
@@ -595,7 +595,7 @@
   },
   {
     "question_id": "408-2015-015",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "假定主存地址位数为 32 位，按字节编址，主存和 Cache 之间采用直接映射方式，主存块大小为 4 个字，每字 32 位，写操作时采用回写 (Write Back) 方式，则能存放 4K 字数据的 Cache 的总容量的位数至少是（ ）。",
     "options": {
       "A": "146K",
@@ -613,7 +613,7 @@
   },
   {
     "question_id": "408-2024-012",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "C 语言代码如下： int i = 32777; short si = i; int j = si; 执行上述代码段后， j 的值为（ ）。",
     "options": {
       "A": "-32777",
@@ -631,7 +631,7 @@
   },
   {
     "question_id": "408-2010-017",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列命中组合情况中，一次访存过程中不可能发生的是（ ）。",
     "options": {
       "A": "TLB 未命中，Cache 未命中，Page 未命中",
@@ -649,7 +649,7 @@
   },
   {
     "question_id": "408-2010-012",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列选项中，能缩短程序执行时间的措施是（）。 I. 提高 CPU 时钟频率 II.优化数据通路结构 III. 对程序进行编译优化",
     "options": {
       "A": "仅 I 和 II",
@@ -667,7 +667,7 @@
   },
   {
     "question_id": "408-2023-015",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "某计算机的 CPU 有 30 根地址线，按字节编址，CPU 和主存芯片连接时，要求主存芯片占满所有可能存储地址空间，并且 RAM 区和 ROM 区所分配的容量大小比为 3:1，若 RAM 在连续低地址区，ROM 在连续高地址区，则 ROM 的地址范围（ ）",
     "options": {
       "A": "00000000H ~ 0FFFFFFFH",
@@ -685,7 +685,7 @@
   },
   {
     "question_id": "408-2025-016",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列选项中，由指令体系结构（ISA）规定的是（ ）。",
     "options": {
       "A": "是否采用阵列乘法器",
@@ -703,7 +703,7 @@
   },
   {
     "question_id": "408-2022-017",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "某内存条包含 8 个 8192×8192×8 位的 DRAM 芯片，按字节编址，支持突发传送方式，对应存储器总线宽度为 64 位，每个 DRAM 芯片内有一个行缓冲区。下列关于该内存条的叙述中，不正确的是（ ）。",
     "options": {
       "A": "内存条的容量为 512MB",
@@ -721,7 +721,7 @@
   },
   {
     "question_id": "408-2020-017",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列给出的处理器类型中理想情况下 CPI 为 1 的是（ ）。 I、单周期 CPU； II、多周期 CPU； III、基本流水线 CPU； IV、超标量流水线 CPU",
     "options": {
       "A": "I、II；",
@@ -739,7 +739,7 @@
   },
   {
     "question_id": "408-2014-017",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "某计算机有 16 个通用寄存器，采用 32 位定长指令字，操作码字段（含寻址方式位）为 8 位，Store 指令的源操作数和目的操作数分别采用寄存器直接寻址和基址寻址方式。若基址寄存器可使用任一通用寄存器，且偏移量用补码表示，则 Store 指令中偏移量的取值范围是（ ）。",
     "options": {
       "A": "-32768 ~ +32767",
@@ -757,7 +757,7 @@
   },
   {
     "question_id": "408-2025-019",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列关于 CPU 中的数据通路和控制器的叙述中，错误的是（ ）。",
     "options": {
       "A": "通用寄存器组中应该包含程序计数器",
@@ -775,7 +775,7 @@
   },
   {
     "question_id": "408-2012-013",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "假定编译器规定 int 和 short 型长度分别为 32 位和 16 位，执行下列 C 语言语句： unsigned short x=65530; unsigned int y=x; 得到 y 的机器数为（ ）。",
     "options": {
       "A": "0000 7FFAH",
@@ -793,7 +793,7 @@
   },
   {
     "question_id": "408-2024-013",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "将汇编语言程序中实现特定功能的指令序列定义成一条伪指令。下列选项中，CPU 能理解并直接执行的是 Ⅰ. 伪指令 Ⅱ. 微指令 Ⅲ. 机器指令 Ⅳ. 汇编指令",
     "options": {
       "A": "仅Ⅰ和Ⅳ",
@@ -811,7 +811,7 @@
   },
   {
     "question_id": "408-2011-022",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "某计算机处理器主频为 50MHz，采用定时查询方式控制设备 A 的 I/O，查询程序运行一次所用的时钟周期数至少为 500。在设备 A 工作期间，为数据不丢失，每秒需对其查询至少 200 次，则 CPU 用于设备 A 的 I/O 的时间占整个 CPU 时间的百分比至少是（ ）。",
     "options": {
       "A": "0.02%",
@@ -829,7 +829,7 @@
   },
   {
     "question_id": "408-2017-016",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "某计算机按字节编址，指令字长固定且只有两种指令格式，其中三地址指令 29 条，二地址指令 107 条，每个地址字段为 6 位，则指令字长至少应该是（ ）。",
     "options": {
       "A": "24 位",
@@ -847,7 +847,7 @@
   },
   {
     "question_id": "408-2012-018",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "某计算机的控制器采用微程序控制方式，微指令中的操作控制字段采用字段直接编码法，共有 33 个微命令，构成 5 个互斥类，分别包含 7、3、12、5 和 6 个微命令，则操作控制字段至少有（ ）。",
     "options": {
       "A": "5 位",
@@ -865,7 +865,7 @@
   },
   {
     "question_id": "408-2015-016",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "假定编译器将赋值语句 “ x=x+3; ” 转换为指令 “ add xaddr, 3 ”，其中 xaddr 是 x 对应的存储单元地址。若执行该指令的计算机采用页式虚拟存储管理方式，并配有相应的 TLB，且 Cache 使用直写（Write Through）方式，则完成该指令功能需要访问主存的次数至少是（ ）。",
     "options": {
       "A": "0",
@@ -883,7 +883,7 @@
   },
   {
     "question_id": "408-2013-015",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "用海明码对长度为 8 位的数据进行检/纠错时，若能纠正一位错，则校验位数至少为（ ）。",
     "options": {
       "A": "2",
@@ -901,7 +901,7 @@
   },
   {
     "question_id": "408-2017-031",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "若文件 f1 的硬链接为 f2，两个进程分别打开 f1 和 f2，获得对应的文件描述符为 fd1 和 fd2，则下列叙述中，正确的是（ ）。 Ⅰ. f1 和 f2 的读写指针位置保持相同 Ⅱ. f1 和 f2 共享同一个内存索引结点 Ⅲ. fd1 和 fd2 分别指向各自的用户打开文件表中的一项",
     "options": {
       "A": "仅Ⅲ",
@@ -919,7 +919,7 @@
   },
   {
     "question_id": "408-2025-030",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于内存映射文件，下列说法正确的是（ ）。 I. 可实现进程间通信 II. 实现了页面到磁盘块的映射 III. 将文件映射到进程的虚拟地址空间 IV. 将文件映射到系统的物理地址空间",
     "options": {
       "A": "I、III",
@@ -937,7 +937,7 @@
   },
   {
     "question_id": "408-2023-023",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "与宏内核操作系统相比，下列特征中微内核操作系统具有的是（ ）。 Ⅰ. 较好的性能 Ⅱ. 较高的可靠性 Ⅲ. 较高的安全性 Ⅳ. 较强的可扩展性",
     "options": {
       "A": "Ⅱ、Ⅳ",
@@ -955,7 +955,7 @@
   },
   {
     "question_id": "408-2024-031",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "键盘中断服务例程执行结束时，所输入的数据存放位置是（） 。",
     "options": {
       "A": "用户缓冲区",
@@ -973,7 +973,7 @@
   },
   {
     "question_id": "408-2010-027",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "进程 P^0 和 P^1 的共享变量定义及其初值为 boolean flag[2]; int turn = 0; flag[0] = FALSE; flag[1] = FALSE; 若进程 P^0 和 P^1 访问临界资源的类 C 伪代码实现如下： void P0() { while (TRUE) { flag[0] = TRUE; turn = 1; while (flag[1] && (turn == 1)); 临界区； flag[0] = FALSE; } } 则并发执行进程 P^0 和 P^1 时产生的情形是（ ）。",
     "options": {
       "A": "不能保证进程互斥进入临界区，会出现“饥饿”现象",
@@ -991,7 +991,7 @@
   },
   {
     "question_id": "408-2023-028",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "对于采用虚拟内存管理方式的系统，下列关于进程虚拟地址空间的叙述中，错误的是（ ）。",
     "options": {
       "A": "每个进程都有自己独立的虚拟地址空间",
@@ -1009,7 +1009,7 @@
   },
   {
     "question_id": "408-2025-026",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "现有一 LRU 算法，采用固定分配局部置换的页面置换策略，已为进程分配 3 个页框，页面访问序列为 {0,1,2,0,5,1,4,3,0,2,3,2,0 }，其中 0,1,2 已调入内存。则缺页次数是（ ）。",
     "options": {
       "A": "5",
@@ -1027,7 +1027,7 @@
   },
   {
     "question_id": "408-2024-028",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "若进程 P 中有一个线程 T，打开文件后获得 fd，再创建线程 Ta、Tb，则线程 Ta、Tb 可共享的资源是（）。 I. 进程 P 的地址空间 II. 线程 T 的栈 III. fd",
     "options": {
       "A": "仅 I",
@@ -1045,7 +1045,7 @@
   },
   {
     "question_id": "408-2011-030",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "在虚拟内存管理中，地址变换机构将逻辑地址变换为物理地址，形成该逻辑地址的阶段是（）。",
     "options": {
       "A": "编辑",
@@ -1063,7 +1063,7 @@
   },
   {
     "question_id": "408-2019-027",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "系统采用二级反馈队列调度算法进行进程调度。就绪队列 Q1 采用时间片轮转调度算法，时间片为 10ms；就绪队列 Q2 采用短进程优先调度算法；系统优先调度 Q1 队列中的进程，当 Q1 为空时系统才会调度 Q2 中的进程；新创建的进程首先进入 Q1;Q1 中的进程执行一个时间片后，若未结束，则转入 Q2。若当前 Q1，Q2 为空，系统依次创建进程 P1，P2 后即开始进程调度，P1,P2 需要的 CPU 时间分别为 30ms 和 20ms，则进程 P1，P2 在系统中的平均等待时间为（ ）。",
     "options": {
       "A": "25ms",
@@ -1081,7 +1081,7 @@
   },
   {
     "question_id": "408-2016-025",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "系统中有 3 个不同的临界资源 R^1 、 R^2 和 R^3 ，被 4 个进程 p^1 、 p^2 、 p^3 及 p^4 共享。各进程对资源的需求为： p^1 申请 R^1 和 R^2 ， p^2 申请 R^2 和 R^3 ， p^3 申请 R^1 和 R^3 ， p^4 申请 R^2 。若系统出现死锁，则处于死锁状态的进程数至少是（ ）。",
     "options": {
       "A": "1",
@@ -1099,7 +1099,7 @@
   },
   {
     "question_id": "408-2025-032",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列选项中，文件系统能为温彻斯特硬盘和固态硬盘提供的功能是（ ）。",
     "options": {
       "A": "划分扇区",
@@ -1117,7 +1117,7 @@
   },
   {
     "question_id": "408-2023-032",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列因素中，设备分配需要考虑的是（ ）。 Ⅰ. 设备的类型 Ⅱ. 设备的访问权限 Ⅲ. 设备的占用状态 Ⅳ. 逻辑设备与物理设备的映射关系",
     "options": {
       "A": "Ⅰ、Ⅱ",
@@ -1135,7 +1135,7 @@
   },
   {
     "question_id": "408-2023-027",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列出当前线程引起的事件或执行的操作中，可能导致该线程由执行态变为就绪态的是（ ）。",
     "options": {
       "A": "键盘输入",
@@ -1153,7 +1153,7 @@
   },
   {
     "question_id": "408-2024-032",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "某磁盘的磁道数为 400（磁道号为 0~399），采用循环扫描算法 (CSCAN) 进行磁盘调度，完成对 200 号磁道的请求后，磁头向磁道号减小的方向移动，若还有 7 个请求，对应的磁道号分别为 300, 120, 110, 0, 160, 210, 399，则完成上述磁盘请求后磁头移动的距离是（ ）。",
     "options": {
       "A": "599",
@@ -1171,7 +1171,7 @@
   },
   {
     "question_id": "408-2024-026",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "文件系统需要额外的外存空间记录空闲块的位置，占用外存空间大小与当前空闲块数量无关的是（）。",
     "options": {
       "A": "位示图",
@@ -1189,7 +1189,7 @@
   },
   {
     "question_id": "408-2014-031",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列关于管道（Pipe）通信的叙述中，正确的是（ ）。",
     "options": {
       "A": "一个管道可实现双向数据传输",
@@ -1207,7 +1207,7 @@
   },
   {
     "question_id": "408-2011-031",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "某文件占 10 个磁盘块，现要把该文件磁盘块逐个读入主存缓冲区，并送用户区进行分析，假设一个缓冲区与一个磁盘块大小相同，把一个磁盘块读入缓冲区的时间为 100μs，将缓冲区的数据传送到用户区的时间是 50μs，CPU 对一块数据进行分析的时间为 50μs。在单缓冲区和双缓冲区结构下，读入并分析完该文件的时间分别是（ ）。",
     "options": {
       "A": "1500μs、1000μs",
@@ -1225,7 +1225,7 @@
   },
   {
     "question_id": "408-2019-030",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列关于死锁的叙述中，正确的是（ ）。 Ⅰ、可以通过剥夺进程资源解除死锁 Ⅱ、死锁的预防方法能确保系统不发生死锁 Ⅲ、银行家算法可以判断系统是否处于死锁状态 Ⅳ、当系统出现死锁时，必然有两个或两个以上的进程处于阻塞态",
     "options": {
       "A": "仅Ⅱ、Ⅲ",
@@ -1243,7 +1243,7 @@
   },
   {
     "question_id": "408-2020-027",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "某系统中有 A、B 两类资源各 6 个，t 时刻资源分配及需求情况如下表所示。 进程 | A 已分配数量 | B 已分配数量 | A 需求总量 | B 需求总量 P1 | 2 | 3 | 4 | 4 P2 | 2 | 1 | 3 | 1 P3 | 1 | 2 | 3 | 4 t 时刻安全性检测结果是（ ）。",
     "options": {
       "A": "存在安全序列 P1、P2、P3",
@@ -1261,7 +1261,7 @@
   },
   {
     "question_id": "408-2018-028",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "若 x 是管程内的条件变量，则当进程执行 x.wait() 时所做的工作是（）。",
     "options": {
       "A": "实现对变量 x 的互斥访问",
@@ -1279,7 +1279,7 @@
   },
   {
     "question_id": "408-2022-032",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列关于驱动程序的叙述中，不正确的是（ ）。",
     "options": {
       "A": "驱动程序与 I/O 控制方式无关",
@@ -1297,7 +1297,7 @@
   },
   {
     "question_id": "408-2019-028",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "在分段存储管理系统中，用共享段表描述所有共享的段。若进程 P1 和 P2 共享段 S，下列叙述中，错误的是（ ）。",
     "options": {
       "A": "在物理内存中仅保存一份段 S 的内容",
@@ -1315,7 +1315,7 @@
   },
   {
     "question_id": "408-2017-032",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "系统将数据从磁盘读到内存的过程包括以下操作： ① DMA 控制器发出中断请求 ② 初始化 DMA 控制器并启动磁盘 ③ 从磁盘传输一块数据到内存缓冲区 ④ 执行“DMA 结束”中断服务程序 正确的执行顺序是（ ）。",
     "options": {
       "A": "③→①→②→④",
@@ -1333,7 +1333,7 @@
   },
   {
     "question_id": "408-2020-031",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "某文件系统的目录项由文件名和索引结点号构成。若每个目录项长度为 64 字节，其中 4 字节存放索引结点号，60 字节存放文件名。文件名由小写英文字母构成，则该文件系统能创建的文件数量的上限为（ ）。",
     "options": {
       "A": "2^26",
@@ -1351,7 +1351,7 @@
   },
   {
     "question_id": "408-2024-036",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "在采用 CSMA/CA 的 802.11 无线局域网中，DIFS = 120 μs，SIFS = 28μs，RTS、CTS 和 ACK 帧的传输时延分别是 3 μs、2 μs 和 2 μs，忽略信号传播时延。若主机 A 欲向 AP 发送一个总长度为 1998 B 的数据帧，无线链路带宽为 54 Mb/s，则隐藏站 B 收到 AP 发送的 CTS 帧时，设置的网络分配向量 NAV 的值是（）",
     "options": {
       "A": "326us",
@@ -1369,7 +1369,7 @@
   },
   {
     "question_id": "408-2022-040",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "假设主机 H 通过 HTTP/1.1 请求浏览某 Web 服务器 S 上的 Web 页 news408.html, news408.html 引用了同目录下的 1 幅图像，news408.html 文件大小为 1 MSS（最大段长），图像文件大小为 3 MSS, H 访问 S 的往返时间 RTT = 10 ms, 忽略 HTTP 响应报文的首部开销和 TCP 段传输时延。若 H 已完成域名解析，则从 H 请求与 S 建立 TCP 连接时刻起，到接收到全部内容止，所需的时间至少 是（ ）。",
     "options": {
       "A": "30ms",
@@ -1387,7 +1387,7 @@
   },
   {
     "question_id": "408-2023-035",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "假设通过同一信道，数据链路层分别采用停等协议、GBN 协议和 SR 协议（发送窗口和接收窗口相等）传输数据，三个协议数据帧长相同，忽略确认帧长度，帧序号位数为 3 比特。若对应三个协议的发送方最大信道利用率分别是 U1、U2 和 U3，则 U1、U2 和 U3 满足的关系是（ ）",
     "options": {
       "A": "U1 ≤ U2 ≤ U3",
@@ -1405,7 +1405,7 @@
   },
   {
     "question_id": "408-2024-038",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "假设主机 H 通过 TCP 向服务器发送长度为 3000B 的报文，往返时间 RTT=10ms，最长报文段寿命 MSL=30s，最大报文段长度 MSS=1000B，忽略 TCP 段的传输时廷，报文传输结束后 H 首先请求断开连接， 则从 H 请求建立 TCP 连接时刻起，到 H 进入 CLOSED 状态为止，所需时间至少是（ ）",
     "options": {
       "A": "30.03s",
@@ -1423,7 +1423,7 @@
   },
   {
     "question_id": "408-2021-035",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "现将一个 IP 网络划分为 3 个子网，若其中一个子网是 192.168.9.128/26, 则下列网络中，不可能是另外两个子网之一的是（ ）",
     "options": {
       "A": "192.168.9.0/25",
@@ -1441,7 +1441,7 @@
   },
   {
     "question_id": "408-2023-040",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列关于 ipv6 和 ipv4 的叙述中，正确的是（ ） I. ipv6 地址空间是 ipv4 地址空间的 96 倍 II. ipv4 和 ipv6 的基本首部的长度均可变 III.ipv4 向 ipv6 过渡可以采用双协议栈和隧道技术 IV. ipv6 首部的 Hop-Limit 等价于 ipv4 首部的 TTL 字段",
     "options": {
       "A": "仅 I、II",
@@ -1459,7 +1459,7 @@
   },
   {
     "question_id": "408-2025-035",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "现有一 10BaseT 以太网，甲乙处于同一个冲突域，连续发生 11 次冲突，甲再次发送的最大时间间隔为（ ）。",
     "options": {
       "A": "0.512ms",
@@ -1477,7 +1477,7 @@
   },
   {
     "question_id": "408-2024-039",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "若 UDP 协议在计算校验和过程中，计算机得到中间结果为 1011 1001 1011 0110 时，还需要加上最后 一个 16 位数 0110 0101 1100 0101，则最终计算得到的校验和是（）",
     "options": {
       "A": "0001 1111 0111 1011",
@@ -1495,7 +1495,7 @@
   },
   {
     "question_id": "408-2025-037",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "假设路由器实现 NAT 功能，内网中主机 H 的 IP 地址为 192.168.1.5/24。若 H 运行某应用向 internet 发送一个 UDP 报文段，则路由器在转发封装该 UDP 报文段的 IP 数据报的过程中，UDP 报文的首部字段会被修改的是（ ）。 I 源端口号 II 目的端口号 III 总长度 IV 校验和",
     "options": {
       "A": "仅 I、III",
@@ -1513,7 +1513,7 @@
   },
   {
     "question_id": "408-2024-034",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "在下列二进制数字调制方法中，需要 2 个不同频率载波的是（）。",
     "options": {
       "A": "ASK",
@@ -1531,7 +1531,7 @@
   },
   {
     "question_id": "408-2013-035",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "主机甲通过 1 个路由器（存储转发方式）与主机乙互联，两段链路的数据传输速率均为 10Mbps，主机甲分别采用报文交换和分组大小为 10kb 的分组交换向主机乙发送 1 个大小为 8 Mb（1M = 10⁶ ）的报文。若忽略链路传播延迟、分组头开销和分组拆装时间，则两种交换方式完成该报文传输所需的总时间分别为（ ）。",
     "options": {
       "A": "800 ms、1600 ms",
@@ -1549,7 +1549,7 @@
   },
   {
     "question_id": "408-2025-034",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "某差错编码的编码集为 { 10011010，01011100，11110000，00001111 }，其检错和纠错能力是（ ）。",
     "options": {
       "A": "可以检测不超过 2 位错，检错率 100%；可纠正不超过 1 位错",
@@ -1567,7 +1567,7 @@
   },
   {
     "question_id": "408-2015-035",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "主机甲通过 128 kbps 卫星链路，采用滑动窗口协议向主机乙发送数据，链路单向传播延迟为 250 ms，帧长为 1000 字节。不考虑确认帧的开销，为使链路利用率不小于 80％，帧序号的比特数至少是（ ）。",
     "options": {
       "A": "3",
@@ -1585,7 +1585,7 @@
   },
   {
     "question_id": "408-2010-038",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列网络设备中，能够抑制广播风暴的是（ ）。 I. 中继器 II. 集线器 III. 网桥 IV. 路由器",
     "options": {
       "A": "仅 I 和 II",
@@ -1603,7 +1603,7 @@
   },
   {
     "question_id": "408-2022-038",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "假设主机甲和主机乙已建立一个 TCP 连接，最大段长 MSS = 1 KB，甲一直有数据向乙发送，当甲的拥塞窗口为 16KB 时，计时器发生了超时，则甲的拥塞窗口再次增长到 16KB 所需要的时间至少是（ ）。",
     "options": {
       "A": "4 RTT",
@@ -1621,7 +1621,7 @@
   },
   {
     "question_id": "408-2021-036",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "若路由器向 MTU = 800B 的链路转发一个总长度为 1580B 的 IP 数据报（首部长度为 20B）时，进行了分片，且每个分片尽可能大，则第 2 个分片的总长度字段和 MF 标志位的值分别是（ ）",
     "options": {
       "A": "796,0",
@@ -1639,7 +1639,7 @@
   },
   {
     "question_id": "408-2021-033",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "在 TCP/IP 参考模型中，由传输层相邻的下一层实现的主要功能是（ ）。",
     "options": {
       "A": "对话管理",
@@ -1657,7 +1657,7 @@
   },
   {
     "question_id": "408-2013-037",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "HDLC 协议对 01111100 01111110 组帧后对应的比特串为（ ）。",
     "options": {
       "A": "01111100 00111110 10",
@@ -1675,7 +1675,7 @@
   },
   {
     "question_id": "408-2010-035",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "某自治系统采用 RIP 协议，若该自治系统内的路由器 R1 收到其邻居路由器 R2 的距离矢量中包含信息 ，则可能得出的结论是 ( )。",
     "options": {
       "A": "R2 可以经过 R1 到达 net1，跳数为 17",
@@ -1693,7 +1693,7 @@
   },
   {
     "question_id": "408-2011-033",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "TCP/IP 参考模型的网络层提供的是（ ）。",
     "options": {
       "A": "无连接不可靠的数据报服务",
@@ -1711,7 +1711,7 @@
   },
   {
     "question_id": "408-2018-033",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列 TCP/IP 应用层协议中，可以使用传输层无连接服务的是（ ）。",
     "options": {
       "A": "FTP",
@@ -1729,7 +1729,7 @@
   },
   {
     "question_id": "408-2012-035",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "以太网的 MAC 协议提供的是（ ）。",
     "options": {
       "A": "无连接不可靠服务",
@@ -1747,7 +1747,7 @@
   },
   {
     "question_id": "408-2014-036",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "主机甲与主机乙之间使用后退 N 帧协议 (GBN) 传输数据，甲的发送窗口尺寸为 1000，数据帧长为 1000 字节，信道带宽为 100 Mbps，乙每收到一个数据帧立即利用一个短帧（忽略其传输延迟）进行确认，若甲乙之间的单向传播延迟是 50ms，则甲可以达到的最大平均数据传输速率约为（ ）。",
     "options": {
       "A": "10 Mbps",
@@ -1765,7 +1765,7 @@
   },
   {
     "question_id": "408-2018-036",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "主机甲采用停 - 等协议向主机乙发送数据，数据传输速率是 3 kbps，单向传播延时是 200 ms，忽略确认帧的传输延时。当信道利用率等于 40% 时，数据帧的长度为（ ）。",
     "options": {
       "A": "240 比特",
@@ -1783,7 +1783,7 @@
   },
   {
     "question_id": "408-2025-040",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于 POP3，正确的是（ ）。 I 支持用户代理从邮件服务器读取邮件 II 支持用户代理向邮件服务器发送邮件 III 支持邮件服务器之间发送与接收邮件 IV 支持一条 TCP 连接收取多封邮件",
     "options": {
       "A": "I、IV",
@@ -1801,7 +1801,7 @@
   },
   {
     "question_id": "GEN-408-V3-000001",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列程序段的时间复杂度是：for(i=1;i<=n;i++) for(j=1;j<=i;j++) sum++;",
     "options": {
       "A": "O(n)",
@@ -1819,7 +1819,7 @@
   },
   {
     "question_id": "GEN-408-V3-000002",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列代码的时间复杂度是：int i=1; while(i<n) i*=2;",
     "options": {
       "A": "O(1)",
@@ -1837,7 +1837,7 @@
   },
   {
     "question_id": "GEN-408-V3-000003",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "若 T(n)=T(n/2)+O(1)，则 T(n) 的量级是：",
     "options": {
       "A": "O(1)",
@@ -1855,7 +1855,7 @@
   },
   {
     "question_id": "GEN-408-V3-000004",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列程序段的时间复杂度是：for(i=1;i 0) j/=2; }",
     "options": {
       "A": "O(n)",
@@ -1873,7 +1873,7 @@
   },
   {
     "question_id": "GEN-408-V3-000005",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列关于时间复杂度的说法正确的是：",
     "options": {
       "A": "O(n^2) 一定比 O(nlogn) 慢",
@@ -1891,7 +1891,7 @@
   },
   {
     "question_id": "GEN-408-V3-000006",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "顺序栈依次入栈 A、B 后出栈一次，此时 top 指向（下标从 0 开始）：",
     "options": {
       "A": "0",
@@ -1909,7 +1909,7 @@
   },
   {
     "question_id": "GEN-408-V3-000007",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "顺序栈采用 top=-1 约定时，正确的入栈操作是：",
     "options": {
       "A": "S[++top]=x",
@@ -1927,7 +1927,7 @@
   },
   {
     "question_id": "GEN-408-V3-000008",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "栈的插入和删除操作发生在：",
     "options": {
       "A": "队尾",
@@ -1945,7 +1945,7 @@
   },
   {
     "question_id": "GEN-408-V3-000009",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "依次入栈 1、2、3，出栈两次，再入栈 4，此时栈内从栈底到栈顶是：",
     "options": {
       "A": "1,4",
@@ -1963,7 +1963,7 @@
   },
   {
     "question_id": "GEN-408-V3-000010",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "使用栈检查括号序列时，遇到右括号且栈非空，应执行的操作是：",
     "options": {
       "A": "直接将该右括号入栈",
@@ -1981,7 +1981,7 @@
   },
   {
     "question_id": "GEN-408-V3-000011",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列排序算法中稳定的是：",
     "options": {
       "A": "快速排序",
@@ -1999,7 +1999,7 @@
   },
   {
     "question_id": "GEN-408-V3-000012",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "平均情况为 O(nlogn)，最坏情况为 O(n^2) 的排序算法是：",
     "options": {
       "A": "快速排序",
@@ -2017,7 +2017,7 @@
   },
   {
     "question_id": "GEN-408-V3-000013",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "堆排序建堆的时间复杂度是：",
     "options": {
       "A": "O(n)",
@@ -2035,7 +2035,7 @@
   },
   {
     "question_id": "GEN-408-V3-000014",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "对元素基本有序的序列使用快速排序，最坏时间复杂度是：",
     "options": {
       "A": "O(n)",
@@ -2053,7 +2053,7 @@
   },
   {
     "question_id": "GEN-408-V3-000015",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "辅助空间为 O(n) 的排序算法是：",
     "options": {
       "A": "快速排序",
@@ -2071,7 +2071,7 @@
   },
   {
     "question_id": "GEN-408-V3-000016",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "8 位补码表示 -5 的是：",
     "options": {
       "A": "11111011",
@@ -2089,7 +2089,7 @@
   },
   {
     "question_id": "GEN-408-V3-000017",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "8 位补码能表示的范围是：",
     "options": {
       "A": "-127,+127",
@@ -2107,7 +2107,7 @@
   },
   {
     "question_id": "GEN-408-V3-000018",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "8 位补码 11111100 表示的十进制数是：",
     "options": {
       "A": "-4",
@@ -2125,7 +2125,7 @@
   },
   {
     "question_id": "GEN-408-V3-000019",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "将 8 位补码 10101010 符号扩展到 16 位，结果是：",
     "options": {
       "A": "0000000010101010",
@@ -2143,7 +2143,7 @@
   },
   {
     "question_id": "GEN-408-V3-000020",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "4 位补码 1011 表示的十进制数是：",
     "options": {
       "A": "-5",
@@ -2161,7 +2161,7 @@
   },
   {
     "question_id": "GEN-408-V3-000021",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "IEEE 754 单精度浮点数的阶码偏移量是：",
     "options": {
       "A": "128",
@@ -2179,7 +2179,7 @@
   },
   {
     "question_id": "GEN-408-V3-000022",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "IEEE 754 单精度规格化数的尾数隐含的最高位是：",
     "options": {
       "A": "0",
@@ -2197,7 +2197,7 @@
   },
   {
     "question_id": "GEN-408-V3-000023",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "IEEE 754 单精度数阶码全 1 且尾数全 0 表示：",
     "options": {
       "A": "最大规格化数",
@@ -2215,7 +2215,7 @@
   },
   {
     "question_id": "GEN-408-V3-000024",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "IEEE 754 单精度数阶码全 0 且尾数非 0 表示：",
     "options": {
       "A": "规格化数",
@@ -2233,7 +2233,7 @@
   },
   {
     "question_id": "GEN-408-V3-000025",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "IEEE 754 双精度浮点数的阶码位数是：",
     "options": {
       "A": "8",
@@ -2251,7 +2251,7 @@
   },
   {
     "question_id": "GEN-408-V3-000026",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "直接映射方式下，主存块只能映射到 Cache 的：",
     "options": {
       "A": "唯一一行",
@@ -2269,7 +2269,7 @@
   },
   {
     "question_id": "GEN-408-V3-000027",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "全相联映射方式下，主存块可以放入：",
     "options": {
       "A": "唯一一行",
@@ -2287,7 +2287,7 @@
   },
   {
     "question_id": "GEN-408-V3-000028",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "4 路组相联 Cache 有 16 行，则组数是：",
     "options": {
       "A": "2",
@@ -2305,7 +2305,7 @@
   },
   {
     "question_id": "GEN-408-V3-000029",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "Cache 块大小为 64B，则块内地址位数是：",
     "options": {
       "A": "5",
@@ -2323,7 +2323,7 @@
   },
   {
     "question_id": "GEN-408-V3-000030",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "32 位地址、Cache 有 8 行、块大小 16B，按字节编址时直接映射的 tag 位数是：",
     "options": {
       "A": "25",
@@ -2341,7 +2341,7 @@
   },
   {
     "question_id": "GEN-408-V3-000031",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "操作系统中资源分配的基本单位是：",
     "options": {
       "A": "线程",
@@ -2359,7 +2359,7 @@
   },
   {
     "question_id": "GEN-408-V3-000032",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "同一进程内的多个线程共享：",
     "options": {
       "A": "独立地址空间",
@@ -2377,7 +2377,7 @@
   },
   {
     "question_id": "GEN-408-V3-000033",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "通常情况下，切换开销更小的是：",
     "options": {
       "A": "线程切换",
@@ -2395,7 +2395,7 @@
   },
   {
     "question_id": "GEN-408-V3-000034",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列关于线程的说法错误的是：",
     "options": {
       "A": "线程是调度基本单位",
@@ -2413,7 +2413,7 @@
   },
   {
     "question_id": "GEN-408-V3-000035",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "现代操作系统中，CPU 调度的基本单位通常是：",
     "options": {
       "A": "作业",
@@ -2431,7 +2431,7 @@
   },
   {
     "question_id": "GEN-408-V3-000036",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "选择最近最长时间未使用页面淘汰的算法是：",
     "options": {
       "A": "FIFO",
@@ -2449,7 +2449,7 @@
   },
   {
     "question_id": "GEN-408-V3-000037",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "可能出现 Belady 异常的页面置换算法是：",
     "options": {
       "A": "LRU",
@@ -2467,7 +2467,7 @@
   },
   {
     "question_id": "GEN-408-V3-000038",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "使用引用位并按循环队列扫描的页面置换算法是：",
     "options": {
       "A": "FIFO",
@@ -2485,7 +2485,7 @@
   },
   {
     "question_id": "GEN-408-V3-000039",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "需要未来页面访问信息、难以实际实现的算法是：",
     "options": {
       "A": "FIFO",
@@ -2503,7 +2503,7 @@
   },
   {
     "question_id": "GEN-408-V3-000040",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "最适合实现 LRU 的数据结构组合是：",
     "options": {
       "A": "队列+计数器",
@@ -2521,7 +2521,7 @@
   },
   {
     "question_id": "GEN-408-V3-000041",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "GBN 协议的接收窗口大小是：",
     "options": {
       "A": "1",
@@ -2539,7 +2539,7 @@
   },
   {
     "question_id": "GEN-408-V3-000042",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "SR 协议中，接收窗口通常：",
     "options": {
       "A": "等于发送窗口",
@@ -2557,7 +2557,7 @@
   },
   {
     "question_id": "GEN-408-V3-000043",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "n 位序号下，GBN 发送窗口最大为：",
     "options": {
       "A": "2^n",
@@ -2575,7 +2575,7 @@
   },
   {
     "question_id": "GEN-408-V3-000044",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "GBN 中 ACK n 的含义是：",
     "options": {
       "A": "仅确认第 n 帧",
@@ -2593,7 +2593,7 @@
   },
   {
     "question_id": "GEN-408-V3-000045",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "发送窗口为 4，已发送 0~3 且收到 ACK 2，接下来可发送的新帧是：",
     "options": {
       "A": "2",
@@ -2611,7 +2611,7 @@
   },
   {
     "question_id": "GEN-408-V3-000046",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "/26 子网每个子网最多可用主机数是：",
     "options": {
       "A": "64",
@@ -2629,7 +2629,7 @@
   },
   {
     "question_id": "GEN-408-V3-000047",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "/27 对应的子网掩码是：",
     "options": {
       "A": "255.255.255.192",
@@ -2647,7 +2647,7 @@
   },
   {
     "question_id": "GEN-408-V3-000048",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "192.168.1.0/26 的可用主机地址范围是：",
     "options": {
       "A": "192.168.1.1-192.168.1.62",
@@ -2665,7 +2665,7 @@
   },
   {
     "question_id": "GEN-408-V3-000049",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "从 /24 中借 2 位划分子网，可得子网数是：",
     "options": {
       "A": "2",
@@ -2683,7 +2683,7 @@
   },
   {
     "question_id": "GEN-408-V3-000050",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "10.0.0.64/26 的广播地址是：",
     "options": {
       "A": "10.0.0.63",
@@ -2701,7 +2701,7 @@
   },
   {
     "question_id": "GEN-408-V3-000051",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "TCP 建立连接需要：",
     "options": {
       "A": "一次握手",
@@ -2719,7 +2719,7 @@
   },
   {
     "question_id": "GEN-408-V3-000052",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "TCP 正常释放连接时，主动关闭方发送的报文标志位是：",
     "options": {
       "A": "SYN",
@@ -2737,7 +2737,7 @@
   },
   {
     "question_id": "GEN-408-V3-000053",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "TCP 三次握手中，第三个报文的主要作用是：",
     "options": {
       "A": "请求建立连接",
@@ -2755,7 +2755,7 @@
   },
   {
     "question_id": "GEN-408-V3-000054",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "TIME_WAIT 状态的主要作用是：",
     "options": {
       "A": "加快数据传输",
@@ -2773,7 +2773,7 @@
   },
   {
     "question_id": "GEN-408-V3-000055",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "TCP 连接建立时，客户端发送的第一个报文：",
     "options": {
       "A": "只含 ACK",
@@ -2791,7 +2791,7 @@
   },
   {
     "question_id": "GEN-408-V3-000056",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "TCP 慢开始阶段，拥塞窗口按：",
     "options": {
       "A": "指数增长",
@@ -2809,7 +2809,7 @@
   },
   {
     "question_id": "GEN-408-V3-000057",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "拥塞避免阶段，每经过一个 RTT，cwnd 通常：",
     "options": {
       "A": "加倍",
@@ -2827,7 +2827,7 @@
   },
   {
     "question_id": "GEN-408-V3-000058",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "发生超时后，TCP 通常将 cwnd 设置为：",
     "options": {
       "A": "当前 cwnd 的一半",
@@ -2845,7 +2845,7 @@
   },
   {
     "question_id": "GEN-408-V3-000059",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "触发 TCP 快重传的典型条件是：",
     "options": {
       "A": "收到一个 ACK",
@@ -2863,7 +2863,7 @@
   },
   {
     "question_id": "GEN-408-V3-000060",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "收到三个重复 ACK 后，通常执行：",
     "options": {
       "A": "立即关闭连接",
@@ -2881,7 +2881,7 @@
   },
   {
     "question_id": "GEN-408-V3-000061",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "单层循环 for(i=1;i<=n;i++) sum++; 的时间复杂度是？",
     "options": {
       "A": "O(1)",
@@ -2899,7 +2899,7 @@
   },
   {
     "question_id": "GEN-408-V3-000062",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列代码的时间复杂度是：for(i=n;i>0;i/=2) for(j=1;j<=n;j++) sum++;",
     "options": {
       "A": "O(logn)",
@@ -2917,7 +2917,7 @@
   },
   {
     "question_id": "GEN-408-V3-000063",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "顺序栈采用 top=-1 约定时，栈空条件是？",
     "options": {
       "A": "top == -1",
@@ -2935,7 +2935,7 @@
   },
   {
     "question_id": "GEN-408-V3-000064",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "函数递归调用时，系统栈中通常保存的信息是：",
     "options": {
       "A": "仅返回地址",
@@ -2953,7 +2953,7 @@
   },
   {
     "question_id": "GEN-408-V3-000065",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "最坏时间复杂度为 O(nlogn) 且稳定的排序算法是：",
     "options": {
       "A": "快速排序",
@@ -2971,7 +2971,7 @@
   },
   {
     "question_id": "GEN-408-V3-000066",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "对一个基本有序的数组排序，最合适的算法是？",
     "options": {
       "A": "快速排序",
@@ -2989,7 +2989,7 @@
   },
   {
     "question_id": "GEN-408-V3-000067",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "8 位补码表示 -1 的是？",
     "options": {
       "A": "11111111",
@@ -3007,7 +3007,7 @@
   },
   {
     "question_id": "GEN-408-V3-000068",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "将 8 位补码 11110000 扩展为 16 位，结果是？",
     "options": {
       "A": "0000000011110000",
@@ -3025,7 +3025,7 @@
   },
   {
     "question_id": "GEN-408-V3-000069",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "IEEE 754 单精度数的符号位位数是？",
     "options": {
       "A": "1",
@@ -3043,7 +3043,7 @@
   },
   {
     "question_id": "GEN-408-V3-000070",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "把十进制 0.5 表示为 IEEE 754 单精度时，阶码字段是？",
     "options": {
       "A": "01111110",
@@ -3061,7 +3061,7 @@
   },
   {
     "question_id": "GEN-408-V3-000071",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "Cache 块大小为 32B 时，块内地址位数是？",
     "options": {
       "A": "4",
@@ -3079,7 +3079,7 @@
   },
   {
     "question_id": "GEN-408-V3-000072",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "32 位地址、Cache 有 16 行、块大小 32B，按字节编址时直接映射的 tag 位数是？",
     "options": {
       "A": "23",
@@ -3097,7 +3097,7 @@
   },
   {
     "question_id": "GEN-408-V3-000073",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列属于线程私有的是：",
     "options": {
       "A": "程序计数器",
@@ -3115,7 +3115,7 @@
   },
   {
     "question_id": "GEN-408-V3-000074",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "下列操作中，线程不能独立完成的是？",
     "options": {
       "A": "修改共享变量",
@@ -3133,7 +3133,7 @@
   },
   {
     "question_id": "GEN-408-V3-000075",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "Clock 算法中引用位的作用是？",
     "options": {
       "A": "标记页面是否被访问过",
@@ -3151,7 +3151,7 @@
   },
   {
     "question_id": "GEN-408-V3-000076",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "访问序列 1,2,3,4,1,2,5，页框数 3，FIFO 的缺页次数是？",
     "options": {
       "A": "5",
@@ -3169,7 +3169,7 @@
   },
   {
     "question_id": "GEN-408-V3-000077",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "n=3 位序号下，SR 的最大发送窗口是：",
     "options": {
       "A": "4",
@@ -3187,7 +3187,7 @@
   },
   {
     "question_id": "GEN-408-V3-000078",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "n=3 位序号，GBN 的最大发送窗口是？",
     "options": {
       "A": "8",
@@ -3205,7 +3205,7 @@
   },
   {
     "question_id": "GEN-408-V3-000079",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "/27 子网每个子网最多可用主机数是？",
     "options": {
       "A": "30",
@@ -3223,7 +3223,7 @@
   },
   {
     "question_id": "GEN-408-V3-000080",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "IP 地址 192.168.1.100/26 所在子网的广播地址是？",
     "options": {
       "A": "192.168.1.63",
@@ -3241,7 +3241,7 @@
   },
   {
     "question_id": "GEN-408-V3-000081",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "TCP 需要三次握手而不是两次的主要原因是为了：",
     "options": {
       "A": "确认双方收发能力并防止失效连接请求",
@@ -3259,7 +3259,7 @@
   },
   {
     "question_id": "GEN-408-V3-000082",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "TCP 连接释放时，主动关闭方发送 FIN 后进入的状态是？",
     "options": {
       "A": "ESTABLISHED",
@@ -3277,7 +3277,7 @@
   },
   {
     "question_id": "GEN-408-V3-000083",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "刚进入拥塞避免阶段时，cwnd 与 ssthresh 的关系通常是：",
     "options": {
       "A": "cwnd=ssthresh",
@@ -3295,7 +3295,7 @@
   },
   {
     "question_id": "GEN-408-V3-000084",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "发生超时后，ssthresh 会被设置为？",
     "options": {
       "A": "当前 cwnd 的一半",
@@ -3313,7 +3313,7 @@
   },
   {
     "question_id": "GEN-408-V3F-001-KP-001",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“时间复杂度分析”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先确定数据结构当前状态，再核对约束、边界和操作顺序。",
@@ -3331,7 +3331,7 @@
   },
   {
     "question_id": "GEN-408-V3F-002-KP-002",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“顺序表基本操作”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先确定数据结构当前状态，再核对约束、边界和操作顺序。",
@@ -3349,7 +3349,7 @@
   },
   {
     "question_id": "GEN-408-V3F-003-KP-003",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“单链表基本操作”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先确定数据结构当前状态，再核对约束、边界和操作顺序。",
@@ -3367,7 +3367,7 @@
   },
   {
     "question_id": "GEN-408-V3F-004-KP-004",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“双向链表操作”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先确定数据结构当前状态，再核对约束、边界和操作顺序。",
@@ -3385,7 +3385,7 @@
   },
   {
     "question_id": "GEN-408-V3F-005-KP-005",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“循环链表操作”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先确定数据结构当前状态，再核对约束、边界和操作顺序。",
@@ -3403,7 +3403,7 @@
   },
   {
     "question_id": "GEN-408-V3F-006-KP-006",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“栈的定义与操作”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先确定数据结构当前状态，再核对约束、边界和操作顺序。",
@@ -3421,7 +3421,7 @@
   },
   {
     "question_id": "GEN-408-V3F-007-KP-007",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“队列的定义与操作”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先确定数据结构当前状态，再核对约束、边界和操作顺序。",
@@ -3439,7 +3439,7 @@
   },
   {
     "question_id": "GEN-408-V3F-008-KP-008",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“循环队列判满判空”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先确定数据结构当前状态，再核对约束、边界和操作顺序。",
@@ -3457,7 +3457,7 @@
   },
   {
     "question_id": "GEN-408-V3F-009-KP-009",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“稀疏矩阵存储”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先确定数据结构当前状态，再核对约束、边界和操作顺序。",
@@ -3475,7 +3475,7 @@
   },
   {
     "question_id": "GEN-408-V3F-010-KP-010",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“串的模式匹配”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先确定数据结构当前状态，再核对约束、边界和操作顺序。",
@@ -3493,7 +3493,7 @@
   },
   {
     "question_id": "GEN-408-V3F-011-KP-011",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“树的基本性质”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先确定数据结构当前状态，再核对约束、边界和操作顺序。",
@@ -3511,7 +3511,7 @@
   },
   {
     "question_id": "GEN-408-V3F-012-KP-012",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“二叉树遍历”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先确定数据结构当前状态，再核对约束、边界和操作顺序。",
@@ -3529,7 +3529,7 @@
   },
   {
     "question_id": "GEN-408-V3F-013-KP-013",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“线索二叉树”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先确定数据结构当前状态，再核对约束、边界和操作顺序。",
@@ -3547,7 +3547,7 @@
   },
   {
     "question_id": "GEN-408-V3F-014-KP-014",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“树与森林转换”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先确定数据结构当前状态，再核对约束、边界和操作顺序。",
@@ -3565,7 +3565,7 @@
   },
   {
     "question_id": "GEN-408-V3F-015-KP-015",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“哈夫曼树与编码”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先确定数据结构当前状态，再核对约束、边界和操作顺序。",
@@ -3583,7 +3583,7 @@
   },
   {
     "question_id": "GEN-408-V3F-016-KP-016",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“二叉排序树”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先确定数据结构当前状态，再核对约束、边界和操作顺序。",
@@ -3601,7 +3601,7 @@
   },
   {
     "question_id": "GEN-408-V3F-017-KP-017",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“平衡二叉树”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先确定数据结构当前状态，再核对约束、边界和操作顺序。",
@@ -3619,7 +3619,7 @@
   },
   {
     "question_id": "GEN-408-V3F-018-KP-018",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“B树与B+树”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先确定数据结构当前状态，再核对约束、边界和操作顺序。",
@@ -3637,7 +3637,7 @@
   },
   {
     "question_id": "GEN-408-V3F-019-KP-019",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“图的存储结构”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先确定数据结构当前状态，再核对约束、边界和操作顺序。",
@@ -3655,7 +3655,7 @@
   },
   {
     "question_id": "GEN-408-V3F-020-KP-020",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“图的遍历”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先确定数据结构当前状态，再核对约束、边界和操作顺序。",
@@ -3673,7 +3673,7 @@
   },
   {
     "question_id": "GEN-408-V3F-021-KP-021",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“最小生成树”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先确定数据结构当前状态，再核对约束、边界和操作顺序。",
@@ -3691,7 +3691,7 @@
   },
   {
     "question_id": "GEN-408-V3F-022-KP-022",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“最短路径”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先确定数据结构当前状态，再核对约束、边界和操作顺序。",
@@ -3709,7 +3709,7 @@
   },
   {
     "question_id": "GEN-408-V3F-023-KP-023",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“拓扑排序”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先确定数据结构当前状态，再核对约束、边界和操作顺序。",
@@ -3727,7 +3727,7 @@
   },
   {
     "question_id": "GEN-408-V3F-024-KP-024",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“关键路径”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先确定数据结构当前状态，再核对约束、边界和操作顺序。",
@@ -3745,7 +3745,7 @@
   },
   {
     "question_id": "GEN-408-V3F-025-KP-025",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“查找算法性能分析”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先确定数据结构当前状态，再核对约束、边界和操作顺序。",
@@ -3763,7 +3763,7 @@
   },
   {
     "question_id": "GEN-408-V3F-026-KP-026",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“排序算法比较”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先确定数据结构当前状态，再核对约束、边界和操作顺序。",
@@ -3781,7 +3781,7 @@
   },
   {
     "question_id": "GEN-408-V3F-027-KP-103",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“堆与优先队列”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先确定数据结构当前状态，再核对约束、边界和操作顺序。",
@@ -3799,7 +3799,7 @@
   },
   {
     "question_id": "GEN-408-V3F-028-KP-001",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "复习“时间复杂度分析”时，最能避免常见误解的判断方式是（ ）。",
     "options": {
       "B": "只凭名称记忆，不核对当前结构状态和边界条件。",
@@ -3817,7 +3817,7 @@
   },
   {
     "question_id": "GEN-408-V3F-029-KP-002",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "复习“顺序表基本操作”时，最能避免常见误解的判断方式是（ ）。",
     "options": {
       "B": "只凭名称记忆，不核对当前结构状态和边界条件。",
@@ -3835,7 +3835,7 @@
   },
   {
     "question_id": "GEN-408-V3F-030-KP-027",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“计算机系统层次结构”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -3853,7 +3853,7 @@
   },
   {
     "question_id": "GEN-408-V3F-031-KP-028",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“原码表示”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -3871,7 +3871,7 @@
   },
   {
     "question_id": "GEN-408-V3F-032-KP-029",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“补码表示”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -3889,7 +3889,7 @@
   },
   {
     "question_id": "GEN-408-V3F-033-KP-030",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“浮点数表示”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -3907,7 +3907,7 @@
   },
   {
     "question_id": "GEN-408-V3F-034-KP-031",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“IEEE 754标准”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -3925,7 +3925,7 @@
   },
   {
     "question_id": "GEN-408-V3F-035-KP-032",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“定点数运算”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -3943,7 +3943,7 @@
   },
   {
     "question_id": "GEN-408-V3F-036-KP-033",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“溢出判断”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -3961,7 +3961,7 @@
   },
   {
     "question_id": "GEN-408-V3F-037-KP-034",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“存储器分类”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -3979,7 +3979,7 @@
   },
   {
     "question_id": "GEN-408-V3F-038-KP-035",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“主存与辅存”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -3997,7 +3997,7 @@
   },
   {
     "question_id": "GEN-408-V3F-039-KP-036",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“Cache映射方式”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -4015,7 +4015,7 @@
   },
   {
     "question_id": "GEN-408-V3F-040-KP-037",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“Cache替换算法”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -4033,7 +4033,7 @@
   },
   {
     "question_id": "GEN-408-V3F-041-KP-038",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“Cache写策略”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -4051,7 +4051,7 @@
   },
   {
     "question_id": "GEN-408-V3F-042-KP-039",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“虚拟存储器”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -4069,7 +4069,7 @@
   },
   {
     "question_id": "GEN-408-V3F-043-KP-040",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“指令格式”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -4087,7 +4087,7 @@
   },
   {
     "question_id": "GEN-408-V3F-044-KP-041",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“寻址方式”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -4105,7 +4105,7 @@
   },
   {
     "question_id": "GEN-408-V3F-045-KP-042",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“CISC与RISC”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -4123,7 +4123,7 @@
   },
   {
     "question_id": "GEN-408-V3F-046-KP-043",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“CPU基本结构”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -4141,7 +4141,7 @@
   },
   {
     "question_id": "GEN-408-V3F-047-KP-044",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“指令执行过程”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -4159,7 +4159,7 @@
   },
   {
     "question_id": "GEN-408-V3F-048-KP-045",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“数据通路”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -4177,7 +4177,7 @@
   },
   {
     "question_id": "GEN-408-V3F-049-KP-046",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“控制器设计”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -4195,7 +4195,7 @@
   },
   {
     "question_id": "GEN-408-V3F-050-KP-047",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“微程序控制”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -4213,7 +4213,7 @@
   },
   {
     "question_id": "GEN-408-V3F-051-KP-048",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“总线仲裁”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -4231,7 +4231,7 @@
   },
   {
     "question_id": "GEN-408-V3F-052-KP-049",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“总线定时方式”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -4249,7 +4249,7 @@
   },
   {
     "question_id": "GEN-408-V3F-053-KP-050",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“输入输出接口”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -4267,7 +4267,7 @@
   },
   {
     "question_id": "GEN-408-V3F-054-KP-051",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“中断机制”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -4285,7 +4285,7 @@
   },
   {
     "question_id": "GEN-408-V3F-055-KP-052",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“DMA方式”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -4303,7 +4303,7 @@
   },
   {
     "question_id": "GEN-408-V3F-056-KP-106",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“指令流水线”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -4321,7 +4321,7 @@
   },
   {
     "question_id": "GEN-408-V3F-057-KP-107",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“总线结构与性能”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -4339,7 +4339,7 @@
   },
   {
     "question_id": "GEN-408-V3F-058-KP-108",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“数据的存储与排列”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先展开位级表示，再核对符号、范围、精度和硬件约束。",
@@ -4357,7 +4357,7 @@
   },
   {
     "question_id": "GEN-408-V3F-059-KP-053",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“操作系统基本概念”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清对象和所处阶段，再按资源状态与同步规则推进。",
@@ -4375,7 +4375,7 @@
   },
   {
     "question_id": "GEN-408-V3F-060-KP-054",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“进程与线程”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清对象和所处阶段，再按资源状态与同步规则推进。",
@@ -4393,7 +4393,7 @@
   },
   {
     "question_id": "GEN-408-V3F-061-KP-055",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“进程状态转换”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清对象和所处阶段，再按资源状态与同步规则推进。",
@@ -4411,7 +4411,7 @@
   },
   {
     "question_id": "GEN-408-V3F-062-KP-056",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“进程控制”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清对象和所处阶段，再按资源状态与同步规则推进。",
@@ -4429,7 +4429,7 @@
   },
   {
     "question_id": "GEN-408-V3F-063-KP-057",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“进程同步”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清对象和所处阶段，再按资源状态与同步规则推进。",
@@ -4447,7 +4447,7 @@
   },
   {
     "question_id": "GEN-408-V3F-064-KP-058",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“互斥与临界区”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清对象和所处阶段，再按资源状态与同步规则推进。",
@@ -4465,7 +4465,7 @@
   },
   {
     "question_id": "GEN-408-V3F-065-KP-059",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“信号量机制”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清对象和所处阶段，再按资源状态与同步规则推进。",
@@ -4483,7 +4483,7 @@
   },
   {
     "question_id": "GEN-408-V3F-066-KP-060",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“管程”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清对象和所处阶段，再按资源状态与同步规则推进。",
@@ -4501,7 +4501,7 @@
   },
   {
     "question_id": "GEN-408-V3F-067-KP-061",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“死锁产生条件”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清对象和所处阶段，再按资源状态与同步规则推进。",
@@ -4519,7 +4519,7 @@
   },
   {
     "question_id": "GEN-408-V3F-068-KP-062",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“死锁预防与避免”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清对象和所处阶段，再按资源状态与同步规则推进。",
@@ -4537,7 +4537,7 @@
   },
   {
     "question_id": "GEN-408-V3F-069-KP-063",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“银行家算法”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清对象和所处阶段，再按资源状态与同步规则推进。",
@@ -4555,7 +4555,7 @@
   },
   {
     "question_id": "GEN-408-V3F-070-KP-064",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“死锁检测与解除”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清对象和所处阶段，再按资源状态与同步规则推进。",
@@ -4573,7 +4573,7 @@
   },
   {
     "question_id": "GEN-408-V3F-071-KP-065",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“作业调度”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清对象和所处阶段，再按资源状态与同步规则推进。",
@@ -4591,7 +4591,7 @@
   },
   {
     "question_id": "GEN-408-V3F-072-KP-066",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“进程调度算法”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清对象和所处阶段，再按资源状态与同步规则推进。",
@@ -4609,7 +4609,7 @@
   },
   {
     "question_id": "GEN-408-V3F-073-KP-067",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“实时调度”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清对象和所处阶段，再按资源状态与同步规则推进。",
@@ -4627,7 +4627,7 @@
   },
   {
     "question_id": "GEN-408-V3F-074-KP-068",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“页面置换算法”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清对象和所处阶段，再按资源状态与同步规则推进。",
@@ -4645,7 +4645,7 @@
   },
   {
     "question_id": "GEN-408-V3F-075-KP-069",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“请求分页管理”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清对象和所处阶段，再按资源状态与同步规则推进。",
@@ -4663,7 +4663,7 @@
   },
   {
     "question_id": "GEN-408-V3F-076-KP-070",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“虚拟内存”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清对象和所处阶段，再按资源状态与同步规则推进。",
@@ -4681,7 +4681,7 @@
   },
   {
     "question_id": "GEN-408-V3F-077-KP-071",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“文件系统基础”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清对象和所处阶段，再按资源状态与同步规则推进。",
@@ -4699,7 +4699,7 @@
   },
   {
     "question_id": "GEN-408-V3F-078-KP-072",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“文件目录管理”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清对象和所处阶段，再按资源状态与同步规则推进。",
@@ -4717,7 +4717,7 @@
   },
   {
     "question_id": "GEN-408-V3F-079-KP-073",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“磁盘调度算法”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清对象和所处阶段，再按资源状态与同步规则推进。",
@@ -4735,7 +4735,7 @@
   },
   {
     "question_id": "GEN-408-V3F-080-KP-074",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“磁盘管理”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清对象和所处阶段，再按资源状态与同步规则推进。",
@@ -4753,7 +4753,7 @@
   },
   {
     "question_id": "GEN-408-V3F-081-KP-075",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“I/O管理”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清对象和所处阶段，再按资源状态与同步规则推进。",
@@ -4771,7 +4771,7 @@
   },
   {
     "question_id": "GEN-408-V3F-082-KP-076",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“设备分配”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清对象和所处阶段，再按资源状态与同步规则推进。",
@@ -4789,7 +4789,7 @@
   },
   {
     "question_id": "GEN-408-V3F-083-KP-077",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“缓冲区管理”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清对象和所处阶段，再按资源状态与同步规则推进。",
@@ -4807,7 +4807,7 @@
   },
   {
     "question_id": "GEN-408-V3F-084-KP-104",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“内存分配与装入”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清对象和所处阶段，再按资源状态与同步规则推进。",
@@ -4825,7 +4825,7 @@
   },
   {
     "question_id": "GEN-408-V3F-085-KP-105",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“分段与段页式管理”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清对象和所处阶段，再按资源状态与同步规则推进。",
@@ -4843,7 +4843,7 @@
   },
   {
     "question_id": "GEN-408-V3F-086-KP-053",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "复习“操作系统基本概念”时，最能避免常见误解的判断方式是（ ）。",
     "options": {
       "B": "只记住机制名称，不检查资源状态和进入条件。",
@@ -4861,7 +4861,7 @@
   },
   {
     "question_id": "GEN-408-V3F-087-KP-054",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "复习“进程与线程”时，最能避免常见误解的判断方式是（ ）。",
     "options": {
       "B": "只记住机制名称，不检查资源状态和进入条件。",
@@ -4879,7 +4879,7 @@
   },
   {
     "question_id": "GEN-408-V3F-088-KP-055",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "复习“进程状态转换”时，最能避免常见误解的判断方式是（ ）。",
     "options": {
       "B": "只记住机制名称，不检查资源状态和进入条件。",
@@ -4897,7 +4897,7 @@
   },
   {
     "question_id": "GEN-408-V3F-089-KP-056",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "复习“进程控制”时，最能避免常见误解的判断方式是（ ）。",
     "options": {
       "B": "只记住机制名称，不检查资源状态和进入条件。",
@@ -4915,7 +4915,7 @@
   },
   {
     "question_id": "GEN-408-V3F-090-KP-057",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "复习“进程同步”时，最能避免常见误解的判断方式是（ ）。",
     "options": {
       "B": "只记住机制名称，不检查资源状态和进入条件。",
@@ -4933,7 +4933,7 @@
   },
   {
     "question_id": "GEN-408-V3F-091-KP-058",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "复习“互斥与临界区”时，最能避免常见误解的判断方式是（ ）。",
     "options": {
       "B": "只记住机制名称，不检查资源状态和进入条件。",
@@ -4951,7 +4951,7 @@
   },
   {
     "question_id": "GEN-408-V3F-092-KP-059",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "复习“信号量机制”时，最能避免常见误解的判断方式是（ ）。",
     "options": {
       "B": "只记住机制名称，不检查资源状态和进入条件。",
@@ -4969,7 +4969,7 @@
   },
   {
     "question_id": "GEN-408-V3F-093-KP-060",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "复习“管程”时，最能避免常见误解的判断方式是（ ）。",
     "options": {
       "B": "只记住机制名称，不检查资源状态和进入条件。",
@@ -4987,7 +4987,7 @@
   },
   {
     "question_id": "GEN-408-V3F-094-KP-061",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "复习“死锁产生条件”时，最能避免常见误解的判断方式是（ ）。",
     "options": {
       "B": "只记住机制名称，不检查资源状态和进入条件。",
@@ -5005,7 +5005,7 @@
   },
   {
     "question_id": "GEN-408-V3F-095-KP-078",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“计算机网络体系结构”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清协议层次和收发方向，再核对状态、窗口与字段语义。",
@@ -5023,7 +5023,7 @@
   },
   {
     "question_id": "GEN-408-V3F-096-KP-079",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“OSI模型”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清协议层次和收发方向，再核对状态、窗口与字段语义。",
@@ -5041,7 +5041,7 @@
   },
   {
     "question_id": "GEN-408-V3F-097-KP-080",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“TCP/IP模型”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清协议层次和收发方向，再核对状态、窗口与字段语义。",
@@ -5059,7 +5059,7 @@
   },
   {
     "question_id": "GEN-408-V3F-098-KP-081",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“物理层基本概念”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清协议层次和收发方向，再核对状态、窗口与字段语义。",
@@ -5077,7 +5077,7 @@
   },
   {
     "question_id": "GEN-408-V3F-099-KP-082",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“信道容量”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清协议层次和收发方向，再核对状态、窗口与字段语义。",
@@ -5095,7 +5095,7 @@
   },
   {
     "question_id": "GEN-408-V3F-100-KP-083",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“基带传输”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清协议层次和收发方向，再核对状态、窗口与字段语义。",
@@ -5113,7 +5113,7 @@
   },
   {
     "question_id": "GEN-408-V3F-101-KP-084",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“数据链路层功能”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清协议层次和收发方向，再核对状态、窗口与字段语义。",
@@ -5131,7 +5131,7 @@
   },
   {
     "question_id": "GEN-408-V3F-102-KP-085",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“差错控制”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清协议层次和收发方向，再核对状态、窗口与字段语义。",
@@ -5149,7 +5149,7 @@
   },
   {
     "question_id": "GEN-408-V3F-103-KP-086",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“流量控制”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清协议层次和收发方向，再核对状态、窗口与字段语义。",
@@ -5167,7 +5167,7 @@
   },
   {
     "question_id": "GEN-408-V3F-104-KP-087",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“滑动窗口协议”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清协议层次和收发方向，再核对状态、窗口与字段语义。",
@@ -5185,7 +5185,7 @@
   },
   {
     "question_id": "GEN-408-V3F-105-KP-088",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“介质访问控制”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清协议层次和收发方向，再核对状态、窗口与字段语义。",
@@ -5203,7 +5203,7 @@
   },
   {
     "question_id": "GEN-408-V3F-106-KP-089",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“以太网”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清协议层次和收发方向，再核对状态、窗口与字段语义。",
@@ -5221,7 +5221,7 @@
   },
   {
     "question_id": "GEN-408-V3F-107-KP-090",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“交换机原理”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清协议层次和收发方向，再核对状态、窗口与字段语义。",
@@ -5239,7 +5239,7 @@
   },
   {
     "question_id": "GEN-408-V3F-108-KP-091",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“VLAN”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清协议层次和收发方向，再核对状态、窗口与字段语义。",
@@ -5257,7 +5257,7 @@
   },
   {
     "question_id": "GEN-408-V3F-109-KP-092",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“IPv4地址”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清协议层次和收发方向，再核对状态、窗口与字段语义。",
@@ -5275,7 +5275,7 @@
   },
   {
     "question_id": "GEN-408-V3F-110-KP-093",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“子网划分”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清协议层次和收发方向，再核对状态、窗口与字段语义。",
@@ -5293,7 +5293,7 @@
   },
   {
     "question_id": "GEN-408-V3F-111-KP-094",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“IP分组转发”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清协议层次和收发方向，再核对状态、窗口与字段语义。",
@@ -5311,7 +5311,7 @@
   },
   {
     "question_id": "GEN-408-V3F-112-KP-095",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“路由算法”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清协议层次和收发方向，再核对状态、窗口与字段语义。",
@@ -5329,7 +5329,7 @@
   },
   {
     "question_id": "GEN-408-V3F-113-KP-096",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“RIP协议”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清协议层次和收发方向，再核对状态、窗口与字段语义。",
@@ -5347,7 +5347,7 @@
   },
   {
     "question_id": "GEN-408-V3F-114-KP-097",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“OSPF协议”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清协议层次和收发方向，再核对状态、窗口与字段语义。",
@@ -5365,7 +5365,7 @@
   },
   {
     "question_id": "GEN-408-V3F-115-KP-098",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“TCP连接管理”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清协议层次和收发方向，再核对状态、窗口与字段语义。",
@@ -5383,7 +5383,7 @@
   },
   {
     "question_id": "GEN-408-V3F-116-KP-099",
-    "question_type": "multiple_choice",
+    "question_type": "single_choice",
     "stem": "关于“TCP流量控制”，下列做法最符合408解题要求的是（ ）。",
     "options": {
       "A": "先分清协议层次和收发方向，再核对状态、窗口与字段语义。",

@@ -123,12 +123,121 @@ def summarize(rows: list[dict]) -> list[dict]:
         ("difficulty_level", "按难度"),
         ("source_type", "按生成来源"),
     ]:
-        for value, count in sorted(Counter(row.get(key, "") for row in rows).items()):
+        for value, count in sorted(
+            Counter(row.get(key) or "unlabeled" for row in rows).items()
+        ):
             metrics.append({"dimension": label, "value": value, "count": count})
+    for value, count in sorted(
+        Counter(row.get("answer") or "unlabeled" for row in rows).items()
+    ):
+        metrics.append({"dimension": "按答案", "value": value, "count": count})
+    for value, count in sorted(
+        Counter(row.get("primary_kp_id") or "unlabeled" for row in rows).items()
+    ):
+        metrics.append({"dimension": "按知识点", "value": value, "count": count})
+    analysis_lengths = [
+        len(row.get("analysis") or row.get("explanation_text") or "")
+        for row in rows
+    ]
+    for value, count in [
+        ("average", round(sum(analysis_lengths) / len(analysis_lengths), 2)),
+        ("minimum", min(analysis_lengths)),
+        ("maximum", max(analysis_lengths)),
+    ]:
+        metrics.append({"dimension": "解析长度", "value": value, "count": count})
     metrics.append({"dimension": "总量", "value": "questions", "count": len(rows)})
     metrics.append({"dimension": "总量", "value": "generated", "count": sum(row.get("source_type", "") != "seed" for row in rows)})
     metrics.append({"dimension": "总量", "value": "seed", "count": sum(row.get("source_type", "") == "seed" for row in rows)})
     return metrics
+
+
+def build_metrics_summary(rows: list[dict]) -> dict:
+    subject_counts = Counter(row.get("subject") or "unlabeled" for row in rows)
+    difficulty_order = ["easy", "medium", "hard", "unlabeled"]
+    bloom_order = [
+        "remember",
+        "understand",
+        "apply",
+        "analyze",
+        "evaluate",
+        "create",
+        "unlabeled",
+    ]
+    answer_order = ["A", "B", "C", "D", "unlabeled"]
+    difficulty_counts = Counter(
+        row.get("difficulty_level") or "unlabeled" for row in rows
+    )
+    bloom_counts = Counter(row.get("bloom_level") or "unlabeled" for row in rows)
+    answer_counts = Counter(row.get("answer") or "unlabeled" for row in rows)
+    analysis_lengths = [
+        len(row.get("analysis") or row.get("explanation_text") or "")
+        for row in rows
+    ]
+    generated_rows = [row for row in rows if row.get("source_type") != "seed"]
+    return {
+        "version": "v3",
+        "panel": "题库质量指标面板",
+        "source_dataset": "data/frozen/408/question_bank_v3/408_question_bank_v3.jsonl",
+        "total_questions": len(rows),
+        "validation_pass_rate": round(
+            sum(row.get("validation_status") == "passed" for row in rows) / len(rows),
+            4,
+        ),
+        "generation_request_success_rate": round(
+            sum(row.get("generation_status") == "passed" for row in generated_rows)
+            / len(generated_rows),
+            4,
+        )
+        if generated_rows
+        else 0.0,
+        "knowledge_point_coverage": len(
+            {row.get("primary_kp_id") for row in rows if row.get("primary_kp_id")}
+        ),
+        "difficulty_distribution": {
+            key: difficulty_counts[key] for key in difficulty_order if difficulty_counts[key]
+        },
+        "subject_distribution": dict(
+            sorted(subject_counts.items(), key=lambda item: (-item[1], item[0]))
+        ),
+        "bloom_distribution": {
+            key: bloom_counts[key] for key in bloom_order if bloom_counts[key]
+        },
+        "answer_distribution": {
+            key: answer_counts[key] for key in answer_order if answer_counts[key]
+        },
+        "source_type_distribution": dict(
+            sorted(
+                Counter(row.get("source_type") or "unlabeled" for row in rows).items()
+            )
+        ),
+        "question_type_distribution": dict(
+            sorted(
+                Counter(row.get("question_type") or "unlabeled" for row in rows).items()
+            )
+        ),
+        "avg_analysis_length": round(
+            sum(analysis_lengths) / len(analysis_lengths), 2
+        ),
+        "min_analysis_length": min(analysis_lengths),
+        "max_analysis_length": max(analysis_lengths),
+        "knowledge_point_counts": [
+            {"primary_kp_id": key, "count": value}
+            for key, value in sorted(
+                Counter(
+                    row.get("primary_kp_id") or "unlabeled" for row in rows
+                ).items()
+            )
+        ],
+    }
+
+
+def write_metrics_outputs(output_root: Path, rows: list[dict]) -> None:
+    write_csv(output_root / "408_generation_metrics_v3.csv", summarize(rows))
+    summary_path = output_root / "408_generation_metrics_v3_summary.json"
+    summary_path.write_text(
+        json.dumps(build_metrics_summary(rows), ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
 
 
 def finalize(output_root: Path) -> None:
@@ -229,7 +338,7 @@ def finalize(output_root: Path) -> None:
         )
     write_jsonl(output_root / "kg_rag_generation_trace_v3.jsonl", trace_rows)
 
-    write_csv(output_root / "408_generation_metrics_v3.csv", summarize(bank))
+    write_metrics_outputs(output_root, bank)
     write_jsonl(output_root / "408_generation_failure_samples_v3.jsonl", [])
     write_csv(output_root / "408_generation_failure_summary_v3.csv", [
         {"failure_type": "no_failure", "count": 0, "note": "300题全部通过自动一致性校验"}
@@ -283,7 +392,16 @@ def finalize(output_root: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument(
+        "--metrics-only",
+        action="store_true",
+        help="Only regenerate metrics from an existing question bank JSONL.",
+    )
     args = parser.parse_args()
+    if args.metrics_only:
+        bank_path = args.output / "408_question_bank_v3.jsonl"
+        write_metrics_outputs(args.output, read_jsonl(bank_path))
+        return
     finalize(args.output)
 
 

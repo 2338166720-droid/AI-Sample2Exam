@@ -25,21 +25,23 @@
 | `bloom_level` | `bloom_level` | 直接映射；种子题缺省时使用 `understand` |
 | `misconception_tag` 或 `misconception_tag_id` | `misconception_tag` | 优先使用误解标签名称 |
 | `analysis`、`explanation_text`、`explanation_html` | `analysis` | 按优先级取值；HTML 转纯文本 |
-| `source_type` 或 `source` | `source` | 生成题使用 `kg_rag_generated`，种子题缺省为 `sample2exam_seed` |
+| `source_type` 或 `source` | `source` | `source_type` 是内部权威字段；外发字段名仍为 `source`。当前基线取值为：种子题 `seed`，早期生成题 `kg_rag_generated`，回退题 `kg_rag_deterministic_fallback`。种子题缺省时也统一为 `seed`，不要使用 `sample2exam_seed` 判断 |
 
 ## 3. 题型映射
 
-当前 `dyh` 的 `QuestionType` 枚举只有 `multiple_choice`，没有 `single_choice`。因此适配器做以下映射：
+当前 `dyh` 的 `QuestionType` 枚举已补充 `single_choice`。适配器按以下规则映射：
 
 | 内部题型 | dyh 外部题型 |
 |---|---|
-| `single_choice` / `单选题` | `multiple_choice` |
+| `single_choice` / `单选题` | `single_choice` |
 | `多选题` | `multiple_choice` |
 | `true_false` / `判断题` | `true_false` |
 | `short_answer` / `简答题` | `short_answer` |
 | `programming` / `编程题` | `programming` |
 
-冻结题库 `408_question_bank_v3.jsonl` 中的 `single_choice` 不修改，语义仍表示“单项选择题”；只在外发适配层转换成 `multiple_choice`。后续建议 `dyh` 在枚举中补充 `single_choice`，减少这一层歧义。
+冻结题库 `408_question_bank_v3.jsonl` 中的 `single_choice` 不修改，语义仍表示“单项选择题”；外发适配层也统一输出 `single_choice`。不要再把 `multiple_choice` 当作“单选题”的别名。
+
+注意：当前 300 题中有 100 道种子题的内部题型是中文 `单选题`，另外 200 道生成题是英文 `single_choice`。两种值在适配层都会转成同一个外发题型，前端按题型统计时不要直接对原始 CSV 分组。
 
 ## 4. 编程题字段修正
 
@@ -62,6 +64,12 @@ python utils/hjy-week3/dyh_validation_adapter.py \
   --output data/frozen/408/question_bank_v3/408_question_bank_v3_dyh_mc_compatible.json
 ```
 
+PowerShell 用户请使用下面这一行，避免反斜杠续行符不兼容：
+
+```powershell
+python utils/hjy-week3/dyh_validation_adapter.py --input data/frozen/408/question_bank_v3/408_question_bank_v3.jsonl --output data/frozen/408/question_bank_v3/408_question_bank_v3_dyh_mc_compatible.json
+```
+
 该文件包含 300 个 `MCQuestion` 兼容 dict，可直接作为批量验证或质量报告的输入。
 
 ### 5.2 生成单题验证请求
@@ -74,12 +82,18 @@ python utils/hjy-week3/dyh_validation_adapter.py \
   --mode request
 ```
 
+PowerShell 用户请使用下面这一行：
+
+```powershell
+python utils/hjy-week3/dyh_validation_adapter.py --input data/frozen/408/question_bank_v3/408_question_bank_v3.jsonl --pool data/frozen/408/question_bank_v3/408_question_bank_v3.jsonl --output validation_request.json --mode request
+```
+
 `--mode request` 会转换第一题，并可选附带 `question_pool`，输出形如：
 
 ```json
 {
-  "question": { "question_id": "...", "question_type": "multiple_choice" },
-  "question_pool": [ { "question_id": "...", "question_type": "multiple_choice" } ]
+  "question": { "question_id": "...", "question_type": "single_choice" },
+  "question_pool": [ { "question_id": "...", "question_type": "single_choice" } ]
 }
 ```
 
@@ -101,7 +115,7 @@ request = to_validate_question_request(records[0], records)
 
 - 300 道题全部转换成功；
 - `question_id` 无重复；
-- 外部题型统一为 `multiple_choice`；
+- 当前 300 题外发题型统一为 `single_choice`；
 - 选项 key 为 A/B/C/D；
 - 每题答案都存在于选项 key 中；
 - 编程题测试用例字段已改为 `expected_output`。
