@@ -6,7 +6,8 @@ from enum import Enum
 # ========== 通用枚举 ==========
 class QuestionType(str, Enum):
     """题型枚举"""
-    MULTIPLE_CHOICE = "multiple_choice"
+    MULTIPLE_CHOICE = "multiple_choice"  # 兼容旧数据
+    SINGLE_CHOICE = "single_choice"      # 新数据统一输出
     PROGRAMMING = "programming"
     TRUE_FALSE = "true_false"
     SHORT_ANSWER = "short_answer"
@@ -64,6 +65,16 @@ class MCQuestion(BaseModel):
     misconception_tag: Optional[str] = Field(default=None, description="对应误解标签（干扰项设计依据）")
     analysis: Optional[str] = Field(default=None, description="答案解析")
     source: Optional[str] = Field(default="ai_generated", description="题目来源")
+    # ===== 第四周整改：统一契约字段（向后兼容，均有默认值） =====
+    primary_kp_id: str = Field(default="", description="主知识点 ID")
+    misconception_tag_id: Optional[str] = Field(default=None, description="误解标签 ID")
+    subject: str = Field(default="", description="学科")
+    year: Optional[int] = Field(default=None, description="年份")
+    question_number: Optional[int] = Field(default=None, description="题号")
+    generation_status: str = Field(default="candidate", description="生成状态")
+    validation_status: str = Field(default="pending", description="验证状态")
+    source_type: str = Field(default="ai_generated", description="来源类型")
+    generation_trace: Optional[dict] = Field(default=None, description="生成追溯")
 
     @field_validator("options")
     @classmethod
@@ -98,6 +109,12 @@ class ValidationReport(BaseModel):
     semantic_similarity_score: Optional[float] = Field(default=None, description="语义重复相似度（0~1）")
     option_conflicts: Optional[List[str]] = Field(default=None, description="选项冲突原因清单")
     fail_categories: Optional[Dict[str, int]] = Field(default=None, description="失败原因分类统计")
+    # ===== 第四周整改：警告级问题 + 失败明细 =====
+    warnings: List[str] = Field(default_factory=list, description="警告级问题（不判 invalid）")
+    fail_details: Optional[List[dict]] = Field(
+        default=None,
+        description="失败明细（question_id/fail_category/similar_to/similarity/matched_pattern/option_label/reason/suggested_action）",
+    )
 
 
 # ========== 4. 难度参数（校准Agent输出） ==========

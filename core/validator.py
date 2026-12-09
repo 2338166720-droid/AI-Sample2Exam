@@ -427,3 +427,51 @@ class QuestionValidator:
         if markers.search(analysis) and not markers.search(stem):
             return "解析引用了图信息，但题干未提供图内容（无图硬约束）"
         return ""
+
+    @staticmethod
+    def check_misconception_tag_exists(question: MCQuestion) -> str:
+        """误解标签 ID 存在性：若提供标签，须在误解标签库内（hard fail）。"""
+        tag = (question.misconception_tag or "").strip()
+        if not tag:
+            return ""
+        tag_id = TAG_BY_NAME.get(tag, tag if tag in TAG_BY_ID else "")
+        if not tag_id:
+            return f"误解标签「{tag}」不在误解标签库内"
+        return ""
+
+    @classmethod
+    def semantic_duplicate_detail(
+        cls, question: MCQuestion, question_pool, exclude_same_source: bool = False
+    ):
+        """语义重复明细：返回 (是否重复, 最大相似度, 最相似题目ID)。
+
+        exclude_same_source=True 时跳过与当前题同源（source/source_type 相同）的题目。
+        """
+        if not question_pool:
+            return False, 0.0, None
+        stem = (question.stem or "").strip()
+        if not stem:
+            return False, 0.0, None
+        own_source = (
+            getattr(question, "source", "") or getattr(question, "source_type", "") or ""
+        ).strip()
+        own_id = (getattr(question, "question_id", "") or "").strip()
+        max_score = 0.0
+        similar_to = None
+        for other in question_pool:
+            other_id = (getattr(other, "question_id", "") or getattr(other, "id", "") or "").strip()
+            if own_id and other_id and own_id == other_id:
+                continue  # 排除自身
+            if exclude_same_source and own_source:
+                other_source = (
+                    getattr(other, "source", "") or getattr(other, "source_type", "") or ""
+                ).strip()
+                if other_source and other_source == own_source:
+                    continue  # 排除同源
+            other_stem = (getattr(other, "stem", "") or "").strip()
+            score = cls._bigram_similarity(stem, other_stem)
+            if score > max_score:
+                max_score = score
+                similar_to = other_id or None
+        is_dup = max_score >= cls.SEMANTIC_DUP_THRESHOLD
+        return is_dup, round(max_score, 3), similar_to

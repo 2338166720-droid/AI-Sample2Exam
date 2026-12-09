@@ -1,9 +1,14 @@
 """验证 Agent：多维度自动验证，输出统一验证报告。
 
-第三周升级：在第二周基础校验之上，落地 4 维度全量校验（Schema / 答案一致性 /
-知识点命中 / 语义查重）+ 选项冲突检测，支持按失败类型分类统计，低置信度题目
-进入人工审核队列（下游消费 confidence_score 与 fail_categories）。
+第三周升级：4 维度全量校验（Schema / 答案一致性 / 知识点命中 / 语义查重）
++ 选项冲突检测，支持按失败类型分类统计。
+
+第四周整改：支持 frozen_bank_audit / new_generation 两种验证模式，区分 hard fail
+与 warning——draft 标签、干扰项相关性、选项语义包含/矛盾等降级为 warning，避免把
+真实题库大量误判为 invalid；同时输出失败明细（question_id/fail_category/similar_to/
+similarity/matched_pattern/option_label/reason/suggested_action）。
 """
+import re
 from datetime import datetime
 from typing import Any, Dict, List
 
@@ -18,18 +23,18 @@ from utils.logger import logger
 class ValidateAgent(BaseAgent):
     """验证 Agent。
 
-    输入：ValidateQuestionRequest（单道 MCQuestion + 可选 question_pool）
+    输入：ValidateQuestionRequest（单道 MCQuestion + 可选 question_pool + 可选 mode）
     输出：ValidationReport
 
     四标志统一语义（True=通过/合格）：
-    - schema_valid        结构合规（Pydantic + 题干长度）
+    - schema_valid        结构合规（Pydantic + 题干长度/可解性）
     - answer_unique       答案唯一（答案在选项 key 中且内容唯一）
-    - knowledge_match     知识点命中（声明知识点在胡金燕锁定词表内）
+    - knowledge_match     知识点命中（声明知识点在锁定词表内）
     - semantic_duplicate  无语义重复（与题库相似度低于阈值）
 
-    置信度规则：初始 1.0，每失败一个维度扣 0.2，限制在 0~1。
-
-    第三周步骤5：本 Agent 被 QualityPipeline 串联调用（多维度验证 → 难度校准 → 审核标记）。
+    hard fail（导致 is_valid=False）：题干/选项/答案结构、知识点 ID、误解标签 ID。
+    warning（不导致 invalid，仅记录）：选项语义包含/矛盾、选项歧义、干扰项相关性、
+    答案/解析一致性、draft 标签、无图风险。
     """
 
     agent_name = "validate_agent"
@@ -42,6 +47,16 @@ class ValidateAgent(BaseAgent):
     CATEGORY_DUPLICATE = "semantic_duplicate"
     CATEGORY_ANALYSIS = "analysis"
     CATEGORY_TAG = "misconception_tag"
+
+    SUGGESTED_ACTION = {
+        "schema": "检查题干/选项/答案字段完整性与可解性",
+        "answer_consistency": "修正答案，确保唯一且在选项中",
+        "option_conflict": "调整选项，避免重复/语义包含/互斥矛盾",
+        "knowledge_match": "对齐知识点命名到锁定词表",
+        "semantic_duplicate": "改写题干，避免与题库题目重复",
+        "analysis": "补充或修正答案解析",
+        "misconception_tag": "修正误解标签 ID 或补充具体误区",
+    }
 
     def _validate_request(self, request_data: Any):
         """入参校验：支持 MC 题目（ValidateQuestionRequest）与编程题（ValidateCodeRequest）。"""
@@ -78,14 +93,24 @@ class ValidateAgent(BaseAgent):
     def _execute_question(self, req: ValidateQuestionRequest) -> ValidationReport:
         question = req.question
         question_pool = req.question_pool or []
-        fail_reasons: List[str] = []
-        fail_categories: Dict[str, int] = {}
+        mode = getattr(req, "mode", None) or "new_generation"
+        exclude_same_source = mode == "frozen_bank_audit"
 
-        def add_failure(category: str, reason: str) -> None:
+        qid = question.question_id or "temp"
+        fail_reasons: List[str] = []
+        warnings: List[str] = []
+        fail_categories: Dict[str, int] = {}
+        fail_details: List[dict] = []
+
+        def add_failure(category: str, reason: str, **detail) -> None:
             fail_reasons.append(reason)
             fail_categories[category] = fail_categories.get(category, 0) + 1
+            fail_details.append(self._make_detail(qid, category, reason, **detail))
 
-        # 1. Schema 校验（字段完整性 / 类型合法 + 题干长度 + 题干可解性）
+        def add_warning(reason: str) -> None:
+            warnings.append(reason)
+
+        # 1. Schema（题干/选项/答案结构）→ hard fail
         schema_valid, schema_msg = QuestionValidator.schema_validate(question)
         if not schema_valid:
             add_failure(self.CATEGORY_SCHEMA, schema_msg)
@@ -96,26 +121,36 @@ class ValidateAgent(BaseAgent):
         if solvability_reason:
             add_failure(self.CATEGORY_SCHEMA, solvability_reason)
 
-        # 2. 答案一致性（答案非空 / 在选项内 / 内容唯一）
+        # 2. 答案一致性 → hard fail
         answer_reason = QuestionValidator.check_answer(question)
         answer_unique = answer_reason == ""
         if answer_reason:
             add_failure(self.CATEGORY_ANSWER, answer_reason)
 
-        # 3. 选项冲突（表述重复 / 语义包含 / 互斥矛盾）
+        # 3. 选项结构（重复）→ hard fail；选项语义包含/矛盾 → warning
         has_conflict, conflicts = QuestionValidator.option_conflict_validate(question)
         for conflict in conflicts:
-            add_failure(self.CATEGORY_OPTION, conflict)
+            match = re.search(r'选项「([^」]+)」与「([^」]+)」', conflict)
+            option_label = f"{match.group(1)},{match.group(2)}" if match else None
+            if "表述重复" in conflict:
+                matched_pattern = "表述重复"
+                add_failure(
+                    self.CATEGORY_OPTION, conflict,
+                    matched_pattern=matched_pattern, option_label=option_label,
+                )
+            else:
+                matched_pattern = "语义包含" if "语义包含" in conflict else ("互斥矛盾" if "互斥矛盾" in conflict else None)
+                add_warning(conflict)
 
-        # 3.1 选项歧义（hjy 对齐 OPTION-001）
+        # 3.1 选项歧义 → warning
         for ambiguity in QuestionValidator.check_option_ambiguity(question):
-            add_failure(self.CATEGORY_OPTION, ambiguity)
+            add_warning(ambiguity)
 
-        # 3.2 干扰项与误解标签相关性（hjy 对齐 OPTION-002）
+        # 3.2 干扰项相关性 → warning
         for relevance_issue in QuestionValidator.check_distractor_tag_relevance(question):
-            add_failure(self.CATEGORY_OPTION, relevance_issue)
+            add_warning(relevance_issue)
 
-        # 4. 知识点命中（非空 + 在锁定词表内）
+        # 4. 知识点命中（非空 + 在锁定词表内）→ hard fail
         kp_empty_reason = QuestionValidator.check_knowledge_point(question)
         if kp_empty_reason:
             add_failure(self.CATEGORY_KNOWLEDGE, kp_empty_reason)
@@ -132,49 +167,53 @@ class ValidateAgent(BaseAgent):
                     f"（最佳匹配度 {knowledge_match_score}）",
                 )
 
-        # 5. 语义查重（与已有题库对比）
-        is_duplicate, similarity = QuestionValidator.semantic_duplicate_validate(
-            question, question_pool
+        # 5. 语义查重（排除自身；frozen 模式排除同源）→ hard fail
+        is_duplicate, similarity, similar_to = QuestionValidator.semantic_duplicate_detail(
+            question, question_pool, exclude_same_source=exclude_same_source
         )
         if is_duplicate:
             add_failure(
                 self.CATEGORY_DUPLICATE,
                 f"与题库题目语义重复（相似度 {similarity}）",
+                similar_to=similar_to,
+                similarity=similarity,
             )
 
-        # 6. 产品级补充规则：例题必须带答案解析（错因诊断依赖）
+        # 6. 答案解析缺失 → hard fail；答案/解析一致性 → warning
         if not question.analysis or not question.analysis.strip():
             add_failure(self.CATEGORY_ANALYSIS, "缺少答案解析")
+        else:
+            consistency_reason = QuestionValidator.check_answer_analysis_consistency(question)
+            if consistency_reason:
+                add_warning(consistency_reason)
 
-        # 6.1 答案/解析一致性（hjy 对齐 ANS-001 / EXPLAIN-001）
-        consistency_reason = QuestionValidator.check_answer_analysis_consistency(question)
-        if consistency_reason:
-            add_failure(self.CATEGORY_ANALYSIS, consistency_reason)
+        # 7. 误解标签 ID 存在 → hard fail；draft 标签 → warning
+        tag_exists_reason = QuestionValidator.check_misconception_tag_exists(question)
+        if tag_exists_reason:
+            add_failure(self.CATEGORY_TAG, tag_exists_reason)
+        tag_draft_reason = QuestionValidator.check_misconception_tag_informativeness(question)
+        if tag_draft_reason:
+            add_warning(tag_draft_reason)
 
-        # 6.2 误解标签信息量（hjy 对齐 TAG-001）
-        tag_reason = QuestionValidator.check_misconception_tag_informativeness(question)
-        if tag_reason:
-            add_failure(self.CATEGORY_TAG, tag_reason)
-
-        # 6.3 无图风险（hjy 对齐 MEDIA-001）
+        # 8. 无图风险 → warning
         media_reason = QuestionValidator.check_missing_image_risk(question)
         if media_reason:
-            add_failure(self.CATEGORY_ANALYSIS, media_reason)
+            add_warning(media_reason)
 
-        # 7. 整体置信度：每失败一个维度扣 0.2，限制 0~1
+        # 9. 整体置信度：按 hard fail 维度扣分，限制 0~1
         confidence = max(0.0, min(1.0, 1.0 - len(fail_categories) * 0.2))
         confidence = round(confidence, 2)
         is_valid = len(fail_reasons) == 0
 
         logger.info(
-            f"[{self.agent_name}] 验证完成：题目={question.question_id or 'temp'}，"
+            f"[{self.agent_name}] 验证完成：题目={qid}，模式={mode}，"
             f"通过={is_valid}，置信度={confidence}，"
-            f"失败分类={fail_categories or '无'}，"
+            f"失败分类={fail_categories or '无'}，警告数={len(warnings)}，"
             f"知识点匹配度={knowledge_match_score}，语义相似度={similarity}"
         )
 
         return ValidationReport(
-            question_id=question.question_id or "temp",
+            question_id=qid,
             is_valid=is_valid,
             schema_valid=schema_valid,
             answer_unique=answer_unique,
@@ -187,4 +226,21 @@ class ValidateAgent(BaseAgent):
             semantic_similarity_score=similarity,
             option_conflicts=conflicts or None,
             fail_categories=fail_categories or None,
+            warnings=warnings,
+            fail_details=fail_details or None,
         )
+
+    @staticmethod
+    def _make_detail(qid: str, category: str, reason: str, **extra) -> dict:
+        """构造失败明细（对齐 P0-4 字段清单）。"""
+        return {
+            "question_id": qid,
+            "fail_category": category,
+            "similar_to": extra.get("similar_to"),
+            "similarity": extra.get("similarity"),
+            "matched_pattern": extra.get("matched_pattern"),
+            "option_label": extra.get("option_label"),
+            "reason": reason,
+            "suggested_action": extra.get("suggested_action")
+            or ValidateAgent.SUGGESTED_ACTION.get(category, ""),
+        }

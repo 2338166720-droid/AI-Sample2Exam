@@ -58,8 +58,8 @@ def test_answer_analysis_consistency_ok():
 def test_validate_agent_flags_option_ambiguity():
     q = make_mc(options={"A": "A", "B": "队列", "C": "链表", "D": "树"}, answer="B")
     report = ValidateAgent().run(ValidateQuestionRequest(question=q)).data
-    assert report.is_valid is False
-    assert report.fail_categories.get("option_conflict", 0) >= 1
+    assert report.is_valid is True  # 选项歧义为 warning，不判 invalid
+    assert any("歧义" in w for w in report.warnings)
 
 
 # ---------- 典型编程题测试用例回归（胡金燕测试用例集） ----------
@@ -218,8 +218,8 @@ def test_distractor_tag_relevance_detected():
 def test_validate_agent_flags_templated_tag():
     q = make_mc(misconception_tag="MIS-DS-002")
     report = ValidateAgent().run(ValidateQuestionRequest(question=q)).data
-    assert report.is_valid is False
-    assert report.fail_categories.get("misconception_tag", 0) >= 1
+    assert report.is_valid is True  # draft 标签为 warning，不判 invalid
+    assert any("通用模板" in w for w in report.warnings)
 
 
 # ---------- 题干可解性（STEM-001）与无图风险（MEDIA-001） ----------

@@ -54,6 +54,10 @@ baseline/pytasksyn/output/
 !data/frozen/408/
 !data/frozen/408/**
 
+# 交付报告（不受 *.csv 屏蔽影响）
+!reports/week4/
+!reports/week4/*.csv
+
 # ===== 其他 =====
 *.pyc
 .DS_Store
@@ -65,5 +69,7 @@ AI-Sample2Exam-feature-cxj-week2/
 # 队友交接内容 + 本地交接文档（仅本地保留，勿提交）
 02_给智能体板块/
 AI-Sample2Exam-feature-hjy-data/
+AI-Sample2Exam-feature-cxj-frontend/
 给dyh/
+dyh_handoff/
 docs/handoff/

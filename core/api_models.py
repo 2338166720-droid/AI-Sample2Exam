@@ -43,6 +43,8 @@ class ValidateQuestionRequest(BaseModel):
     question: MCQuestion = Field(description="待验证题目")
     # 第三周新增：语义查重的对比题库（可选，向后兼容）
     question_pool: Optional[List[MCQuestion]] = Field(default=None, description="用于语义查重的已有题库")
+    # 第四周整改：验证模式
+    mode: str = Field(default="new_generation", description="验证模式：frozen_bank_audit / new_generation")
 
 
 class ValidateQuestionResponse(BaseResponse):
