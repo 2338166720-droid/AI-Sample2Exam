@@ -40,8 +40,8 @@ class IRTCalibrator:
         try:
             return cls._calibrate_girth(response_matrix, question_ids)
         except Exception as exc:
-            logger.warning(f"[irt_calibrator] girth 2PL 估计失败，回退简化矩估计法: {exc}")
-            return cls._calibrate_fallback(response_matrix, question_ids)
+            logger.warning(f"[irt_calibrator] girth 2PL 估计失败，回退自研 2PL: {exc}")
+            return cls.calibrate_2pl(response_matrix, question_ids)
 
     @classmethod
     def difficulty_to_level(cls, difficulty_value: float) -> DifficultyLevel:
@@ -59,6 +59,78 @@ class IRTCalibrator:
             cls.DIFFICULTY_MAX - cls.DIFFICULTY_MIN
         )
         return round(max(0.0, min(1.0, normalized)), 4)
+
+    @classmethod
+    def calibrate_2pl(
+        cls, response_matrix, question_ids, max_iter: int = 30, tol: float = 1e-3
+    ) -> List[DifficultyParams]:
+        """自研 2PL 参数估计：矩估计初始化 + 牛顿迭代微调 + 异常过滤。
+
+        稳定性优先：全对/全错题目自动降级为极端难度；迭代不收敛保留矩估计结果，绝不报错。
+
+        :param response_matrix: 作答矩阵，行=学生、列=题目，值 1=答对 / 0=答错
+        :param question_ids: 题目 ID 列表
+        :param max_iter: 牛顿迭代最大次数
+        :param tol: 收敛阈值
+        """
+        cls._validate(response_matrix, question_ids)
+        matrix = np.asarray(response_matrix, dtype=float)
+        n_people, n_items = matrix.shape
+        col_means = matrix.mean(axis=0)
+
+        # 学生能力代理：标准化总分
+        total = matrix.sum(axis=1)
+        theta = (total - total.mean()) / (total.std() + 1e-9)
+
+        # 异常值过滤：全对/全错列
+        extreme = (col_means <= 0.0) | (col_means >= 1.0)
+
+        # 矩估计初始化：b = -logit(p)，p 钳制避免极端
+        p = np.clip(col_means, 0.02, 0.98)
+        b = -np.log(p / (1.0 - p))
+
+        # 牛顿迭代微调 b（1PL 一维牛顿，固定 theta）
+        converged = True
+        for _ in range(max_iter):
+            max_delta = 0.0
+            for j in range(n_items):
+                if extreme[j]:
+                    continue
+                prob = cls._sigmoid(theta - b[j])
+                f = prob.mean() - col_means[j]
+                fp = -(prob * (1.0 - prob)).mean()
+                if abs(fp) < 1e-12:
+                    continue
+                step = f / fp
+                b[j] -= step
+                max_delta = max(max_delta, abs(step))
+            if max_delta < tol:
+                break
+        else:
+            converged = False
+
+        # 区分度 a：点二列相关（题目-剩余总分），缩放并钳制 [0,2]
+        a = np.zeros(n_items)
+        for j in range(n_items):
+            if extreme[j]:
+                continue
+            item = matrix[:, j]
+            rest = total - item
+            if np.std(item) > 0 and np.std(rest) > 0:
+                r = float(np.corrcoef(item, rest)[0, 1])
+                a[j] = max(0.0, min(2.0, 2.0 * r))
+
+        # 极端题目降级：全对→最容易，全错→最难，区分度 0
+        for j in range(n_items):
+            if col_means[j] >= 1.0:
+                b[j] = cls.DIFFICULTY_MIN
+                a[j] = 0.0
+            elif col_means[j] <= 0.0:
+                b[j] = cls.DIFFICULTY_MAX
+                a[j] = 0.0
+
+        method = "self_2pl" if converged else "self_2pl_not_converged"
+        return cls._build_params(question_ids, matrix, b, a, theta, method)
 
     # ---------- 内部实现 ----------
     @staticmethod

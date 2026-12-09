@@ -72,9 +72,38 @@ def test_calibrate_fallback_when_girth_unavailable(monkeypatch):
     params = IRTCalibrator.calibrate(matrix, ["easy", "hard"])
 
     assert len(params) == 2
-    assert all(p.calibrate_method == "moment_estimation_2pl" for p in params)
+    assert all(p.calibrate_method in ("self_2pl", "self_2pl_not_converged") for p in params)
     # 兜底路径同样满足：简单题难度低、难题难度高
     assert params[0].difficulty_value < params[1].difficulty_value
+
+
+def test_calibrate_2pl_self_developed():
+    random.seed(7)
+    matrix = SimulatedStudent.batch_simulate(
+        [DifficultyLevel.EASY, DifficultyLevel.MEDIUM, DifficultyLevel.HARD],
+        sample_per_question=300,
+    )
+    params = IRTCalibrator.calibrate_2pl(matrix, ["easy", "medium", "hard"])
+    assert len(params) == 3
+    assert params[0].difficulty_value < params[1].difficulty_value < params[2].difficulty_value
+    assert all(p.calibrate_method.startswith("self_2pl") for p in params)
+    for p in params:
+        assert -3.0 <= p.difficulty_value <= 3.0
+        assert 0.0 <= p.discrimination <= 2.0
+
+
+def test_calibrate_2pl_extreme_input_no_error():
+    # 全对 + 全错题目不报错，自动降级为极端难度
+    matrix = [
+        [1, 1, 0, 0],  # 学生1
+        [1, 1, 0, 0],  # 学生2
+        [1, 1, 0, 0],  # 学生3
+    ]
+    # 列0、1全对，列2、3全错
+    params = IRTCalibrator.calibrate_2pl(matrix, ["all_correct", "all_correct2", "all_wrong", "all_wrong2"])
+    assert len(params) == 4
+    # 全对 → 最容易（b 最低），全错 → 最难（b 最高）
+    assert params[0].difficulty_value <= params[2].difficulty_value
 
 
 def test_calibrate_agent_integration():
