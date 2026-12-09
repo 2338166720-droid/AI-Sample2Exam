@@ -14,6 +14,28 @@ from core.misconception_tags import TAG_BY_ID, TAG_BY_NAME, TAG_DETAIL, TAG_STAT
 from core.schemas import MCQuestion
 
 
+# ===== 6 大类标准失败原因标签（与胡金燕对齐） =====
+FAILURE_CATEGORIES = (
+    "schema_error",
+    "answer_error",
+    "knowledge_mismatch",
+    "semantic_duplicate",
+    "option_conflict",
+    "code_run_error",
+)
+
+# 验证模块内部 fail_categories 键 → 6 大类标准标签
+CATEGORY_TO_LABEL = {
+    "schema": "schema_error",
+    "answer_consistency": "answer_error",
+    "analysis": "answer_error",
+    "knowledge_match": "knowledge_mismatch",
+    "misconception_tag": "knowledge_mismatch",
+    "semantic_duplicate": "semantic_duplicate",
+    "option_conflict": "option_conflict",
+}
+
+
 class QuestionValidator:
     """题目通用校验工具（类方法/静态方法形式，无需实例化即可调用）。"""
 
