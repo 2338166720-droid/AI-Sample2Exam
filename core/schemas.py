@@ -115,6 +115,7 @@ class ValidationReport(BaseModel):
         default=None,
         description="失败明细（question_id/fail_category/similar_to/similarity/matched_pattern/option_label/reason/suggested_action）",
     )
+    validation_status: Optional[str] = Field(default=None, description="验证级状态（valid/invalid）")
 
 
 # ========== 4. 难度参数（校准Agent输出） ==========
@@ -126,6 +127,7 @@ class DifficultyParams(BaseModel):
     guess_prob: float = Field(ge=0, le=1, default=0.25, description="猜测概率c值")
     predict_accuracy: float = Field(ge=0, le=1, description="预测正确率")
     calibrate_method: str = Field(default="simulated_student_irt", description="校准方法")
+    calibration_status: Optional[str] = Field(default=None, description="校准状态（completed/failed）")
 
 
 # ========== 5. 成套试卷（组卷Agent输出） ==========

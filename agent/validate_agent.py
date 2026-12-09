@@ -228,6 +228,7 @@ class ValidateAgent(BaseAgent):
             fail_categories=fail_categories or None,
             warnings=warnings,
             fail_details=fail_details or None,
+            validation_status="valid" if is_valid else "invalid",
         )
 
     @staticmethod

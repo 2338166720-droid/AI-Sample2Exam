@@ -124,6 +124,7 @@ class IRTCalibrator:
                     guess_prob=cls.GUESS_PROB,
                     predict_accuracy=round(accuracy, 4),
                     calibrate_method=method,
+                    calibration_status="completed",
                 )
             )
         return params
