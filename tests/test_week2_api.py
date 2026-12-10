@@ -62,6 +62,16 @@ def test_main_question_bank_uses_300_baseline_contract():
         params={"page": 1, "page_size": 1, "include_fallback": "true"},
     ).json()["data"]
     assert full_page["total"] == 300
+    placeholders = client.get(
+        "/api/questions",
+        params={
+            "page": 1,
+            "page_size": 20,
+            "is_placeholder": "true",
+        },
+    ).json()["data"]
+    assert placeholders["total"] == 9
+    assert all(item["is_placeholder"] is True for item in placeholders["items"])
     item = page["items"][0]
     for field in (
         "question_id",
@@ -428,6 +438,20 @@ def test_generated_question_bank_list_filters_and_detail():
         },
     ).json()
     assert fallback["data"]["total"] == 116
+
+    placeholders = client.get(
+        "/api/generated-questions",
+        params={
+            "page": 1,
+            "page_size": 20,
+            "is_placeholder": "true",
+        },
+    ).json()
+    assert placeholders["data"]["total"] == 9
+    assert all(
+        item["is_placeholder"] is True
+        for item in placeholders["data"]["items"]
+    )
 
     question_id = page["data"]["items"][0]["question_id"]
     detail = client.get(f"/api/generated-questions/{question_id}").json()

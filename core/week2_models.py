@@ -55,6 +55,7 @@ class QuestionListItem(BaseModel):
     source_type: Optional[str] = None
     generation_status: Optional[str] = None
     validation_status: Optional[str] = None
+    is_placeholder: bool = False
     misconception_tags: List[MisconceptionTagView] = Field(default_factory=list)
     seed_priority: Optional[str] = None
     review_status: str

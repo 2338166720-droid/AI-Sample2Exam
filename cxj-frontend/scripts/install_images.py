@@ -14,7 +14,7 @@ from pathlib import Path, PurePosixPath
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parents[1]
 DATA_ROOT = REPO_ROOT / "data" / "frozen" / "408"
-QUESTION_FILE = DATA_ROOT / "408_questions_v2_4_1.jsonl"
+QUESTION_FILE = DATA_ROOT / "question_bank_v3" / "408_question_bank_v3.jsonl"
 DEFAULT_TARGET = DATA_ROOT / "images"
 DEFAULT_MANIFEST = DATA_ROOT / "images_manifest.csv"
 DEFAULT_REPORT = REPO_ROOT / "cxj-frontend" / "docs" / "image-resource-report.md"

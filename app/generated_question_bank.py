@@ -16,6 +16,7 @@ GENERATED_BANK_FILE = (
     / "question_bank_v3"
     / "408_question_bank_v3.csv"
 )
+PLACEHOLDER_FILE = GENERATED_BANK_FILE.parent / "placeholder_question_ids_v1.csv"
 
 
 class GeneratedQuestionBank:
@@ -23,6 +24,17 @@ class GeneratedQuestionBank:
         self.path = path
         with path.open(encoding="utf-8-sig", newline="") as handle:
             self.records = list(csv.DictReader(handle))
+        with PLACEHOLDER_FILE.open(encoding="utf-8-sig", newline="") as handle:
+            self.placeholder_ids = {
+                row["question_id"]
+                for row in csv.DictReader(handle)
+                if row.get("is_placeholder", "").lower() == "true"
+            }
+        for row in self.records:
+            row["is_placeholder"] = (
+                row.get("is_placeholder", "").lower() == "true"
+                or row["question_id"] in self.placeholder_ids
+            )
         self.by_id = {row["question_id"]: row for row in self.records}
 
     @staticmethod
@@ -47,6 +59,7 @@ class GeneratedQuestionBank:
             "generation_status": row["generation_status"],
             "validation_status": row["validation_status"],
             "source_type": row["source_type"],
+            "is_placeholder": bool(row.get("is_placeholder")),
         }
 
     def list(
@@ -60,9 +73,19 @@ class GeneratedQuestionBank:
         source_type: str | None = None,
         search: str | None = None,
         include_fallback: bool = False,
+        is_placeholder: bool | None = None,
     ) -> dict[str, Any]:
         rows = self.records
-        if not include_fallback and not source_type:
+        if is_placeholder is None:
+            if not include_fallback and not source_type:
+                rows = [row for row in rows if not row.get("is_placeholder")]
+        else:
+            rows = [
+                row
+                for row in rows
+                if bool(row.get("is_placeholder")) is is_placeholder
+            ]
+        if not include_fallback and not source_type and is_placeholder is not True:
             rows = [
                 row
                 for row in rows

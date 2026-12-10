@@ -219,12 +219,13 @@ def agent_response(response_model, resp):
 @app.get("/health", response_model=BaseResponse, summary="服务健康检查")
 def health_check():
     decisions = store.latest_decisions()
-    _, total, stats = question_bank.list_questions(
+    _, _, stats = question_bank.list_questions(
         page=1,
         page_size=1,
         decisions=decisions,
         include_fallback=True,
     )
+    total = len(question_bank.records)
     return ok(
         {
             "status": "running",
@@ -291,6 +292,7 @@ def list_questions(
     validation_status: Optional[str] = None,
     include_fallback: bool = False,
     source_type: Optional[str] = None,
+    is_placeholder: Optional[bool] = None,
     has_images: Optional[bool] = None,
     difficulty: Optional[str] = None,
     sort: str = Query(default="year_desc", pattern="^(year|subject|review)_(asc|desc)$"),
@@ -309,6 +311,7 @@ def list_questions(
         validation_status=validation_status,
         include_fallback=include_fallback,
         source_type=source_type,
+        is_placeholder=is_placeholder,
         has_images=has_images,
         difficulty=difficulty,
         sort=sort,
@@ -344,6 +347,7 @@ def list_generated_questions(
     source_type: Optional[str] = None,
     search: Optional[str] = None,
     include_fallback: bool = False,
+    is_placeholder: Optional[bool] = None,
 ):
     return ok(
         generated_question_bank.list(
@@ -355,6 +359,7 @@ def list_generated_questions(
             source_type=source_type,
             search=search,
             include_fallback=include_fallback,
+            is_placeholder=is_placeholder,
         )
     )
 
@@ -820,12 +825,13 @@ def export_paper_file(
 )
 def metrics_dashboard():
     decisions = store.latest_decisions()
-    _, total, stats = question_bank.list_questions(
+    _, _, stats = question_bank.list_questions(
         page=1,
         page_size=1,
         decisions=decisions,
         include_fallback=True,
     )
+    total = len(question_bank.records)
     pending = sum(decision not in {"approve", "reject"} for decision in decisions.values())
     pending += total - len(decisions)
     review = store.review_summary()
@@ -926,12 +932,13 @@ def experiment_metrics():
 )
 def export_stage4_metrics():
     decisions = store.latest_decisions()
-    _, question_total, stats = question_bank.list_questions(
+    _, _, stats = question_bank.list_questions(
         page=1,
         page_size=1,
         decisions=decisions,
         include_fallback=True,
     )
+    question_total = len(question_bank.records)
     generated = question_metrics.summary()
     quality = store.quality_summary()
     review = store.review_summary()

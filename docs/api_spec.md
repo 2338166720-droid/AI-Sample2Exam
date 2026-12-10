@@ -143,6 +143,14 @@ data/frozen/408/question_bank_v3/408_question_bank_v3.jsonl
 
 显式传入 `include_fallback=true` 时才返回完整 300 题。组卷和题目生成的候选池也默认排除 116 道确定性回退题。
 
+题目列表和生成题库接口支持：
+
+```text
+is_placeholder=true
+```
+
+用于只查询占位题。默认请求以及 `is_placeholder=false` 都会排除占位题；显式查询占位题时允许同时查看其回退来源。当前 9 道 placeholder 候选题全部属于 116 道回退题，因此默认可见数量仍为 184。
+
 文件下载接口直接返回文件流，不使用 `BaseResponse`；下载失败时返回 `404` 或 `422`。
 
 试卷导出参数：

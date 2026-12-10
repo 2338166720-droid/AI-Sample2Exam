@@ -203,6 +203,7 @@ function questionMeta(item) {
       ${item.bloom_level ? `<span>Bloom ${escapeHtml(item.bloom_level)}</span>` : `<span class="warn">Bloom unlabeled</span>`}
       ${item.validation_status ? `<span class="${validationClass}">验证 ${escapeHtml(item.validation_status)}</span>` : ""}
       ${item.source_type ? `<span>${escapeHtml(item.source_type)}</span>` : ""}
+      ${item.is_placeholder ? `<span class="warn">占位题</span>` : ""}
       ${item.seed_priority ? `<span class="good">种子 ${escapeHtml(item.seed_priority)}</span>` : ""}
       ${item.blind_test ? `<span class="warn">Blind Test</span>` : ""}
       ${item.review_decision ? `<span class="good">审核：${escapeHtml(item.review_decision)}</span>` : ""}
@@ -345,7 +346,8 @@ async function loadQuestions(page = state.page) {
   });
   const mapping = [
     ["filter-search", "search"], ["filter-subject", "subject"], ["filter-type", "question_type"],
-    ["filter-year", "year_from"], ["filter-review", "validation_status"], ["filter-images", "has_images"]
+    ["filter-year", "year_from"], ["filter-review", "validation_status"],
+    ["filter-placeholder", "is_placeholder"], ["filter-images", "has_images"]
   ];
   for (const [id, key] of mapping) {
     const value = $(`#${id}`).value.trim();
@@ -735,6 +737,7 @@ function generatedBankMeta(item) {
       ${item.misconception_tag ? `<span>${escapeHtml(item.misconception_tag)}</span>` : ""}
       <span class="${item.validation_status === "passed" ? "good" : "warn"}">验证 ${escapeHtml(item.validation_status)}</span>
       <span>${escapeHtml(item.source_type)}</span>
+      ${item.is_placeholder ? `<span class="warn">占位题</span>` : ""}
     </div>
   `;
 }
@@ -771,7 +774,8 @@ async function loadGeneratedBank(page = 1) {
     ["generated-search", "search"],
     ["generated-subject", "subject"],
     ["generated-status", "validation_status"],
-    ["generated-source", "source_type"]
+    ["generated-source", "source_type"],
+    ["generated-placeholder", "is_placeholder"]
   ];
   for (const [id, key] of mapping) {
     const value = $(`#${id}`).value.trim();

@@ -116,6 +116,10 @@
             <option value="candidate">候选</option>
             <option value="rejected">驳回</option>
           </select>
+          <select id="filter-placeholder">
+            <option value="">排除占位题</option>
+            <option value="true">只看占位题</option>
+          </select>
           <select id="filter-images">
             <option value="">全部图片状态</option>
             <option value="false">无图</option>
@@ -348,6 +352,10 @@
             <option value="seed">种子题</option>
             <option value="kg_rag_generated">KG-RAG 生成</option>
             <option value="kg_rag_deterministic_fallback">规则回退</option>
+          </select>
+          <select id="generated-placeholder">
+            <option value="">排除占位题</option>
+            <option value="true">只看占位题</option>
           </select>
           <button class="btn primary" type="submit">筛选</button>
         </form>

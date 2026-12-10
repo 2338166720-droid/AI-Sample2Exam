@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import json
 import math
 import random
@@ -23,11 +24,13 @@ from core.misconception_tags import TAG_BY_ID, TAG_DETAIL, TAG_STATUS
 ROOT_DIR = Path(__file__).resolve().parents[1]
 FROZEN_DIR = ROOT_DIR / "data" / "frozen" / "408"
 QUESTION_FILE = FROZEN_DIR / "question_bank_v3" / "408_question_bank_v3.jsonl"
-LEGACY_QUESTION_FILE = FROZEN_DIR / "408_questions_v2_4_1.jsonl"
 KNOWLEDGE_FILE = FROZEN_DIR / "408_knowledge_points_final_v1_locked.jsonl"
 GOLD_FILE = FROZEN_DIR / "evaluation" / "408_gold_samples_v2_frozen_v1.jsonl"
 GENERATION_TRACE_FILE = (
     FROZEN_DIR / "question_bank_v3" / "kg_rag_generation_trace_v3.jsonl"
+)
+PLACEHOLDER_FILE = (
+    FROZEN_DIR / "question_bank_v3" / "placeholder_question_ids_v1.csv"
 )
 
 
@@ -65,10 +68,12 @@ def _bloom_value(value: Any) -> str | None:
 class FrozenQuestionBank:
     def __init__(self) -> None:
         self.records = read_jsonl(QUESTION_FILE)
-        legacy_by_id = {
-            row["id"]: row
-            for row in read_jsonl(LEGACY_QUESTION_FILE)
-        }
+        with PLACEHOLDER_FILE.open(encoding="utf-8-sig", newline="") as handle:
+            self.placeholder_ids = {
+                row["question_id"]
+                for row in csv.DictReader(handle)
+                if row.get("is_placeholder", "").lower() == "true"
+            }
         for index, row in enumerate(self.records, start=1):
             row["id"] = row.get("id") or row.get("question_id")
             row["stem_text"] = row.get("stem_text") or row.get("stem") or ""
@@ -98,12 +103,12 @@ class FrozenQuestionBank:
                 if item.get("kp_id")
             ]
             row["tags"] = row.get("tags") or []
-            row["images"] = (
-                row.get("images")
-                or (legacy_by_id.get(row["id"]) or {}).get("images")
-                or []
-            )
+            row["images"] = row.get("images") or []
             row["answer_available"] = row.get("answer_available", True)
+            row["is_placeholder"] = bool(
+                row.get("is_placeholder")
+                or row["id"] in self.placeholder_ids
+            )
         self.knowledge_points = read_jsonl(KNOWLEDGE_FILE)
         self.gold = {row["id"]: row for row in read_jsonl(GOLD_FILE)}
         self.seed_by_id = {
@@ -272,6 +277,7 @@ class FrozenQuestionBank:
             source_type=record.get("source_type"),
             generation_status=record.get("generation_status"),
             validation_status=record.get("validation_status"),
+            is_placeholder=bool(record.get("is_placeholder")),
             misconception_tags=self._misconception_views(record),
             seed_priority=(self.seed_by_id.get(record["id"]) or {}).get("seed_priority"),
             review_status=record.get("review_status") or "unknown",
@@ -344,6 +350,7 @@ class FrozenQuestionBank:
         include_blind_test: bool = True,
         include_fallback: bool = False,
         source_type: str | None = None,
+        is_placeholder: bool | None = None,
     ) -> bool:
         if not include_blind_test and record.get("year") == 2026:
             return False
@@ -359,9 +366,16 @@ class FrozenQuestionBank:
             return False
         if source_type and record.get("source_type") != source_type:
             return False
+        placeholder = bool(record.get("is_placeholder"))
+        if is_placeholder is None:
+            if placeholder and not (include_fallback or source_type):
+                return False
+        elif placeholder is not is_placeholder:
+            return False
         if (
             not include_fallback
             and not source_type
+            and is_placeholder is not True
             and record.get("source_type") == "kg_rag_deterministic_fallback"
         ):
             return False
@@ -411,6 +425,7 @@ class FrozenQuestionBank:
         difficulty: str | None = None,
         include_fallback: bool = False,
         source_type: str | None = None,
+        is_placeholder: bool | None = None,
         sort: str = "year_desc",
         decisions: dict[str, str] | None = None,
     ) -> tuple[list[QuestionListItem], int, dict[str, Any]]:
@@ -432,6 +447,7 @@ class FrozenQuestionBank:
                 difficulty=difficulty,
                 include_fallback=include_fallback,
                 source_type=source_type,
+                is_placeholder=is_placeholder,
             )
         ]
         reverse = sort.endswith("_desc")
@@ -506,6 +522,7 @@ class FrozenQuestionBank:
                 include_blind_test=constraints.include_blind_test,
                 include_fallback=constraints.include_fallback,
             )
+            and not record.get("is_placeholder")
             and self._question_type(record) in constraints.question_types
             and (
                 not constraints.knowledge_points
@@ -582,6 +599,7 @@ class FrozenQuestionBank:
                 params.include_fallback
                 or row.get("source_type") != "kg_rag_deterministic_fallback"
             )
+            and not row.get("is_placeholder")
             and (not params.only_approved or row["id"] in approved_ids)
             and (not explicit_pool_ids or row["id"] in explicit_pool_ids)
         ]

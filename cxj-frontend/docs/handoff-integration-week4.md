@@ -1,5 +1,7 @@
 ﻿# HJY_Week3 联调交接说明
 
+> 第四周最终确认：不要使用旧版 `408_question_bank_v3_dyh_mc_compatible.json`；正式生成题保留 `single_choice`，并以 `408_question_bank_v3.jsonl` 为唯一数据源。
+
 ## 1. 给智能体板块
 
 优先读取：

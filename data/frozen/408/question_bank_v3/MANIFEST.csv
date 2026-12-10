@@ -1,6 +1,8 @@
 ﻿repo_path,source_path,purpose
 data/frozen/408/question_bank_v3/408_question_bank_v3.jsonl,05_最终300题库_v3/408_question_bank_v3.jsonl,最终300道题库程序读取版
 data/frozen/408/question_bank_v3/408_question_bank_v3.csv,05_最终300题库_v3/408_question_bank_v3.csv,最终300道题库人工查看版
+data/frozen/408/question_bank_v3/fallback_question_ids_v1.csv,local,前端默认过滤的116道确定性回退题
+data/frozen/408/question_bank_v3/placeholder_question_ids_v1.csv,local,默认过滤的9道placeholder候选题
 data/frozen/408/question_bank_v3/408_generated_questions_v3.jsonl,05_最终300题库_v3/408_generated_questions_v3.jsonl,200道生成有效题
 data/frozen/408/question_bank_v3/408_generated_candidates_v3.jsonl,05_最终300题库_v3/408_generated_candidates_v3.jsonl,200道生成候选题本轮全部通过
 data/frozen/408/question_bank_v3/408_misconception_distractors_v3.jsonl,05_最终300题库_v3/408_misconception_distractors_v3.jsonl,误解标签驱动的干扰项与错因

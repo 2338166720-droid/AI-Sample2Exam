@@ -19,7 +19,7 @@
 | 文件 | 用途 |
 |---|---|
 | `data/frozen/408/question_bank_v3/408_question_bank_v3.jsonl` | 300 题唯一基线 |
-| `data/frozen/408/question_bank_v3/408_question_bank_v3_dyh_mc_compatible.json` | dyh `MCQuestion` 兼容输入 |
+| `data/frozen/408/question_bank_v3/408_question_bank_v3.jsonl` | 300 题唯一程序数据源 |
 | `utils/hjy-week3/dyh_validation_adapter.py` | 内部题库转验证请求 |
 | `docs/integration/hjy-week3/dyh_interface_alignment.md` | 字段和题型映射 |
 | `docs/integration/hjy-week3/08_联调交接说明.md` | 联调总说明 |
