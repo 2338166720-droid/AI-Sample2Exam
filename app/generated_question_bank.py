@@ -33,6 +33,7 @@ class GeneratedQuestionBank:
         for row in self.records:
             row["is_placeholder"] = (
                 row.get("is_placeholder", "").lower() == "true"
+                or row.get("source_type") == "kg_rag_deterministic_fallback"
                 or row["question_id"] in self.placeholder_ids
             )
         self.by_id = {row["question_id"]: row for row in self.records}

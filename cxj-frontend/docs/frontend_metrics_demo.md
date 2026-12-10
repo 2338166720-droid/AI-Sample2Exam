@@ -25,6 +25,9 @@
 - 质量报告总数；
 - valid / pending_review / invalid 分布；
 - 综合置信度均值；
+- Warning 数量；Warning 才计入问题率；
+- Notice 数量；Notice 不计失败率；
+- 占位题数量；
 - 失败原因分类。
 
 ### 300 题冻结题库

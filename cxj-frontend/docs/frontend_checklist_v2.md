@@ -8,7 +8,7 @@
 |---|---|---|
 | 主题目列表为 300 题 | 通过 | `/health.dataset_questions == 300` |
 | 默认演示题列表为 184 题 | 通过 | 默认排除 116 道确定性回退题 |
-| `is_placeholder=true` 过滤 | 通过 | 默认排除，9 道候选可通过显式筛选查看 |
+| `is_placeholder=true` 过滤 | 通过 | 默认排除；116 道占位题可通过显式筛选查看，其中 9 道为优先修复候选 |
 | 指标面板读取 `question_bank_v3` | 通过 | `app/question_metrics.py` |
 | 指标优先读取 summary JSON | 通过 | `408_generation_metrics_v3_summary.json` |
 | 列表展示题型、难度、Bloom、知识点、验证状态 | 通过 | `QuestionListItem` 与前端口径 |

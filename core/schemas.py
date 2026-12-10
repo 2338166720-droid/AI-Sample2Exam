@@ -64,6 +64,8 @@ class MCQuestion(BaseModel):
     misconception_tag: Optional[str] = Field(default=None, description="对应误解标签（干扰项设计依据）")
     analysis: Optional[str] = Field(default=None, description="答案解析")
     source: Optional[str] = Field(default="ai_generated", description="题目来源")
+    is_placeholder: bool = Field(default=False, description="是否为占位题")
+    placeholder_reason: Optional[str] = Field(default=None, description="占位原因")
 
     @field_validator("options")
     @classmethod
@@ -91,6 +93,8 @@ class ValidationReport(BaseModel):
     semantic_duplicate: bool = Field(description="语义重复检测结果")
     knowledge_match: bool = Field(description="知识点匹配校验结果")
     fail_reasons: List[str] = Field(default_factory=list, description="失败原因清单")
+    warnings: List[str] = Field(default_factory=list, description="需要关注但不阻断的警告")
+    notices: List[str] = Field(default_factory=list, description="已解释的基线提示，不计入失败")
     confidence_score: float = Field(ge=0, le=1, description="整体置信度得分")
     validate_time: Optional[str] = Field(default=None, description="验证时间")
     # ===== 第三周新增：多维度校验量化输出（全部可选，向后兼容） =====

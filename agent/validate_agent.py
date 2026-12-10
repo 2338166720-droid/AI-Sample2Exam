@@ -86,6 +86,8 @@ class ValidateAgent(BaseAgent):
         question_pool = req.question_pool or []
         fail_reasons: List[str] = []
         fail_categories: Dict[str, int] = {}
+        warnings: List[str] = []
+        notices: List[str] = []
 
         def add_failure(category: str, reason: str) -> None:
             fail_reasons.append(reason)
@@ -160,12 +162,12 @@ class ValidateAgent(BaseAgent):
         # 6.2 误解标签信息量（hjy 对齐 TAG-001）
         tag_reason = QuestionValidator.check_misconception_tag_informativeness(question)
         if tag_reason:
-            add_failure(self.CATEGORY_TAG, tag_reason)
+            notices.append(tag_reason)
 
         # 6.3 无图风险（hjy 对齐 MEDIA-001）
         media_reason = QuestionValidator.check_missing_image_risk(question)
         if media_reason:
-            add_failure(self.CATEGORY_ANALYSIS, media_reason)
+            warnings.append(media_reason)
 
         # 7. 整体置信度：每失败一个维度扣 0.2，限制 0~1
         confidence = max(0.0, min(1.0, 1.0 - len(fail_categories) * 0.2))
@@ -187,6 +189,8 @@ class ValidateAgent(BaseAgent):
             semantic_duplicate=not is_duplicate,   # 统一 True=通过：无重复
             knowledge_match=knowledge_match,       # 统一 True=通过：在词表内
             fail_reasons=fail_reasons,
+            warnings=warnings,
+            notices=notices,
             confidence_score=confidence,
             validate_time=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             knowledge_match_score=knowledge_match_score,

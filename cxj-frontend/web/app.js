@@ -41,27 +41,40 @@ function toast(message, isError = false) {
 }
 
 async function api(path, options = {}) {
-  const response = await fetch(path, options);
+  const requestId = `cxj-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`}`;
+  const headers = new Headers(options.headers || {});
+  headers.set("X-Request-ID", requestId);
+  const response = await fetch(path, { ...options, headers });
+  const responseRequestId = response.headers.get("X-Request-ID") || requestId;
+  const withRequestId = message => message.includes("request_id=")
+    ? message
+    : `${message}（request_id=${responseRequestId}）`;
   let payload;
   try {
     payload = await response.json();
   } catch {
-    throw new Error(`HTTP ${response.status}：后端返回了非 JSON 内容`);
+    throw new Error(withRequestId(`HTTP ${response.status}：后端返回了非 JSON 内容`));
   }
   if (!response.ok) {
-    throw new Error(payload.detail ? JSON.stringify(payload.detail) : `HTTP ${response.status}`);
+    throw new Error(withRequestId(
+      payload.detail ? JSON.stringify(payload.detail) : `HTTP ${response.status}`
+    ));
   }
   if (typeof payload.success !== "boolean") {
-    throw new Error("响应不符合 BaseResponse 契约");
+    throw new Error(withRequestId("响应不符合 BaseResponse 契约"));
   }
   if (!payload.success && !options.allowFailure) {
-    throw new Error(payload.msg || "请求失败");
+    throw new Error(withRequestId(payload.msg || "请求失败"));
   }
   return payload;
 }
 
 async function downloadFile(path, fallbackName) {
-  const response = await fetch(path);
+  const requestId = `cxj-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`}`;
+  const response = await fetch(path, {
+    headers: { "X-Request-ID": requestId }
+  });
+  const responseRequestId = response.headers.get("X-Request-ID") || requestId;
   if (!response.ok) {
     let message = `HTTP ${response.status}`;
     try {
@@ -70,7 +83,11 @@ async function downloadFile(path, fallbackName) {
     } catch {
       // Keep the HTTP status when the server did not return JSON.
     }
-    throw new Error(message);
+    throw new Error(
+      message.includes("request_id=")
+        ? message
+        : `${message}（request_id=${responseRequestId}）`
+    );
   }
   const disposition = response.headers.get("content-disposition") || "";
   const utf8Name = disposition.match(/filename\*=UTF-8''([^;]+)/i);
@@ -325,6 +342,9 @@ document.addEventListener("click", async event => {
         ${difficulty ? `<p>IRT：b=${difficulty.difficulty_value} · a=${difficulty.discrimination} · 方法=${escapeHtml(difficulty.calibrate_method)}</p>` : ""}
         <p>流水线：${quality.pipeline_steps.map(escapeHtml).join(" → ")}</p>
         <p>耗时：${quality.elapsed_time == null ? "N/A" : `${quality.elapsed_time}s`}</p>
+        <p>Warning：${(quality.warnings || []).length} 条 · Notice：${(quality.notices || []).length} 条（不计失败）</p>
+        ${(quality.warnings || []).length ? `<ul>${quality.warnings.map(reason => `<li>Warning：${escapeHtml(reason)}</li>`).join("")}</ul>` : ""}
+        ${(quality.notices || []).length ? `<ul>${quality.notices.map(reason => `<li>Notice：${escapeHtml(reason)}</li>`).join("")}</ul>` : ""}
         ${quality.fail_reasons.length ? `<ul>${quality.fail_reasons.map(reason => `<li>${escapeHtml(reason)}</li>`).join("")}</ul>` : ""}
       </div>
     `;
@@ -915,6 +935,25 @@ $("#blind-form").addEventListener("submit", async event => {
 
 $("#refresh-blind").addEventListener("click", loadBlindPage);
 
+$("#prewarm-cache").addEventListener("click", async event => {
+  const button = event.currentTarget;
+  try {
+    button.disabled = true;
+    button.textContent = "预热中…";
+    const payload = await api("/api/cache/prewarm", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ limit: 10 })
+    });
+    toast(payload.msg);
+  } catch (error) {
+    toast(error.message, true);
+  } finally {
+    button.disabled = false;
+    button.textContent = "预热缓存";
+  }
+});
+
 $("#export-stage4-metrics").addEventListener("click", async () => {
   try {
     const filename = await downloadFile(
@@ -935,6 +974,9 @@ async function loadGeneratedQuestionMetrics() {
       <div class="health-row"><span>题目总数</span><strong>${data.total_questions}</strong></div>
       <div class="health-row"><span>生成题 / 种子题</span><strong>${data.generated_questions} / ${data.seed_questions}</strong></div>
       <div class="health-row"><span>验证通过率</span><strong>${(data.validation_pass_rate * 100).toFixed(1)}%</strong></div>
+      <div class="health-row"><span>Warning（计问题率）</span><strong>${data.warning_count || 0}</strong></div>
+      <div class="health-row"><span>Notice（不计失败）</span><strong>${data.notice_count || 0}</strong></div>
+      <div class="health-row"><span>占位题</span><strong>${data.placeholder_count || 0}</strong></div>
       <div class="health-row"><span>生成请求成功率</span><strong>${(data.generation_request_success_rate * 100).toFixed(1)}%</strong></div>
       <div class="health-row"><span>知识点覆盖</span><strong>${data.knowledge_point_coverage} / 110</strong></div>
       <div class="health-row"><span>解析长度 平均 / 最短 / 最长</span><strong>${data.avg_analysis_length} / ${data.min_analysis_length} / ${data.max_analysis_length}</strong></div>
@@ -985,6 +1027,8 @@ async function loadMetrics() {
       <div class="health-row"><span>试卷蓝图</span><strong>${data.blueprint_total} 套</strong></div>
       <div class="health-row"><span>含图但缺资源</span><strong>${data.image_gap_total} 题</strong></div>
       <div class="health-row"><span>质量报告</span><strong>${data.quality_report_total} 次</strong></div>
+      <div class="health-row"><span>Warning / Notice</span><strong>${data.warning_count} / ${data.notice_count}</strong></div>
+      <div class="health-row"><span>占位题</span><strong>${data.placeholder_count}</strong></div>
       <div class="health-row"><span>综合置信度均值</span><strong>${data.mean_combined_confidence == null ? "N/A" : data.mean_combined_confidence}</strong></div>
       <div class="health-row"><span>匿名盲评</span><strong>${data.blind_review_total} 份</strong></div>
       <div class="health-row"><span>实际导出</span><strong>${data.export_total} 次</strong></div>

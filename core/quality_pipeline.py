@@ -96,6 +96,8 @@ class QualityPipeline:
             "validation_report": report.model_dump(mode="json"),
             "difficulty_params": params.model_dump(mode="json") if params else None,
             "fail_reasons": report.fail_reasons,
+            "warnings": report.warnings,
+            "notices": report.notices,
             "pipeline_steps": ["validation", "calibration"],
             "elapsed_time": round(time.perf_counter() - started_at, 4),
         }
@@ -144,6 +146,8 @@ class QualityPipeline:
                     "validation_report": report.model_dump(mode="json"),
                     "difficulty_params": params.model_dump(mode="json") if params else None,
                     "fail_reasons": [],
+                    "warnings": report.warnings,
+                    "notices": report.notices,
                     "pipeline_steps": ["validation", "calibration"],
                 }
 
@@ -188,6 +192,8 @@ class QualityPipeline:
             "validation_report": report.model_dump(mode="json") if report else None,
             "difficulty_params": None,
             "fail_reasons": report.fail_reasons if report else ["验证 Agent 执行失败"],
+            "warnings": report.warnings if report else [],
+            "notices": report.notices if report else [],
             "pipeline_steps": ["validation"],
             "elapsed_time": 0.0,
         }

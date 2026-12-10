@@ -107,6 +107,7 @@ class FrozenQuestionBank:
             row["answer_available"] = row.get("answer_available", True)
             row["is_placeholder"] = bool(
                 row.get("is_placeholder")
+                or row.get("source_type") == "kg_rag_deterministic_fallback"
                 or row["id"] in self.placeholder_ids
             )
         self.knowledge_points = read_jsonl(KNOWLEDGE_FILE)
@@ -192,6 +193,8 @@ class FrozenQuestionBank:
         return result
 
     def _difficulty(self, record: dict[str, Any]) -> str | None:
+        if record.get("source_type") == "seed":
+            return None
         direct = record.get("difficulty_level") or record.get("difficulty")
         if direct in {"easy", "medium", "hard"}:
             return direct
@@ -202,6 +205,8 @@ class FrozenQuestionBank:
         return _difficulty_from_gold(gold.get("difficulty"))
 
     def _bloom(self, record: dict[str, Any]) -> str | None:
+        if record.get("source_type") == "seed":
+            return None
         direct = record.get("bloom_level")
         if direct in {
             "remember",
@@ -395,6 +400,7 @@ class FrozenQuestionBank:
         if search:
             haystack = " ".join(
                 [
+                    record.get("id") or "",
                     record.get("stem_text") or "",
                     record.get("subject") or "",
                     " ".join(record.get("tags") or []),

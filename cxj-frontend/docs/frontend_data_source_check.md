@@ -26,7 +26,7 @@
 - 默认题目列表：184 题；
 - 默认生成/组卷候选池：184 题；
 - 默认排除：116 道 `kg_rag_deterministic_fallback`；
-- 默认排除：`is_placeholder=true`；当前有 9 道候选题，均包含在回退题中；
+- 默认排除：`is_placeholder=true`；当前 116 道回退题全部标记为占位题，其中 9 道是优先修复候选；
 - 显式传 `include_fallback=true` 时可查看完整 300 题。
 
 ## 4. 一致性结果

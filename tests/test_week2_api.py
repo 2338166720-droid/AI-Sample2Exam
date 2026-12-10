@@ -29,6 +29,22 @@ def test_health_and_dataset_counts():
     assert payload["data"]["image_gap_total"] == 0
 
 
+def test_request_id_is_propagated_and_generated():
+    supplied = client.get(
+        "/health",
+        headers={"X-Request-ID": "cxj-test-request-id"},
+    )
+    assert supplied.headers["X-Request-ID"] == "cxj-test-request-id"
+    generated = client.get("/health")
+    assert generated.headers["X-Request-ID"].startswith("api-")
+    failed = client.get(
+        "/api/generated-questions/not-found",
+        headers={"X-Request-ID": "cxj-failed-request"},
+    )
+    assert failed.headers["X-Request-ID"] == "cxj-failed-request"
+    assert "request_id=cxj-failed-request" in failed.json()["msg"]
+
+
 def test_question_list_hides_answers_and_supports_filters():
     response = client.get(
         "/api/questions",
@@ -70,8 +86,16 @@ def test_main_question_bank_uses_300_baseline_contract():
             "is_placeholder": "true",
         },
     ).json()["data"]
-    assert placeholders["total"] == 9
+    assert placeholders["total"] == 116
     assert all(item["is_placeholder"] is True for item in placeholders["items"])
+    seed_page = client.get(
+        "/api/questions",
+        params={"page": 1, "page_size": 100, "search": "408-"},
+    ).json()["data"]
+    seeds = [item for item in seed_page["items"] if item["source_type"] == "seed"]
+    assert seeds
+    assert all(item["difficulty"] is None for item in seeds)
+    assert all(item["bloom_level"] is None for item in seeds)
     item = page["items"][0]
     for field in (
         "question_id",
@@ -388,6 +412,9 @@ def test_generated_question_metrics_contract():
         "单选题": 100,
     }
     assert len(data["knowledge_point_counts"]) == 110
+    assert data["warning_count"] == 0
+    assert data["notice_count"] == 100
+    assert data["placeholder_count"] == 116
 
 
 def test_experiment_metrics_contract():
@@ -447,7 +474,7 @@ def test_generated_question_bank_list_filters_and_detail():
             "is_placeholder": "true",
         },
     ).json()
-    assert placeholders["data"]["total"] == 9
+    assert placeholders["data"]["total"] == 116
     assert all(
         item["is_placeholder"] is True
         for item in placeholders["data"]["items"]
@@ -511,6 +538,52 @@ def test_fixed_validate_endpoint_uses_agent_pipeline():
     assert metrics["data"]["validation_pass_rate"] == 1.0
 
 
+def test_validate_cache_hit_and_bypass_updates_runtime_only_on_miss():
+    question = {
+        "question_id": "cache-integration-1",
+        "question_type": "multiple_choice",
+        "stem": "下列哪一种结构遵循先进先出原则？",
+        "options": {"A": "队列", "B": "栈", "C": "树", "D": "图"},
+        "answer": "A",
+        "knowledge_point": "队列的定义与操作",
+        "difficulty": "easy",
+        "bloom_level": "understand",
+        "misconception_tag": "队列先进先出",
+        "analysis": "队列遵循先进先出原则。",
+        "source": "test",
+    }
+    before = client.get("/api/metrics/dashboard").json()["data"]["validation_run_total"]
+    first = client.post(
+        "/api/question/validate",
+        json={"question": question, "use_cache": True},
+    )
+    second = client.post(
+        "/api/question/validate",
+        json={"question": question, "use_cache": True},
+    )
+    after_cached = client.get("/api/metrics/dashboard").json()["data"]["validation_run_total"]
+    assert first.json()["data"] == second.json()["data"]
+    assert after_cached == before + 1
+    third = client.post(
+        "/api/question/validate",
+        json={"question": question, "use_cache": False},
+    )
+    after_bypass = client.get("/api/metrics/dashboard").json()["data"]["validation_run_total"]
+    assert third.status_code == 200
+    assert after_bypass == after_cached + 1
+
+
+def test_cache_prewarm_returns_question_ids():
+    response = client.post(
+        "/api/cache/prewarm",
+        json={"limit": 3},
+    ).json()
+    assert response["success"] is True
+    assert response["data"]["question_count"] == 3
+    assert len(response["data"]["question_ids"]) == 3
+    assert response["data"]["cache_size"] >= 3
+
+
 def test_quality_pipeline_endpoint_records_unified_metrics():
     question = {
         "question_id": "quality-pipeline-integration-1",
@@ -542,6 +615,8 @@ def test_quality_pipeline_endpoint_records_unified_metrics():
     assert data["validation_report"]["is_valid"] is True
     assert data["pipeline_steps"] == ["validation", "calibration"]
     assert data["elapsed_time"] >= 0
+    assert isinstance(data["warnings"], list)
+    assert isinstance(data["notices"], list)
 
     metrics = client.get("/api/metrics/dashboard").json()["data"]
     assert metrics["quality_report_total"] >= 1

@@ -54,5 +54,5 @@ tests/test_week2_api.py
 tests/test_week4_experiment_tools.py
 ```
 
-本轮全仓库相关回归测试共 103 项通过。界面正式展示前仍需按 `frontend_e2e_demo.md` 做一次人工点击验收。
+本轮全仓库相关回归测试共 106 项通过。界面正式展示前仍需按 `frontend_e2e_demo.md` 做一次人工点击验收。
 

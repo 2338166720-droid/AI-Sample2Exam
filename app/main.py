@@ -3,12 +3,13 @@ from __future__ import annotations
 import sys
 import uuid
 import csv
+import json
 from collections import Counter
 from io import StringIO
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -24,6 +25,7 @@ from app.rag_service import rag_search
 from app.runtime_store import RuntimeStore
 from app.paper_export import build_docx, build_json, sanitize_filename
 from app.generated_question_bank import generated_question_bank
+from app.result_cache import result_cache
 from core.api_models import (
     BaseResponse,
     BatchQualityReportRequest,
@@ -47,6 +49,7 @@ from core.week2_models import (
     BlindReviewCreateRequest,
     BlindReviewRecord,
     BlindReviewSummaryData,
+    CachePrewarmRequest,
     ComposeParameters,
     ConstraintCheck,
     ExportRequest,
@@ -80,7 +83,40 @@ app.add_middleware(
     allow_origins=["*"],
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Request-ID"],
 )
+
+
+@app.middleware("http")
+async def attach_request_id(request: Request, call_next):
+    request_id = request.headers.get("X-Request-ID") or f"api-{uuid.uuid4().hex[:12]}"
+    request.state.request_id = request_id
+    response = await call_next(request)
+    content_type = response.headers.get("content-type", "")
+    if content_type.startswith("application/json") and response.status_code < 400:
+        body = b"".join([chunk async for chunk in response.body_iterator])
+        try:
+            payload = json.loads(body)
+        except (TypeError, ValueError):
+            payload = None
+        if isinstance(payload, dict):
+            if payload.get("success") is False:
+                message = str(payload.get("msg") or "请求失败")
+                if "request_id=" not in message:
+                    payload["msg"] = f"{message}（request_id={request_id}）"
+            preserved_headers = {
+                key: value
+                for key, value in response.headers.items()
+                if key.lower() not in {"content-length", "content-type"}
+            }
+            response = Response(
+                content=json.dumps(payload, ensure_ascii=False),
+                status_code=response.status_code,
+                media_type="application/json",
+                headers=preserved_headers,
+            )
+    response.headers["X-Request-ID"] = request_id
+    return response
 
 store = RuntimeStore()
 UPLOAD_DIR = ROOT_DIR / "data" / "runtime" / "uploads"
@@ -125,6 +161,12 @@ def detail_to_mc_question(record: dict) -> MCQuestion | None:
         ),
         analysis=detail.explanation_text,
         source="frozen_408",
+        is_placeholder=detail.is_placeholder,
+        placeholder_reason=(
+            "kg_rag_deterministic_fallback"
+            if detail.source_type == "kg_rag_deterministic_fallback"
+            else None
+        ),
     )
 
 
@@ -888,6 +930,12 @@ def metrics_dashboard():
         quality_status_distribution=quality["quality_status_distribution"],
         mean_combined_confidence=quality["mean_combined_confidence"],
         fail_category_distribution=quality["fail_category_distribution"],
+        warning_count=quality["warning_count"],
+        notice_count=quality["notice_count"],
+        placeholder_count=sum(
+            bool(record.get("is_placeholder"))
+            for record in question_bank.records
+        ),
         export_total=store.count_exports(),
         blind_review_total=blind.total,
         blind_review_summary=blind,
@@ -1041,18 +1089,34 @@ def generate_questions(req: GenerateQuestionRequest):
 
 @app.post("/api/question/validate", response_model=ValidateQuestionResponse, summary="自动验证题目质量")
 def validate_question(req: ValidateQuestionRequest):
+    cache_payload = req.model_dump(mode="json", exclude={"use_cache"})
+    cache_key = result_cache.make_key("question_validate", cache_payload)
+    cached = result_cache.get(cache_key) if req.use_cache else None
+    if cached is not None:
+        return ValidateQuestionResponse(**cached)
     resp = _validate_agent.run(req)
     if resp.success and resp.data:
         store.record_validation(
             req.question.question_id or "temp",
             resp.data.model_dump(mode="json"),
         )
-    return agent_response(ValidateQuestionResponse, resp)
+    response = agent_response(ValidateQuestionResponse, resp)
+    if req.use_cache:
+        result_cache.set(cache_key, response.model_dump(mode="json"))
+    return response
 
 
 @app.post("/api/question/calibrate", response_model=CalibrateDifficultyResponse, summary="IRT难度校准")
 def calibrate_difficulty(req: CalibrateDifficultyRequest):
-    return agent_response(CalibrateDifficultyResponse, _calibrate_agent.run(req))
+    cache_payload = req.model_dump(mode="json", exclude={"use_cache"})
+    cache_key = result_cache.make_key("question_calibrate", cache_payload)
+    cached = result_cache.get(cache_key) if req.use_cache else None
+    if cached is not None:
+        return CalibrateDifficultyResponse(**cached)
+    response = agent_response(CalibrateDifficultyResponse, _calibrate_agent.run(req))
+    if req.use_cache:
+        result_cache.set(cache_key, response.model_dump(mode="json"))
+    return response
 
 
 @app.post("/api/paper/compose", response_model=ComposePaperResponse, summary="按蓝图约束组卷")
@@ -1064,10 +1128,17 @@ def compose_paper(req: ComposePaperRequest):
 @app.post("/api/quality/report", response_model=BaseResponse, summary="单题质量报告")
 def quality_report(req: QualityReportRequest):
     try:
+        cache_payload = req.model_dump(mode="json", exclude={"use_cache"})
+        cache_key = result_cache.make_key("quality_report", cache_payload)
+        cached = result_cache.get(cache_key) if req.use_cache else None
+        if cached is not None:
+            return ok(cached, msg="质量评估完成（缓存命中）", confidence=cached["combined_confidence"])
         result = QualityPipeline.process_single_question(
             req.question, question_pool=req.question_pool or []
         )
         store.record_quality_report(result)
+        if req.use_cache:
+            result_cache.set(cache_key, result)
         return ok(result, msg="质量评估完成", confidence=result["combined_confidence"])
     except Exception as exc:
         logger.exception(f"[quality_report] 处理失败: {exc}")
@@ -1077,13 +1148,96 @@ def quality_report(req: QualityReportRequest):
 @app.post("/api/quality/report/batch", response_model=BaseResponse, summary="批量质量报告")
 def batch_quality_report(req: BatchQualityReportRequest):
     try:
+        cache_payload = req.model_dump(mode="json", exclude={"use_cache"})
+        cache_key = result_cache.make_key("quality_report_batch", cache_payload)
+        cached = result_cache.get(cache_key) if req.use_cache else None
+        if cached is not None:
+            return ok(cached, msg=f"批量评估完成 {len(cached)} 题（缓存命中）")
         results = QualityPipeline.batch_process(req.questions)
         for report in results:
             store.record_quality_report(report)
+        if req.use_cache:
+            result_cache.set(cache_key, results)
         return ok(results, msg=f"批量评估完成 {len(results)} 题")
     except Exception as exc:
         logger.exception(f"[batch_quality_report] 处理失败: {exc}")
         return fail(str(exc))
+@app.post(
+    "/api/cache/prewarm",
+    response_model=BaseResponse,
+    summary="预热演示题目验证与校准缓存",
+)
+def prewarm_cache(req: CachePrewarmRequest):
+    decisions = store.latest_decisions()
+    details = []
+    if req.paper_id:
+        paper = store.get_paper(req.paper_id)
+        if not paper:
+            return fail("试卷不存在")
+        for item in (paper.get("result") or {}).get("selected_items", []):
+            record = question_bank.get(item["question_id"])
+            if record:
+                question = detail_to_mc_question(record)
+                if question:
+                    details.append(question)
+    else:
+        for record in question_bank.records:
+            if (
+                record.get("source_type") == "kg_rag_deterministic_fallback"
+                or record.get("is_placeholder")
+            ):
+                continue
+            question = detail_to_mc_question(record)
+            if question:
+                details.append(question)
+            if len(details) >= req.limit:
+                break
+    details = details[: req.limit]
+    for question in details:
+        validate_req = ValidateQuestionRequest(
+            question=question,
+            question_pool=[],
+            use_cache=True,
+        )
+        validate_resp = _validate_agent.run(validate_req)
+        validate_payload = validate_req.model_dump(
+            mode="json",
+            exclude={"use_cache"},
+        )
+        result_cache.set(
+            result_cache.make_key("question_validate", validate_payload),
+            agent_response(
+                ValidateQuestionResponse,
+                validate_resp,
+            ).model_dump(mode="json"),
+        )
+        calibrate_req = CalibrateDifficultyRequest(
+            questions=[question],
+            use_cache=True,
+        )
+        calibrate_resp = _calibrate_agent.run(calibrate_req)
+        calibrate_payload = calibrate_req.model_dump(
+            mode="json",
+            exclude={"use_cache"},
+        )
+        result_cache.set(
+            result_cache.make_key("question_calibrate", calibrate_payload),
+            agent_response(
+                CalibrateDifficultyResponse,
+                calibrate_resp,
+            ).model_dump(mode="json"),
+        )
+    return ok(
+        {
+            "question_count": len(details),
+            "question_ids": [question.question_id for question in details],
+            "cache_size": len(result_cache),
+        },
+        msg=f"缓存预热完成：{len(details)} 题",
+        confidence=1.0,
+    )
+
+
 WEB_DIR = ROOT_DIR / "cxj-frontend" / "web"
 if WEB_DIR.exists():
     app.mount("/app", StaticFiles(directory=str(WEB_DIR), html=True), name="web")

@@ -130,11 +130,29 @@ class RuntimeStore:
                     validation_json TEXT,
                     difficulty_json TEXT,
                     fail_reasons_json TEXT NOT NULL,
+                    warnings_json TEXT NOT NULL DEFAULT '[]',
+                    notices_json TEXT NOT NULL DEFAULT '[]',
                     pipeline_steps_json TEXT NOT NULL,
                     created_at TEXT NOT NULL
                 );
                 """
             )
+            columns = {
+                row["name"]
+                for row in connection.execute(
+                    "PRAGMA table_info(quality_reports)"
+                ).fetchall()
+            }
+            if "warnings_json" not in columns:
+                connection.execute(
+                    "ALTER TABLE quality_reports "
+                    "ADD COLUMN warnings_json TEXT NOT NULL DEFAULT '[]'"
+                )
+            if "notices_json" not in columns:
+                connection.execute(
+                    "ALTER TABLE quality_reports "
+                    "ADD COLUMN notices_json TEXT NOT NULL DEFAULT '[]'"
+                )
 
     def record_upload(
         self,
@@ -565,8 +583,8 @@ class RuntimeStore:
                 INSERT INTO quality_reports(
                     report_id, question_id, review_status, combined_confidence,
                     validation_json, difficulty_json, fail_reasons_json,
-                    pipeline_steps_json, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    warnings_json, notices_json, pipeline_steps_json, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     report_id,
@@ -576,6 +594,8 @@ class RuntimeStore:
                     json.dumps(report.get("validation_report"), ensure_ascii=False),
                     json.dumps(report.get("difficulty_params"), ensure_ascii=False),
                     json.dumps(report.get("fail_reasons", []), ensure_ascii=False),
+                    json.dumps(report.get("warnings", []), ensure_ascii=False),
+                    json.dumps(report.get("notices", []), ensure_ascii=False),
                     json.dumps(report.get("pipeline_steps", []), ensure_ascii=False),
                     now_iso(),
                 ),
@@ -586,7 +606,8 @@ class RuntimeStore:
         with self._connect() as connection:
             rows = connection.execute(
                 """
-                SELECT review_status, combined_confidence, validation_json
+                SELECT review_status, combined_confidence, validation_json,
+                       warnings_json, notices_json
                 FROM quality_reports
                 """
             ).fetchall()
@@ -595,6 +616,8 @@ class RuntimeStore:
         confidences: list[float] = []
         validation_total = 0
         validation_passed = 0
+        warning_total = 0
+        notice_total = 0
         for row in rows:
             status_counts[row["review_status"]] = status_counts.get(row["review_status"], 0) + 1
             confidences.append(float(row["combined_confidence"]))
@@ -604,6 +627,8 @@ class RuntimeStore:
                 validation_passed += int(bool(validation.get("is_valid")))
             for category, count in ((validation or {}).get("fail_categories") or {}).items():
                 fail_categories[category] = fail_categories.get(category, 0) + int(count)
+            warning_total += len(json.loads(row["warnings_json"] or "[]"))
+            notice_total += len(json.loads(row["notices_json"] or "[]"))
         return {
             "quality_report_total": len(rows),
             "quality_status_distribution": status_counts,
@@ -611,6 +636,8 @@ class RuntimeStore:
                 round(sum(confidences) / len(confidences), 4) if confidences else None
             ),
             "fail_category_distribution": fail_categories,
+            "warning_count": warning_total,
+            "notice_count": notice_total,
             "quality_validation_total": validation_total,
             "quality_validation_pass_rate": (
                 validation_passed / validation_total if validation_total else None

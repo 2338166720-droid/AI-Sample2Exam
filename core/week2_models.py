@@ -292,6 +292,11 @@ class BlindReviewSummaryData(BaseModel):
     mean_overall_acceptance: Optional[float] = None
 
 
+class CachePrewarmRequest(BaseModel):
+    paper_id: Optional[str] = None
+    limit: int = Field(default=10, ge=1, le=30)
+
+
 class BlueprintListItem(BaseModel):
     blueprint_id: str
     scope: str
@@ -352,6 +357,9 @@ class MetricsDashboardData(BaseModel):
     quality_status_distribution: Dict[str, int] = Field(default_factory=dict)
     mean_combined_confidence: Optional[float] = None
     fail_category_distribution: Dict[str, int] = Field(default_factory=dict)
+    warning_count: int = 0
+    notice_count: int = 0
+    placeholder_count: int = 0
     export_total: int = 0
     blind_review_total: int = 0
     blind_review_summary: Optional[BlindReviewSummaryData] = None
@@ -379,3 +387,6 @@ class QuestionBankMetricsData(BaseModel):
     source_type_distribution: Dict[str, int] = Field(default_factory=dict)
     question_type_distribution: Dict[str, int] = Field(default_factory=dict)
     knowledge_point_counts: List[Dict[str, Any]] = Field(default_factory=list)
+    warning_count: int = 0
+    notice_count: int = 0
+    placeholder_count: int = 0

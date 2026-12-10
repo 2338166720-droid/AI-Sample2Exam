@@ -43,6 +43,7 @@ class ValidateQuestionRequest(BaseModel):
     question: MCQuestion = Field(description="待验证题目")
     # 第三周新增：语义查重的对比题库（可选，向后兼容）
     question_pool: Optional[List[MCQuestion]] = Field(default=None, description="用于语义查重的已有题库")
+    use_cache: bool = Field(default=True, description="是否使用结果缓存")
 
 
 class ValidateQuestionResponse(BaseResponse):
@@ -65,16 +66,19 @@ class ValidateCodeRequest(BaseModel):
 class QualityReportRequest(BaseModel):
     question: MCQuestion = Field(description="待评估题目")
     question_pool: Optional[List[MCQuestion]] = Field(default=None, description="语义查重对比题库")
+    use_cache: bool = Field(default=True, description="是否使用结果缓存")
 
 
 class BatchQualityReportRequest(BaseModel):
     questions: List[MCQuestion] = Field(description="待评估题目列表")
+    use_cache: bool = Field(default=True, description="是否使用结果缓存")
 
 
 # ========== 4. 难度校准接口 ==========
 class CalibrateDifficultyRequest(BaseModel):
     questions: List[MCQuestion] = Field(description="待校准题目列表")
     method: str = Field(default="simulated_student_irt", description="校准方法")
+    use_cache: bool = Field(default=True, description="是否使用结果缓存")
 
 
 class CalibrateDifficultyResponse(BaseResponse):

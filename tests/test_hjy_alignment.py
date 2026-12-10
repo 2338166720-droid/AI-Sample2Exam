@@ -215,11 +215,13 @@ def test_distractor_tag_relevance_detected():
     assert any("B" in issue for issue in issues)
 
 
-def test_validate_agent_flags_templated_tag():
+def test_validate_agent_records_templated_tag_as_notice():
     q = make_mc(misconception_tag="MIS-DS-002")
     report = ValidateAgent().run(ValidateQuestionRequest(question=q)).data
-    assert report.is_valid is False
-    assert report.fail_categories.get("knowledge_mismatch", 0) >= 1
+    assert report.is_valid is True
+    assert report.notices
+    assert not report.warnings
+    assert not report.fail_categories
 
 
 # ---------- 题干可解性（STEM-001）与无图风险（MEDIA-001） ----------

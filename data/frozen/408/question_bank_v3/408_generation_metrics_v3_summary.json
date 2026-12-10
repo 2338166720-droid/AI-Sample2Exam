@@ -39,6 +39,9 @@
     "single_choice": 200,
     "单选题": 100
   },
+  "warning_count": 0,
+  "notice_count": 100,
+  "placeholder_count": 116,
   "avg_analysis_length": 160.83,
   "min_analysis_length": 34,
   "max_analysis_length": 794,

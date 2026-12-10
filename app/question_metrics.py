@@ -162,6 +162,9 @@ class GeneratedQuestionMetrics:
             source_type_distribution=dict(sources),
             question_type_distribution=dict(question_types),
             knowledge_point_counts=knowledge_counts,
+            warning_count=int(structured.get("warning_count", 0)),
+            notice_count=int(structured.get("notice_count", 0)),
+            placeholder_count=int(structured.get("placeholder_count", 0)),
         )
 
 

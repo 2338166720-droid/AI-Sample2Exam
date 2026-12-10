@@ -46,6 +46,8 @@ class QuestionAgent:
 | msg | string | 状态说明，失败时为错误原因 |
 | confidence | float | 结果置信度，0-1，可选 |
 
+所有 HTTP 响应额外返回 `X-Request-ID`。请求可主动传入该头，后端会原样继承；未传时自动生成。请求失败时 `msg` 或前端错误信息应包含该 ID。
+
 ## 3. 接口清单
 
 表格
@@ -79,6 +81,8 @@ class QuestionAgent:
 | validation_report | object | 多维度验证报告（ValidationReport） |
 | difficulty_params | object/null | IRT 难度参数（验证失败时为 null） |
 | fail_reasons | string[] | 失败原因清单 |
+| warnings | string[] | 需要关注但不阻断的问题 |
+| notices | string[] | 已知基线提示，不计失败 |
 | pipeline_steps | string[] | 已执行步骤，如 ["validation", "calibration"] |
 | elapsed_time | float | 本次流水线耗时（秒） |
 
@@ -94,6 +98,7 @@ class QuestionAgent:
 | `/api/reviews/blind/summary` | GET | 查询盲评均值和建议分布 |
 | `/api/metrics/stage4.csv` | GET | 导出第四周阶段实验表 |
 | `/api/metrics/experiment` | GET | 按邓誉华 `ExperimentMetrics` 口径输出批量实验指标 |
+| `/api/cache/prewarm` | POST | 预热验证与校准缓存 |
 | `/api/generated-questions` | GET | 分页筛选 300 题冻结生成题库 |
 | `/api/generated-questions/facets` | GET | 查询生成题库筛选项 |
 | `/api/generated-questions/{question_id}` | GET | 查询生成题详情 |
@@ -149,7 +154,11 @@ data/frozen/408/question_bank_v3/408_question_bank_v3.jsonl
 is_placeholder=true
 ```
 
-用于只查询占位题。默认请求以及 `is_placeholder=false` 都会排除占位题；显式查询占位题时允许同时查看其回退来源。当前 9 道 placeholder 候选题全部属于 116 道回退题，因此默认可见数量仍为 184。
+用于只查询占位题。默认请求以及 `is_placeholder=false` 都会排除占位题；显式查询占位题时允许同时查看其回退来源。当前 116 道回退题全部标记为占位题，其中 9 道是优先修复候选，因此默认可见数量仍为 184。
+
+验证、校准和质量报告接口支持 `use_cache`，默认开启。缓存为进程内 LRU，最多 1000 条、TTL 1800 秒。
+
+`ValidationReport.notices` 不计入失败率或 `warnings`；`warning` 与 `hard fail` 才进入问题统计。
 
 文件下载接口直接返回文件流，不使用 `BaseResponse`；下载失败时返回 `404` 或 `422`。
 
