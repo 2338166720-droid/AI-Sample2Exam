@@ -23,8 +23,8 @@
 | compatible_total_300 | 通过 |
 | compatible_unique_ids_300 | 通过 |
 | all_validation_passed | 通过 |
-| placeholder_count_9 | 通过 |
-| placeholder_ids_expected | 通过 |
+| fallback_all_placeholder | 通过 |
+| fallback_placeholder_count_116 | 通过 |
 | csv_placeholder_columns | 通过 |
 | no_missing_required_jsonl_fields | 通过 |
 | no_structural_issues | 通过 |
@@ -38,7 +38,7 @@
 | 主库总题数 | 300 |
 | 主库唯一 ID | 300 |
 | validation_status=passed | 300 |
-| is_placeholder=true | 9 |
+| is_placeholder=true | 116 |
 | CSV 总题数 | 300 |
 | CSV 唯一 ID | 300 |
 | 兼容库总题数 | 300 |

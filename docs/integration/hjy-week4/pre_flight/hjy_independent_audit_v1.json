@@ -16,8 +16,8 @@
     "compatible_total_300": true,
     "compatible_unique_ids_300": true,
     "all_validation_passed": true,
-    "placeholder_count_9": true,
-    "placeholder_ids_expected": true,
+    "fallback_all_placeholder": true,
+    "fallback_placeholder_count_116": true,
     "csv_placeholder_columns": true,
     "no_missing_required_jsonl_fields": true,
     "no_structural_issues": true,
@@ -27,14 +27,13 @@
   "issues": {
     "missing_required_jsonl_fields": [],
     "structural_issues": [],
-    "missing_required_mc_fields": [],
-    "placeholder_mismatch": []
+    "missing_required_mc_fields": []
   },
   "metrics": {
     "bank_total": 300,
     "bank_unique_ids": 300,
     "validation_passed": 300,
-    "placeholder_total": 9,
+    "placeholder_total": 116,
     "csv_total": 300,
     "csv_unique_ids": 300,
     "compatible_total": 300,

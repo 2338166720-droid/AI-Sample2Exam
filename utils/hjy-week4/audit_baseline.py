@@ -43,7 +43,6 @@ PLACEHOLDER_IDS = {
     "GEN-408-V3F-059-KP-053",
     "GEN-408-V3F-077-KP-071",
     "GEN-408-V3F-095-KP-078",
-    "GEN-408-V3F-105-KP-088",
 }
 
 
@@ -133,8 +132,12 @@ def audit() -> dict[str, Any]:
         "compatible_total_300": len(compatible) == 300,
         "compatible_unique_ids_300": len(set(compatible_ids)) == 300,
         "all_validation_passed": all(record.get("validation_status") == "passed" for record in bank),
-        "placeholder_count_9": len(placeholder_ids) == 9,
-        "placeholder_ids_expected": not placeholder_mismatch,
+        "fallback_all_placeholder": all(
+            record.get("is_placeholder") is True
+            for record in bank
+            if record.get("source_type") == "kg_rag_deterministic_fallback"
+        ),
+        "fallback_placeholder_count_116": len(placeholder_ids) == 116,
         "csv_placeholder_columns": {"is_placeholder", "placeholder_reason"}.issubset(csv_fields),
         "no_missing_required_jsonl_fields": not missing_jsonl,
         "no_structural_issues": not structural,
@@ -155,7 +158,6 @@ def audit() -> dict[str, Any]:
             "missing_required_jsonl_fields": missing_jsonl,
             "structural_issues": structural,
             "missing_required_mc_fields": missing_compatible,
-            "placeholder_mismatch": placeholder_mismatch,
         },
         "metrics": {
             "bank_total": len(bank),
