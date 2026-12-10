@@ -18,6 +18,8 @@ class QuestionAgent(BaseAgent):
     """
 
     agent_name = "question_agent"
+    # 未来接入真实 LLM 生成，按“单次超时 60s × 最多 3 次重试”预留兜底
+    DEFAULT_TIMEOUT = 200.0
 
     def _validate_request(self, request_data: Any) -> GenerateQuestionRequest:
         """入参校验：dict / 模型实例统一转为 GenerateQuestionRequest。"""

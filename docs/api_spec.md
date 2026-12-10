@@ -23,6 +23,8 @@ class QuestionAgent:
 - 统一前缀：/api/
 - 统一返回格式：BaseResponse
 - 自动生成 Swagger 文档：http://localhost:8000/docs
+- 请求 ID：响应头返回 `X-Request-ID`；前端可传入同名请求头用于全链路日志串联
+- 结果缓存：验证 / 校准请求支持可选字段 `use_cache`（默认 `true`，传 `false` 可单次关闭）
 
 ## 2. 统一返回格式
 

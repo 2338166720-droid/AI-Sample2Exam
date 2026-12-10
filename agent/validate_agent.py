@@ -15,8 +15,9 @@ from typing import Any, Dict, List
 from agent.base import BaseAgent
 from core.api_models import ValidateCodeRequest, ValidateQuestionRequest
 from core.code_executor import CodeExecutor
-from core.schemas import ValidationReport
+from core.schemas import MCQuestion, ValidationReport
 from core.validator import QuestionValidator
+from utils.cache import cache_enabled, make_cache_key, result_cache
 from utils.logger import logger
 
 
@@ -40,6 +41,8 @@ class ValidateAgent(BaseAgent):
     """
 
     agent_name = "validate_agent"
+    # 单次验证超时（含整库语义查重），防止异常题库导致卡死
+    DEFAULT_TIMEOUT = 60.0
 
     # 失败分类键（6 大类标准标签，供 fail_categories 统计与日志使用）
     CATEGORY_SCHEMA = "schema_error"
@@ -79,7 +82,23 @@ class ValidateAgent(BaseAgent):
     def _execute_code(self, req: ValidateCodeRequest) -> dict:
         """编程题验证分支：运行候选代码并逐组执行测试用例。"""
         test_cases = [case.model_dump() for case in req.test_cases]
+
+        use_cache = getattr(req, "use_cache", True) and cache_enabled()
+        cache_key = None
+        if use_cache:
+            cache_key = make_cache_key("validate_code", req.code, test_cases, req.timeout)
+            hit, cached = result_cache.get(cache_key)
+            if hit:
+                logger.info(f"[{self.agent_name}] 缓存命中：编程题验证")
+                cached["elapsed_time"] = 0.0
+                return cached
+
         result = CodeExecutor.run_test_cases(req.code, test_cases, timeout=req.timeout)
+
+        # 超时结果受机器负载影响，不缓存；其余确定性结果缓存
+        if cache_key and result.get("error_type") != "timeout":
+            result_cache.set(cache_key, result)
+
         logger.info(
             f"[{self.agent_name}] 编程题验证完成：通过={result['passed']}，"
             f"通过率={result['pass_rate']}，"
@@ -88,6 +107,31 @@ class ValidateAgent(BaseAgent):
         )
         return result
 
+    @staticmethod
+    def _question_fingerprint(question: MCQuestion) -> dict:
+        """题目内容指纹（不含 question_id / 时间戳等无关元数据）。"""
+        return {
+            "question_type": question.question_type.value,
+            "stem": question.stem,
+            "options": sorted(question.options.items()),
+            "answer": question.answer,
+            "knowledge_point": question.knowledge_point,
+            "difficulty": question.difficulty.value,
+            "bloom_level": question.bloom_level.value,
+            "misconception_tag": question.misconception_tag,
+            "analysis": question.analysis,
+            "source": question.source,
+            "source_type": question.source_type,
+            "primary_kp_id": question.primary_kp_id,
+            "misconception_tag_id": question.misconception_tag_id,
+            "is_placeholder": question.is_placeholder,
+        }
+
+    @staticmethod
+    def _pool_fingerprint(pool: List[MCQuestion]) -> List[tuple]:
+        """对比题库指纹（按 ID+题干排序，保证键稳定）。"""
+        return sorted((q.question_id or "", q.stem or "") for q in pool)
+
     def _execute_question(self, req: ValidateQuestionRequest) -> ValidationReport:
         question = req.question
         question_pool = req.question_pool or []
@@ -95,6 +139,23 @@ class ValidateAgent(BaseAgent):
         exclude_same_source = mode == "frozen_bank_audit"
 
         qid = question.question_id or "temp"
+
+        # 0. 结果缓存：题目内容 + 模式 + 对比题库指纹
+        use_cache = getattr(req, "use_cache", True) and cache_enabled()
+        cache_key = None
+        if use_cache:
+            cache_key = make_cache_key(
+                "validate_question",
+                mode,
+                self._question_fingerprint(question),
+                self._pool_fingerprint(question_pool),
+            )
+            hit, cached = result_cache.get(cache_key)
+            if hit:
+                logger.info(f"[{self.agent_name}] 缓存命中：题目={qid}")
+                cached.validate_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                return cached
+
         fail_reasons: List[str] = []
         warnings: List[str] = []
         notices: List[str] = []
@@ -218,7 +279,7 @@ class ValidateAgent(BaseAgent):
             f"知识点匹配度={knowledge_match_score}，语义相似度={similarity}"
         )
 
-        return ValidationReport(
+        report = ValidationReport(
             question_id=qid,
             is_valid=is_valid,
             schema_valid=schema_valid,
@@ -237,6 +298,9 @@ class ValidateAgent(BaseAgent):
             fail_details=fail_details or None,
             validation_status="valid" if is_valid else "invalid",
         )
+        if cache_key:
+            result_cache.set(cache_key, report)
+        return report
 
     @staticmethod
     def _is_known_placeholder(question) -> bool:

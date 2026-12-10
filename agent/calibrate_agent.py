@@ -10,6 +10,7 @@ from core.api_models import CalibrateDifficultyRequest
 from core.irt_calibrator import IRTCalibrator
 from core.schemas import DifficultyParams
 from core.simulated_student import SimulatedStudent
+from utils.cache import cache_enabled, make_cache_key, result_cache
 from utils.logger import logger
 
 
@@ -25,6 +26,8 @@ class CalibrateAgent(BaseAgent):
     """
 
     agent_name = "calibrate_agent"
+    # 单次校准超时：girth 2PL 在异常大样本下可能长时间不返回
+    DEFAULT_TIMEOUT = 120.0
 
     # 每道题的模拟作答样本数（满足 IRT 参数估计样本量）
     SAMPLE_PER_QUESTION = 200
@@ -47,6 +50,33 @@ class CalibrateAgent(BaseAgent):
         question_ids = [q.question_id or f"Q{i + 1}" for i, q in enumerate(req.questions)]
         difficulties = [q.difficulty for q in req.questions]
 
+        # 0. 结果缓存：同一批题目 + 相同参数直接复用（IRT 估计依赖整批题目）
+        use_cache = getattr(req, "use_cache", True) and cache_enabled()
+        cache_key = None
+        if use_cache:
+            cache_key = make_cache_key(
+                "calibrate",
+                req.method,
+                getattr(req, "seed", None),
+                self.SAMPLE_PER_QUESTION,
+                [
+                    (
+                        q.question_id,
+                        q.stem,
+                        sorted(q.options.items()),
+                        q.answer,
+                        q.difficulty.value,
+                    )
+                    for q in req.questions
+                ],
+            )
+            hit, cached = result_cache.get(cache_key)
+            if hit:
+                logger.info(
+                    f"[{self.agent_name}] 缓存命中：校准题目数={len(req.questions)}"
+                )
+                return cached
+
         # 1. 分层模拟学生作答（第三周步骤3）
         response_matrix = SimulatedStudent.batch_simulate(
             difficulties,
@@ -55,6 +85,9 @@ class CalibrateAgent(BaseAgent):
         )
         # 2. IRT 难度校准（第三周步骤4）
         params = IRTCalibrator.calibrate(response_matrix, question_ids)
+
+        if cache_key:
+            result_cache.set(cache_key, params)
 
         logger.info(
             f"[{self.agent_name}] 校准完成：题目数={len(params)}，"

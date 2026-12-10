@@ -32,9 +32,10 @@ class LLMClient:
         self.api_key = os.getenv("OPENAI_API_KEY", LLM_CFG.get("api_key", ""))
         self.base_url = os.getenv("OPENAI_BASE_URL", LLM_CFG.get("base_url"))
         self.default_model = LLM_CFG["default_model"]
-        self.timeout = LLM_CFG["timeout"]
-        self.max_retry = LLM_CFG["max_retry"]
-        self.default_temperature = LLM_CFG["temperature"]
+        # 超时兜底：配置缺省时使用 60s，避免请求无限挂起
+        self.timeout = LLM_CFG.get("timeout", 60)
+        self.max_retry = LLM_CFG.get("max_retry", 3)
+        self.default_temperature = LLM_CFG.get("temperature", 0.7)
 
         # 客户端懒加载：第一次调用时再创建，导入不初始化
         self._client = None

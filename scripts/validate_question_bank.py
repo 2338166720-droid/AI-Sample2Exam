@@ -44,7 +44,7 @@ from core.schemas import (
     QuestionType,
     ValidationReport,
 )
-from utils.logger import logger
+from utils.logger import logger, new_request_id, request_context
 
 # 内部题型 → MCQuestion 题型
 QUESTION_TYPE_MAP = {
@@ -208,7 +208,9 @@ def _invalid_report(question_id: str, reason: str) -> ValidationReport:
     )
 
 
-def validate_all(questions: List[MCQuestion]) -> List[ValidationReport]:
+def validate_all(
+    questions: List[MCQuestion], use_cache: bool = True
+) -> List[ValidationReport]:
     """全量验证：整库作为对比池，frozen_bank_audit 模式排除同源重复。"""
     agent = ValidateAgent()
     reports: List[ValidationReport] = []
@@ -218,6 +220,7 @@ def validate_all(questions: List[MCQuestion]) -> List[ValidationReport]:
                 question=question,
                 question_pool=questions,
                 mode="frozen_bank_audit",
+                use_cache=use_cache,
             )
         )
         if response.success and response.data is not None:
@@ -237,6 +240,7 @@ def calibrate_valid(
     reports: List[ValidationReport],
     chunk_size: int = 50,
     seed: Optional[int] = 42,
+    use_cache: bool = True,
 ) -> Tuple[List[Optional[DifficultyParams]], Dict[str, Any]]:
     """对验证通过的题目分块执行 IRT 校准。
 
@@ -264,6 +268,7 @@ def calibrate_valid(
             CalibrateDifficultyRequest(
                 questions=chunk_questions,
                 seed=None if seed is None else seed + chunk_no,
+                use_cache=use_cache,
             )
         )
         if not response.success or not response.data:
@@ -455,6 +460,7 @@ def run_bank_validation(
     seed: Optional[int] = 42,
     limit: Optional[int] = None,
     bank_label: Optional[str] = None,
+    use_cache: bool = True,
 ) -> Dict[str, Any]:
     """全量验证入口：读取题库 → 验证 → 分块校准 → 指标统计 → Markdown 报告。"""
     started = time.perf_counter()
@@ -474,9 +480,9 @@ def run_bank_validation(
     logger.info(f"[bank_validation] 题库读取完成：{len(questions)} 题（适配异常 {len(adapter_errors)} 条）")
 
     # 2. 全量验证 + 3. 验证通过题目分块校准
-    reports = validate_all(questions)
+    reports = validate_all(questions, use_cache=use_cache)
     params_full, calibration_summary = calibrate_valid(
-        questions, reports, chunk_size=chunk_size, seed=seed
+        questions, reports, chunk_size=chunk_size, seed=seed, use_cache=use_cache
     )
 
     # 4. 计算全量实验指标
@@ -521,6 +527,8 @@ def main():
     parser.add_argument(
         "--bank-label", default=None, help="报告中显示的题库来源（默认同 --bank）"
     )
+    parser.add_argument("--no-cache", action="store_true", help="关闭验证/校准结果缓存")
+    parser.add_argument("--request-id", default=None, help="指定请求 ID（默认自动生成）")
     parser.add_argument("--quiet", action="store_true", help="关闭 INFO 日志输出")
     args = parser.parse_args()
 
@@ -529,14 +537,16 @@ def main():
 
         _loguru.remove()
 
-    metrics = run_bank_validation(
-        args.bank,
-        args.output,
-        chunk_size=args.chunk_size,
-        seed=args.seed,
-        limit=args.limit,
-        bank_label=args.bank_label,
-    )
+    with request_context(args.request_id or new_request_id("bank")):
+        metrics = run_bank_validation(
+            args.bank,
+            args.output,
+            chunk_size=args.chunk_size,
+            seed=args.seed,
+            limit=args.limit,
+            bank_label=args.bank_label,
+            use_cache=not args.no_cache,
+        )
     print(f"验证完成：总题数 {metrics['overall']['total']}，通过率 {metrics['overall']['pass_rate']}")
     print(f"报告已输出到：{args.output}")
 

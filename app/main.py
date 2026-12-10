@@ -5,9 +5,9 @@ import uuid
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, File, Form, Query, UploadFile
+from fastapi import FastAPI, File, Form, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
@@ -47,7 +47,7 @@ from core.week2_models import (
     ReviewRecord,
     UploadResult,
 )
-from utils.logger import logger
+from utils.logger import logger, new_request_id, request_context
 
 from agent.calibrate_agent import CalibrateAgent
 from agent.compose_agent import ComposeAgent
@@ -67,6 +67,44 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def request_id_middleware(request: Request, call_next):
+    """为每个请求生成/继承请求 ID，写入日志上下文与响应头，并兜底未处理异常。"""
+    rid = request.headers.get("X-Request-ID") or new_request_id("api")
+    with request_context(rid):
+        try:
+            response = await call_next(request)
+        except Exception as exc:  # 任意未处理异常 → 标准化失败响应，不向外抛 500
+            logger.exception(f"[api] 未处理异常: {exc}")
+            response = JSONResponse(
+                status_code=200,
+                content={
+                    "success": False,
+                    "data": None,
+                    "msg": f"服务内部错误：{exc}（request_id={rid}）",
+                    "confidence": None,
+                },
+            )
+        response.headers["X-Request-ID"] = rid
+        return response
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    """全局异常处理器：统一返回 BaseResponse 结构，便于前端稳定解析。"""
+    rid = request.headers.get("X-Request-ID") or "-"
+    logger.exception(f"[api] 全局异常: {exc}")
+    return JSONResponse(
+        status_code=200,
+        content={
+            "success": False,
+            "data": None,
+            "msg": f"服务内部错误：{exc}（request_id={rid}）",
+            "confidence": None,
+        },
+    )
 
 store = RuntimeStore()
 UPLOAD_DIR = ROOT_DIR / "data" / "runtime" / "uploads"
