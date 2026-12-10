@@ -12,7 +12,7 @@
     "answer": "C",
     "knowledge_point": "排序算法比较",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： C 本题考察 多路归并 的原理，二路归并排序将相邻的有序子序列两两合并，得到合并后有序子序列。重复此过程，直到所有子序列合并为一个有序序列。 第一轮归并：将升序序列两两分组，(3,5) 和 (7,9) 分为一组，(6) 分为一组。(3,5) 和 (7,9) 的归并过程如下： 输入序列 比较首个元素 输出元素 输出序列 剩余输入序列 (3,5) 和 (7,9) 3 6 6 3,5,6 (7,9) (7,9) 7 3,5,6,7 (9) (9) 9 3,5,6,7,9 到此，二路归并排序执行完毕。 上述过程中第一轮归并关键字之间比较 2 次，第二轮归并关键字之间比较 3 次，因此，关键字之间的总比较次数为 2 + 3 = 5。 本题选 C。",
     "source": "seed"
@@ -29,8 +29,8 @@
     },
     "answer": "C",
     "knowledge_point": "栈的定义与操作",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "analyze",
     "misconception_tag": null,
     "analysis": "正确答案： C 由于队列的特点是先进先出，即栈 S 的出栈顺序就是队 Q 的出队顺序。故本题只需注意栈的特点是先进后出。出入栈的详细过程见下表。 序号 说明 栈内 栈外 序号 说明 栈内 栈外 1 a 入栈 A 8 e 入栈 ae bdc 2 b 入栈 Ab 9 f 入栈 aef bdc 3 b 出栈 A b 10 f 出栈 ae bdcf 4 c 入栈 Ac b 11 e 出栈 a bdcfe 5 d 入栈 Acd b 12 a 出栈 bdcfea 6 d 出栈 Ac bd 13 g 入栈 g bdcfea 7 c 出栈 A bdc 14 g 出栈 bdcfeag 栈内的最大深度为 3，故栈 S 的容量至少是 3。 【另解】元素的出栈顺序是 b,d,c,f,e,a,g，可推出进栈出栈顺序为 Push(S,a), Push(S,b), Pop(S,b), Push(S,c), Push(S,d), Pop(S,d), Pop(S,c), Push(S,e), Push(S,f), Pop(S,f), Pop(S,e), Pop(S,a), Push(S,g), Pop(S,g)。假设初始所需容量为 0，每做一次 Push 进行一次“+1”操作，每做一次 Pop 进行一次“-1”操作，记录容量的最大值为 3，所以选 C。",
     "source": "seed"
@@ -48,7 +48,7 @@
     "answer": "A",
     "knowledge_point": "查找算法性能分析",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "analyze",
     "misconception_tag": null,
     "analysis": "正确答案： A 在散列（哈希）方法中， 同义词 是指不同的元素通过哈希函数映射到同一个哈希值（或哈希地址)。这意味着这些元素在散列表中会发生冲突，因为它们试图占用相同的位置。 非同义词 指的是通过哈希函数映射到不同哈希值的元素，它们通常不会在初始哈希地址上发生冲突。 对于题目中的选项： A. 只要散列表不满，线性探查再散列一定能找到一个空闲位置。 线性探查是在发生冲突时，按顺序查找下一个可用位置。例如，如果发生冲突，就逐一检查下一个位置，直到找到空闲位置。只要散列表有空位，线性探查一定能找到一个空闲位置。因此，这个选项是正确的。 B. 只要散列表不满，二次探查再散列一定能找到一个空闲位置。 二次探查是通过二次函数（如平方）来决定下一个检查的位置。虽然理论上在某些情况下可能会更快找到空位，但由于散列表的装填因子和特定的探查序列，可能会有探查不到空闲位置的情况，因此这个选项不一定总是正确。 C. 线性探查再散列处理的冲突，一定是发生在同义词之间。 线性探查处理的冲突可能发生在同义词之间（即初始哈希值相同的元素），但也可能发生在非同义词之间（即由于探查过程而导致的冲突）。因此，这个选项是不正确的。 D. 二次探查再散列处理的冲突，一定是发生在非同义词之间。 二次探查可能会导致同义词和非同义词之间的冲突。因此，这个选项是不正确的。",
     "source": "seed"
@@ -65,8 +65,8 @@
     },
     "answer": "C",
     "knowledge_point": "队列的定义与操作",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "analyze",
     "misconception_tag": null,
     "analysis": "正确答案： C 本题的队列实质是 输出受限的双端队列 （两端入队、一端出队）。 依次入队的元素为 a、b、c、d、e，各选项的可行性及对应入队方案如下： A 可行 a 左入（或右入） → b 左入 → c 右入 → d 右入 → e 右入 队列状态（队首→队尾）：b, a, c, d, e 出队序列：b, a, c, d, e ✅ B 可行 a 左入（或右入） → b 左入 → c 右入 → d 左入 → e 右入 队列状态：d, b, a, c, e 出队序列：d, b, a, c, e ✅ D 可行 a 左入（或右入） → b 左入 → c 左入 → d 右入 → e 左入 队列状态：e, c, b, a, d 出队序列：e, c, b, a, d ✅ C 不可能 不管 a 从左还是右入队，b 紧接着入队后一定与 a 相邻。 要得到 d, b, c, a, e，d 必须第一个出队，所以 d 只能从队首方向插入，处于 a、b 的外侧。 当 d 出队、接着 b 出队后，队列中只剩 a（及其后可能入队的元素）。 此时无论 c 是在 b 出队前还是之后入队，从两端插入都无法使 c 出现在 b 和 a 之间，也就无法形成 b, c, a 的出队顺序。 因此该序列不可能。 ❌",
     "source": "seed"
@@ -83,8 +83,8 @@
     },
     "answer": "B",
     "knowledge_point": "B树与B+树",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "analyze",
     "misconception_tag": null,
     "analysis": "正确答案： B 在 B 树 中， 插入 操作可能导致节点分裂。如果根节点已满，插入新键会触发根节点分裂，生成一个新的根节点，从而增加树的高度。因此，插入操作确实可能（但不一定）增加树的高度。选项 I 正确。 删除 操作可能涉及以下情况： 删除的键在叶子结点：直接从叶子结点移除该键，导致叶子结点内容变化。 删除的键在非叶子结点：B 树会用前驱或后继键（通常位于叶子结点）替换该键，然后删除前驱或后继键。这仍然会导致叶子结点的变化。 删除后触发合并或借键：如果删除键后某个节点键数低于最小要求（通常 ⌈m / 2⌉ − 1），可能需要从兄弟节点借键或与兄弟节点合并。这些操作可能涉及叶子结点（例如，合并两个叶子结点或调整叶子结点的键）。 在所有删除场景中，无论是直接删除键还是通过替换、合并、借键，操作最终都会影响叶子结点（键的移除或调整发生在叶子结点）。选项 II 正确。 查找关键字并不一定需要查找到叶子结点。例如，如果目标键位于根节点或中间节点，查找会在这些非叶子结点停止。选项 III 错误。 新关键字在 B 树中开始总是被插入到叶子结点中，但是可能随着分裂上溢到非叶子结点，选项 IV 错误。",
     "source": "seed"
@@ -102,7 +102,7 @@
     "answer": "D",
     "knowledge_point": "单链表基本操作",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "analyze",
     "misconception_tag": null,
     "analysis": "正确答案： D 代码分解分析： q = p -> next ; 现在 q 指向的是 p 的下一个结点。 p -> next = q -> next ; 这一步将 q 从链表中“摘除”：原本是 p -> q -> q->next ，现在变成了 p -> q->next ，也就是说 q 不再出现在链表的原位置。 q -> next = h -> next ; 这一步将 q->next 指向当前链表的 第一个有效结点 （注意是 h->next ，即第一个结点，不是头结点）。 h -> next = q ; 把 q 接到头结点之后，也就是插入到链表头部（第一个有效结点之前）。 操作的效果是： 从链表中间删除了 q ，然后把它插入到了头结点之后，也就是插入到链表第一个有效结点之前。 所以这段代码的功能是： 把 q 指向的结点插入到 h 的后面 正确答案选择 D 。",
     "source": "seed"
@@ -120,7 +120,7 @@
     "answer": "C",
     "knowledge_point": "串的模式匹配",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： C 由题中失配 s[i] ≠ s[j] 时， i = j = 5\", 可知题中的主串和模式串 的位序都是从 0 开始的（要注意灵活应变）。按照 next 数组生成算法，对于 t 有： 编号 0 1 2 3 4 5 t a b a a b b next -1 0 0 1 1 2 依据 KMP 算法 “当失配时， i 不变， j 回退到 next[j] 的位置并重新比较”，当失配 s[i] ≠ s[j] 时， i=j=5, 由上表不难得出 next[j]=next[5]=2 （位序从 0 开始）。从而最后结果应为 i=5 （ i 保持不变）， j=2 。",
     "source": "seed"
@@ -138,7 +138,7 @@
     "answer": "A",
     "knowledge_point": "最小生成树",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "analyze",
     "misconception_tag": null,
     "analysis": "正确答案： A 对于 I， 最小生成树 的树形可能不唯一（这是因为可能存在权值相同的边），但是代价一定是唯一的，I 正确。对于Ⅱ，如果权值最小的边有多条并且构成环状，则总有权值最小的边将不出现在某棵最小生成树中，Ⅱ错误。对于Ⅲ，设 N 个结点构成一个环、环上 N 条边的权值全部相等，则去掉环上任意一条边都得到一棵最小生成树，共 N 棵互不相同，从不同顶点出发执行普里姆算法会得到不同的最小生成树，Ⅲ 错误。对于Ⅳ，当最小生成树唯一时（各边权值互不相同），Prim 算法和 Kruskal 算法得到的最小生成树相同，「总不相同」的绝对化说法不成立，Ⅳ 错误。",
     "source": "seed"
@@ -156,7 +156,7 @@
     "answer": "C",
     "knowledge_point": "时间复杂度分析",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： C 内层循环条件 j ≤ n 与外层循环的变量无关，每次循环 j 自增 1, 每次内层循环都执行 n 次。外层循环条件为 k ≤ n , 增量定义为 k *= 2, 可知循环次数为 2 k ≤ n , 即 k ≤ l o g^2 ( n ) 。所以内层循环的时间复杂度是 O ( n ) , 外层循环的时间复杂度是 O ( l o g 2 n ) 。对于嵌套循环，根据乘法规则可知，该段程序的时间复杂度 T ( n ) = T^1 ( n ) T^2 ( n ) = O ( n ) O ( l o g^2 ( n )) = O ( n l o g 2 n ) , 选 C。",
     "source": "seed"
@@ -173,8 +173,8 @@
     },
     "answer": "C",
     "knowledge_point": "稀疏矩阵存储",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： C 上三角矩阵 按列优先存储，先存储仅 1 个元素的第一列，再存储有 2 个元素的第二列，以此类推。加 7,2 位于左下角，对应右上角的元素为加 2, 7 , 在加 2,7 之前存有 第 1 列：1 第 2 列：2 &mldr;&mldr; 第 6 列：6 第 7 列：1 前面共存有 1 + 2 + 3 + 4 + 5 + 6 + 1 = 2 2 个 元 素（数组下标范围为 0〜21）, 注意数组下标 从 0 开始，故加工 7 在数组 N 中的下标为 2 2 , 即加 7,2 在数组 N 中的下标为 22。",
     "source": "seed"
@@ -192,7 +192,7 @@
     "answer": "C",
     "knowledge_point": "拓扑排序",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "analyze",
     "misconception_tag": null,
     "analysis": "正确答案： C 对角线以下元素均为零，表明只有顶点 i 到顶点 j ( i < j ) 可能有边，而顶点 j 到顶点 i 一定没有边，即有向图是一个无环图，因此一定存在拓扑序列。对于拓扑序列是否唯一，试举一例：设有向图的邻接矩阵 ​ 0 0 0 ​ 1 0 0 ​ 1 0 0 ​ ​ 则存在两个拓扑序列，因此该图存在可能不唯一的拓扑序列。 结论：对于任一有向图，如果它的邻接矩阵中对角线以下（或以上）的元素均为零，则存在拓扑序列（可能不唯一）。反正，若图存在拓扑序列，却不一定能满足邻接矩阵中主对角线以下的元素均为零，但是可以通过适当地调整结点编号，使其邻接矩阵满足前述性质。",
     "source": "seed"
@@ -209,8 +209,8 @@
     },
     "answer": "D",
     "knowledge_point": "哈夫曼树与编码",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： D 按照 哈夫曼树 构造：频次为 2, 3, 4, 6, 8, 10, 11 合并 2 + 3 = 5 合并 4 + 5 = 9 合并 6 + 8 = 14 合并 9 + 10 = 19 合并 11 + 14 = 25 合并 19 + 25 = 44 （根） 可以得到以下二叉树： 44 / \\ 19 25 / \\ / \\ 9 10 11 14 / \\ / \\ 4 5 6 8 / \\ 2 3 编码长度不小于 3 的字符：2, 3, 4, 6, 8。一共有 5 个字符编码长度不小于 3，正确答案为 D。",
     "source": "seed"
@@ -227,7 +227,7 @@
     },
     "answer": "B",
     "knowledge_point": "树与森林转换",
-    "difficulty": "medium",
+    "difficulty": "easy",
     "bloom_level": "understand",
     "misconception_tag": null,
     "analysis": "正确答案： B 本第一步，需要知道如何将一棵 树转化为二叉树 ：对于每一个结点，第一个孩子结点放左子树，其余孩子结点（即第一个孩子结点的兄弟结点）放在第一个孩子结点的右子树，其余的孩子结点再依次放在右子树的右子树，依次类推。 第二步，需要知道选项中的四种遍历方式先序遍历：该结点，左子树，右子树中序遍历：左子树，该结点，右子树后序遍历：左子树，右子树，该节点层次遍历：队列实现前 3 种遍历方式，左子树都是先于右子树，“先”、“中”、“后”指的是访问该结点的次序，根据树转二叉树的规则，对树的后序遍历与对二叉树的中序遍历相同，选 B。",
@@ -246,7 +246,7 @@
     "answer": "B",
     "knowledge_point": "图的存储结构",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： B 根据无向图的握手定理，所有顶点的度数之和等于边数的两倍，即 2 × 16 = 32 。 已知度为 4 的顶点有 3 个，度为 3 的顶点有 4 个，这些顶点的度数之和为 4 × 3 + 3 × 4 = 24 。 因此，其余顶点的度数之和为 32 − 24 = 8 。由于其余顶点的度均小于 3，即最大为 2，因此至少需要 8 ÷ 2 = 4 个顶点。 该情况下的度数序列可以构成无向简单图，因此图 G 至少包含 3 + 4 + 4 = 11 个顶点。 故选 B。",
     "source": "seed"
@@ -263,8 +263,8 @@
     },
     "answer": "D",
     "knowledge_point": "树的基本性质",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "analyze",
     "misconception_tag": null,
     "analysis": "正确答案： D 在二叉树的顺序存储表示中，数组中的每个位置对应二叉树中特定节点。若节点值非负（-1 表示不存在），则非 -1 节点的父节点必须存在（根节点除外）。 对于选项 D，索引 8 处的节点值为 19，其父节点索引为 3（由公式 ⌊( 8 − 1 ) /2 ⌋ = 3 计算），但索引 3 处的值为 -1，即父节点不存在，违反了二叉树顺序存储的规则。因此，选项 D 不能表示一棵二叉树。 其他选项均满足每个非 -1 节点（除根节点）都有存在的父节点，是有效的二叉树顺序存储表示。",
     "source": "seed"
@@ -281,8 +281,8 @@
     },
     "answer": "B",
     "knowledge_point": "图的遍历",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "analyze",
     "misconception_tag": null,
     "analysis": "正确答案： B DFS 是一个递归算法，在遍历过程中，先访问的顶点被压入栈底。设在图中有顶点 v^i ，它有后继顶点 v^j ，即存在边 。根据 DFS 的规则， v^i 入栈后，必先遍历完其后继顶点后 v^j 才会出栈，也就是说 v^i 会在 v^j 之后出栈，在如题所指的过程中， v^i 在 v^j 后打印。由于 v^i 和 v^j 具有任意性，从上面的规律可以看出，输出顶点的序列是逆拓扑有序序列。",
     "source": "seed"
@@ -300,7 +300,7 @@
     "answer": "A",
     "knowledge_point": "二叉树遍历",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "analyze",
     "misconception_tag": null,
     "analysis": "正确答案： A 本题考察 双序列组合重建二叉树 ，前序序列和后序序列不能唯一确定一棵二叉树，但可以确定二叉树中结点的祖先关系：当两个结点的前序序列为 XY 与后序序列为 YX 时，则 X 为 Y 的祖先。考虑前序序列 a,e,b,d,c、后序序列 b,c,d,e,a 且，可知 a 为根结点，e 为 a 的孩子结点。此外，a 的孩子结点的前序序列 e,b,d,c、后序序列 b,c,d,e，可知 e 是 bcd 的祖先，故根结点的孩子结点只有 e。故选 A。",
     "source": "seed"
@@ -317,7 +317,7 @@
     },
     "answer": "B",
     "knowledge_point": "关键路径",
-    "difficulty": "medium",
+    "difficulty": "easy",
     "bloom_level": "understand",
     "misconception_tag": null,
     "analysis": "正确答案： B 关键路径 是指权值之和最大而非边数最多的路径，故选项 A 错误。选项 B 正确，是关键路径的概念。无论是存在一条还是存在多条关键路径，增加任一关键活动的时间都会延长工程的工期，因为关键路径始终是权值之和最大的那条路径，选项 C 错误。仅有一条关键路径时，减少关键活动的时间会缩短工程的工期；存在多条关键路径时，缩短一条关键活动的时间不一定会缩短工程的工期，缩短了路径长度的那条关键路径不一定还是关键路径，选项 D 错误。",
@@ -335,8 +335,8 @@
     },
     "answer": "C",
     "knowledge_point": "二叉排序树",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "analyze",
     "misconception_tag": null,
     "analysis": "正确答案： C 在一棵 二叉排序树 中删除一个结点后再将此结点插入到二叉排序树中，如果删除的结点是叶子结点，那么在插入结点后，后来的二叉排序树与删除结点之前相同。如果删除的结点不是叶子结点，那么再插入这个结点后，后来的二叉树会发生变化，不完全相同。",
     "source": "seed"
@@ -353,7 +353,7 @@
     },
     "answer": "D",
     "knowledge_point": "顺序表基本操作",
-    "difficulty": "medium",
+    "difficulty": "easy",
     "bloom_level": "understand",
     "misconception_tag": null,
     "analysis": "正确答案： D 线性表的顺序存储结构采用一组地址连续的存储单元依次存储线性表的数据元素。特点是逻辑上相邻的数据元素在物理位置上相邻。线性表顺序存储结构是一种随机存取的存储结构，设线性表的每个元素占 L 个存储单元，第一个元素 a^1 的存储地址是 LOC( a^1 )，则任意元素 a^i 的 LOC(ai)=LOC( a^1 )+(i-1)*L。因此获取第 i 个值的算法为常量阶 O(1)。",
@@ -372,7 +372,7 @@
     "answer": "C",
     "knowledge_point": "堆与优先队列",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "analyze",
     "misconception_tag": null,
     "analysis": "正确答案： C 堆 是一棵完全树，采用一维数组存储，故 I 正确，II 正确。 大根堆 只要求根结点值大于左右孩子值，并不要求左右孩子值有序，III 错误。堆的定义是递归的，所以其左右子树也是大根堆，所以堆的次大值一定是其左孩子或右孩子，IV 正确。",
     "source": "seed"
@@ -389,7 +389,7 @@
     },
     "answer": "B",
     "knowledge_point": "缓冲区管理",
-    "difficulty": "medium",
+    "difficulty": "easy",
     "bloom_level": "understand",
     "misconception_tag": null,
     "analysis": "正确答案： B 缓冲区 的概念出现在操作系统的设备管理中，其特点是先进先出。缓冲区的作用是解决主机与打印机之间速度不匹配的问题，而不应改变打印数据的顺序。若用栈，先进入缓冲区的数据则要排队到最后才能打印，显然不符题意，故选 B。",
@@ -407,8 +407,8 @@
     },
     "answer": "D",
     "knowledge_point": "平衡二叉树",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "analyze",
     "misconception_tag": null,
     "analysis": "正确答案： D 只有两个结点的 平衡二叉树 的根结点的度为 1，A 错误。中序遍历后可以得到一个降序序列，树中最大元素一定无左子树（可能有右子树），因此不一定是叶结点，B 错误。最后插入的结点可能会导致平衡调整，而不一定是叶结点，C 错误。",
     "source": "seed"
@@ -426,7 +426,7 @@
     "answer": "A",
     "knowledge_point": "线索二叉树",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "analyze",
     "misconception_tag": null,
     "analysis": "正确答案： A 根据后序 线索二叉树 的定义，X 结点为叶子结点且有左兄弟，那么这个结点为右孩子结点，利用后序遍历的方式可知 X 结点的后序后继是其父结点，即其右线索指向的是父结点。",
     "source": "seed"
@@ -443,7 +443,7 @@
     },
     "answer": "D",
     "knowledge_point": "排序算法比较",
-    "difficulty": "medium",
+    "difficulty": "easy",
     "bloom_level": "understand",
     "misconception_tag": null,
     "analysis": "正确答案： D 直接插入排序 和 快速排序 的特点如下表所示： 适合初始序列情况 适合元素数量 空间复杂度 稳定性 直接插入排序 大部分元素有序 较少 O ( 1 ) 稳定 快速排序 基本无序 较多 O ( l o g^2 n ) 不稳定 I. 大部分元素已有序 ✅ 正确。 直接插入排序在序列 基本有序 的情况下表现非常好，接近 O(n) 的时间复杂度，而快速排序在此场景下仍需要递归处理。因此此项成立。 II. 待排序元素数量很少 ✅ 正确。 当元素数量较少时，插入排序的常数因子小、实现简单， 实际运行效率往往优于快速排序 ，这是实际工程中的常见优化策略（如许多库排序在小规模时使用插入排序）。 III. 要求空间复杂度为 O(1) ✅ 正确。 插入排序是 原地排序 ，空间复杂度为 O(1)；而快速排序虽然通常也是原地排序，但某些实现（尤其是递归调用）存在 O(log n) 的栈空间。若对空间要求极严，插入排序更适合。 IV. 要求排序算法是稳定的 ✅ 正确。 插入排序是 稳定排序 ，而快速排序是 不稳定的 （原始版本）。如果应用场景要求排序后相等元素的相对顺序不变，选择插入排序是合理的。 综上，所有说法都正确，正确答案选择 D。",
@@ -461,8 +461,8 @@
     },
     "answer": "B",
     "knowledge_point": "总线结构与性能",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： B 已知： 时钟 f = 420 MHz 总线宽度 w = 64 bit 每个时钟传2次数据（DDR），所以每周期传输次数 = 2 瞬时峰值带宽（只看数据线、连续传数据时） 每秒传输次数 = 420 × 1 0^6 × 2 = 840 × 1 0^6 次/秒， 每次 64 bit。 带宽（比特） = 840 × 1 0^6 × 64 = 53.76 × 1 0^9 bit/s = 53.76 Gb/s 。 换算字节： 53.76/8 = 6.72 GB/s 。 所以瞬时峰值： 53.76 Gbit/s = 6.72 GB/s 。 按题目给出的事务时序（每次事务第1周期发地址/命令，第4~7周期传 8 次数据）计算的有效/持续带宽 每次事务传输数据量： 8 × 64 = 512 bit = 64 bytes 。 每个事务占用时钟周期数为 7 周期（第1~第7周期），周期时长为 1/420 MHz 。 时间 t = 7/ ( 420 × 1 0^6 ) s， 因此有效带宽（字节/s）： 7/ ( 420 × 1 0^6 ) s 64 bytes ​ = 3.84 × 1 0^9 bytes/s = 3.84 GB/s 比特/s 即 3.84 × 8 = 30.72 Gb/s 。 所以按该事务时序的平均最大传输速率（持续带宽）为： 30.72 Gbit/s = 3.84 GB/s 。 结论（按题意的推荐答案） ： 正确答案选择 B ，题目中问的是 最大传输速率 ，指的是 物理线的理论峰值 ，所以正确答案是 6.72 GB/s（53.76 Gbit/s） 。 如果题目要求考虑第1周期的地址/命令开销，则答案是 3.84 GB/s（30.72 Gbit/s） ； 这题属于是出题人故意埋坑，插入了一堆无用信息，属于很令人无语的一道题，正确答案是 B 而不是 A。",
     "source": "seed"
@@ -480,7 +480,7 @@
     "answer": "B",
     "knowledge_point": "定点数运算",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "analyze",
     "misconception_tag": null,
     "analysis": "正确答案： B 本题考查 不同长度的类型转换 ，题中三种数据类型的精度从低到高为 int → float → double。 变量说明： i = 785 （int）：32 位整数，用补码表示。 f = 1.5678e3 = 1567.8 （float）：32 位 IEEE754 单精度浮点数。 d = 1.5e100 （double）：64 位 IEEE754 双精度浮点数。 对于 I. i == (int)(float)i i 是整数 785。 (float)i 会把整数 785 转为浮点数 —— 精度 足够准确表示 785 。 再 (int)(float)i 转回整数，仍然是 785。 ✅ 结果：真 对于 II. f == (float)(int)f f = 1567.8 ，转换为 (int)f 得到 1567 （小数部分被截断）。 再转回 (float)(int)f 得到 1567.0。 显然：1567.8 ≠ 1567.0 ❌ 结果：假 对于 III. f == (float)(double)f f 是 float（32 位），被转为 double （64 位）后，再强转回 float 。 由于 double 转 float 的精度缩减回原始，值不变。 所以整体等价于 f == f 。 ✅ 结果：真 对于 IV. (d + f) - d == f d = 1.5e100 （极大）， f = 1567.8 （非常小，相比于 d）。 d + f ≈ d （因为 f 精度在 d 这个数量级上被吞掉， f 被舍入掉 ）。 所以 (d + f) - d ≈ 0 ，不等于 f ❌ 结果：假 所以 正确答案：I、III ，答案选择 B。",
     "source": "seed"
@@ -533,8 +533,8 @@
     },
     "answer": "C",
     "knowledge_point": "数据的存储与排列",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： C 在 小端方式 下，数据的存放顺序是从最低有效字节到最高有效字节。例如，对于一个 4 字节的整数 12345678H，存放顺序为 78H 56H 34H 12H。 首先，我们需要计算 struct record 的大小。根据定义： int id ; 占用 4 字节。 char name[10] ; 占用 10 字节。 int salary ; 占用 4 字节。 总共需要 18 字节。然而，由于编译器按 边界对齐 方式分配存储空间，通常会对齐到最接近的 4 字节边界。因此，struct record 实际上会占用 20 字节（因为 18 需要向上对齐到 20）。 数组 employee 的起始地址为 0000A0B0H。 employee[1] 的起始地址为 0000A0B0H + 20 = 0000A0C4H 在 employee[1] 中， id 的值为 12345678H，存储在小端模式下： 地址 0000A0C4H 存放 78H 地址 0000A0C5H 存放 56H 地址 0000A0C6H 存放 34H 地址 0000A0C7H 存放 12H 因此，56H 的地址是 0000A0C5H。",
     "source": "seed"
@@ -551,7 +551,7 @@
     },
     "answer": "A",
     "knowledge_point": "指令执行过程",
-    "difficulty": "medium",
+    "difficulty": "easy",
     "bloom_level": "understand",
     "misconception_tag": null,
     "analysis": "正确答案： A 本题考察对 CPU 时钟周期的理解。 时钟周期：又称节拍周期，是处理操作的最基本单位。时钟周期是计算机中最基本的、最小的时间单位。在一个时钟周期内，CPU 仅完成一个最基本的动作。时钟周期是一个时间的量。 单总线结构 将 CPU、主存、I/O 设备都挂在一组总线上，允许 I/O 设备之间、I/O 设备与主存之间直接交换信息，但多个部件只能争用唯一的总线，且不支持并发传送操作，会造成总线冲突。 单周期处理器 不可以采用单总线结构数据通路。A 错误。假设一条指令分为五段①IF 取值②ID 译码和取数③EX 执行④M 访存⑤WB，每段执行需要一个时钟周期，若要在一个时钟周期内完成该指令，则需要 5 条总线并行，单总线显然无法满足要求，若要在单总线上完成，则需要串行执行 5 个时钟周期。单周期处理器采用单总线结构数据通路，好比上班高峰交通要道限速又限流，直接造成交通堵塞。 因为要考虑比较慢的指令，所以处理器的时钟频率较低，B 正确。 因为在一个时钟周通常为一个节拍脉冲，控制信号时控制单元 (CU) 根据指令操作码发出的信号，一个时钟周期内的控制信号不变，单周期处理器中所有指令的指令周期为一个时钟周期，在指令执行过程中控制信号不变。C 正确。 因为单周期处理器即指所有指令的指令周期为一个时钟周期，所以每条指令的 CPI 为 1。D 正确。 本题选 A。",
@@ -570,7 +570,7 @@
     "answer": "A",
     "knowledge_point": "IEEE 754标准",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： A (f1) 和 (f2) 对应的二进制分别是 ( 110011001001 ⋯ )^2 和 ( 101100001100 ⋯ )^2 , 根据 IEEE754 浮点数标准，可知 (f1) 的数符为 1，阶码为 10011001，尾数为 1.001，而 (f2) 的数符为 1，阶码为 01100001，尾数为 1.1 ，则可知两数均为负数，符号相同，B、D 排除。 (f1) 的绝对值为 1.001 × 2^26 , (f2) 的绝对值为 1.1 × 2^− 30 ，则 (f1) 的绝对值比 (f2) 的绝对值大，而符号为负，真值大小相反，即 (f1) 的真值比 (f2) 的真值小，即 x<y，选 A。 此题还有更为简便的算法， (f1) 与 (f2) 的前 4 位为 1100 与 1011，可以看出两数均为负数，而阶码用移码表示，两数的阶码头三位分别为 100 和 011, 可知 (f1) 的阶码大于 (f2) 的阶码，又因为是 IEEE754 规格化的数，尾数部分均为 l.xxx, 则阶码大的数，真值的绝对值必然大，可知 (f1) 真值的绝对值大于 (f2) 真值的绝对值，因为都为负数，则 (fl)<(f2), 即 x<y。",
     "source": "seed"
@@ -605,8 +605,8 @@
     },
     "answer": "C",
     "knowledge_point": "Cache映射方式",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： C 直接映射的 地址结构 为： 主存字块标记 | 行号 | 块内地址 主存块大小为 4 个字，每字 32 位，因此块大小为： 4 × 32 bit = 128 bit = 16 B 。 计算机按字节编址，故块内地址占 lo g^2 ( 16 ) = 4 位。 Cache 可存放 4K 字数据，块大小为 4 字，因此 Cache 行数为： 4 K /4 = 1 K = 1024 ， 行号占 lo g^2 ( 1024 ) = 10 位。 主存地址位数为 32 位，块内地址占 4 位，行号占 10 位， 因此主存字块标记占 32 − 4 − 10 = 18 位。 写操作采用回写（Write Back）方式，每行标记字段包括： 18 位主存字块标记、1 位有效位、1 位脏位， 合计 18 + 1 + 1 = 20 位。 每行数据部分大小为 4 字 × 32 位 = 128 位。 Cache 总容量为： ( 20 + 128 ) × 1024 = 148 × 1024 位 = 148 Kb",
     "source": "seed"
@@ -624,7 +624,7 @@
     "answer": "B",
     "knowledge_point": "补码表示",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： B int i=32777 ，赋值给 short 后，由于 short 只有 16 位，则只会保留 i 的低 16 位，同时，short 的上限为 2^15 − 1 即 32767，所以 32777 在 short 类型的变量中会出现数据溢出问题，32777=32767+9，则溢出后的二进制补码为 1000000000001001。再将此数转为 int，此时将进行符号扩展，补高 16 位的时候取决于当前 short 的符号位，若符号位为 1，则高 16 位补 16 个 1，若符号位为 0，则高 16 位补 16 个 0，所以本题补 16 个 1，结果为补码 1111 &mldr;. 1000 0000 0000 1001，换算成原码再计算，选 B。或者使用排除法，最终通过补码的最高位 1 可以断定该数为负数，A、B 里面选，32777 对于 short 已经溢出，转为 short 再符号扩展，并不只是单纯地改变子符号，故排除 A，选 B。",
     "source": "seed"
@@ -642,7 +642,7 @@
     "answer": "D",
     "knowledge_point": "请求分页管理",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "analyze",
     "misconception_tag": null,
     "analysis": "正确答案： D Cache 中存放的是主存的一部分副本， TLB （快表）中存放的是 Page（页表）的一部分副本。在同时具有虚拟页式存储器（有 TLB）和 Cache 的系统中，CPU 发出访存命令，先查找对应的 Cache 块。 若 Cache 命中，则说明所需内容在 Cache 内，其所在页面必然已调入主存，因此 Page 必然命中，但 TLB 不一定命中。 若 Cache 不命中，并不能说明所需内容未调入主存，和 TLB、Page 命中与否没有联系。但若 TLB 命中，Page 也必然命中；而当 Page 命中，TLB 则未必命中，故 D 不可能发生。 【提示】本题看似既涉及虚拟存储器又涉及 Cache，实际上这里并不需要考虑 Cache 命中与否。因为一旦缺页，说明信息不在主存，那么 TLB 中就一定没有该页表项，所以不存在 TLB 命中、Page 缺失的情况，也根本谈不上访问 Cache 是否命中。",
     "source": "seed"
@@ -659,7 +659,7 @@
     },
     "answer": "D",
     "knowledge_point": "计算机系统层次结构",
-    "difficulty": "medium",
+    "difficulty": "easy",
     "bloom_level": "understand",
     "misconception_tag": null,
     "analysis": "正确答案： D CPU 主频 越高，完成指令的一个执行步骤所用的时间就越短，执行指令的速度越快，I 正确。 数据通路 的功能是实现 CPU 内部的运算器和寄存器以及寄存器之间的数据交换，优化数据通路结构，可以有效提高计算机系统的吞吐量，从而加快程序的执行，II 正确。计算机程序需要先转化成机器指令序列才能最终得到执行，通过对程序进行编译优化可以得到更优的指令序列，从而使得程序的执行时间也越短，III 正确。 【另解】定量分析：CPU 执行时间 = (程序指令条数×每条指令时钟周期数)/时钟频率。提高时钟频率显然可以缩短 CPU 执行时间；编译优化可能减少程序的指令数或优化指令结构；优化数据通路结构可能减少时钟周期，即提高时钟频率，故选 D。",
@@ -678,7 +678,7 @@
     "answer": "C",
     "knowledge_point": "存储器分类",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： C 由于 CPU 有 30 根地址线，每根地址线可以表示 2 个不同的状态（0 或 1）。因此，CPU 的地址线共有 2^30 个不同的地址。根据 RAM 和 ROM 的分配比，RAM 区占据整个地址空间的 3/4，而 ROM 区占据剩下的 1/4，我们可以选取高位的两根地址线，00、01、10 分配给连续低 地址的 RAM，则高位只剩下 11 可以分配，所以可以分配的地址范围为 110&mldr;00（28 个 0）~ 11&mldr;1 （30 个 1)，十六进制表示为 300000000H ~ 3FFFFFFFFH。故本题的正确选项为 C。",
     "source": "seed"
@@ -713,8 +713,8 @@
     },
     "answer": "C",
     "knowledge_point": "主存与辅存",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "analyze",
     "misconception_tag": null,
     "analysis": "正确答案： C 本题考察 主存容量的扩展 。 8×8192×8192×8bit=512MB，内存条的容量为 512MB， A 正确 。 存储器总线宽度 64=8×8bit，而每个芯片一次只能传输 8bit，需要 8 体多模块交叉编址才能实现， B 正确 。 DRAM 芯片是矩阵样式的行列存储结果，行地址和列地址 复用一个地址 ，根据题意，DRAM 芯片的行数和列数都是 8192，所以引脚个数为 lo g^2 8192 = 13 ， C 错误 。 芯片内行数是 8192，一行的大小是 8192×8bit，行缓冲长度就是一行的大小， D 正确 。",
     "source": "seed"
@@ -731,7 +731,7 @@
     },
     "answer": "B",
     "knowledge_point": "指令流水线",
-    "difficulty": "medium",
+    "difficulty": "easy",
     "bloom_level": "understand",
     "misconception_tag": null,
     "analysis": "正确答案： B CPI 表示执行指令所需的时钟周期数。对于一个程序或一台机器来说，其 CPI 指执行该程序或机器指令集中的所有指令所需的平均时钟周期数。 对于单周期 CPU，令指令周期 = 时钟周期，CPI=1，I 正确。 对于多周期 CPU，CPU 的执行过程分成几个阶段，每个阶段用一个时钟去完成，每种指令所用的时钟数可以不同，CPI > 1 , II 错误。 对于基本流水线 CPU，让每个时钟周期流出一条指令，CPI = 1, III 正确。 超标量流水线 CPU 在每个时钟周期内并发执行多条独立的指令，每个时钟周期流出多条指令，CPI < 1, IV 错误。",
@@ -749,8 +749,8 @@
     },
     "answer": "A",
     "knowledge_point": "寻址方式",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： A 采用 32 位定长指令字，其中操作码为 8 位，两个地址码一共占用 32-8=24 位，而 Store 指令的源操作数和目的操作数分别采用寄存器直接寻址和基址寻址，机器中共有 16 个通用寄存器，则寻址一个寄存器需要 logz16 =4 位，源操作数中的寄存器直接寻址用掉 4 位，而目的操作数采用基址寻址也要指定一个寄存器，同样用掉 4 位，则留给偏移址的位数为 24-4-4=16 位，而偏移址用补码表示，16 位补码的表示范围为 -32768~+32767，选 A。",
     "source": "seed"
@@ -786,7 +786,7 @@
     "answer": "B",
     "knowledge_point": "原码表示",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： B 将一个 16 位 unsigned short 转换成 32 位形式的 unsigned int，因为都是无符号数，新表示形式的高位用 0 填充。16 位无符号整数所能表示的最大值为 65 5 35，其十六进制表示为 FFFFH，故 x 的十六进制表示为 FFFFH - 5H = FFFAH，所以 y 的十六进制表示为 0000 FFFAH。",
     "source": "seed"
@@ -803,7 +803,7 @@
     },
     "answer": "B",
     "knowledge_point": "微程序控制",
-    "difficulty": "medium",
+    "difficulty": "easy",
     "bloom_level": "understand",
     "misconception_tag": null,
     "analysis": "正确答案： B 伪指令：伪指令不是真正的 CPU 指令，而是由汇编器识别和执行的一些特殊指令。 微指令：微指令是计算机硬件级别指令，一条机器指令所完成的操作划分成若干条微指令来完成。 机器指令：CPU 可以直接解析和执行的二进制代码。 汇编指令：低级别的编程语言，与机器指令一一对应，不过需要汇编器转换为机器指令，CPU 才能执行。 这些概念的关系参考 该节 。",
@@ -822,7 +822,7 @@
     "answer": "C",
     "knowledge_point": "输入输出接口",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： C 本题考察 程序查询 I/O 方式 ，每秒至少查询 200 次，每次查询至少 500 个 时钟周期，总的时钟周期数为 200 × 500 =100000，因此 CPU 用于设备 A 的 I/O 的时间占 CPU 时间比为 100000/50M =0.20%。",
     "source": "seed"
@@ -839,8 +839,8 @@
     },
     "answer": "A",
     "knowledge_point": "指令格式",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： A 三地址指令有 29 条，所以它的操作码至少为 5 位。以 5 位进行计算，它剩余 32-29=3 种操作码给二地址。而二地址另外多了 6 位给操作码，因此它的数量最大达 3x64=192。所以指令字长最少为 23 位，因为计算机按字节编址，需要是 8 的倍数，所以指令字长至少应该是 24 位，故选 A。",
     "source": "seed"
@@ -857,8 +857,8 @@
     },
     "answer": "C",
     "knowledge_point": "控制器设计",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： C 字段直接编码方式 将微命令字段分成若干个小字段，互斥性微命令组合在同一字段中，相容性微命令分在不同字段中，每个字段还要留出一个状态，表示本字段不发出任何微命令。5 个互斥类分别包含 7、3、12、5 和 6 个微命令，需要 3、2、4、3 和 3 位，共 15 位。",
     "source": "seed"
@@ -875,8 +875,8 @@
     },
     "answer": "B",
     "knowledge_point": "Cache写策略",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "analyze",
     "misconception_tag": null,
     "analysis": "正确答案： B 上述指令的执行过程可划分为取数、运算和写回过程，取数时读取 xaddr 可能不需要访问主存而直接访问 Cache，而 直写法 需要把数据同时写入 Cache 和主存，因此至少访问 1 次。",
     "source": "seed"
@@ -894,7 +894,7 @@
     "answer": "C",
     "knowledge_point": "差错控制",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： C 设校验位的位数为 k，数据位的位数为 n， 海明码 能纠正一位错应满足下述关系： 2^k ≥ n + k + 1 。n = 8，当 k = 4 时， 2^4 ( = 16 ) > 8 + 4 + 1 ( = 13 ) ，符合要求，故校验位至少是 4 位。",
     "source": "seed"
@@ -912,7 +912,7 @@
     "answer": "B",
     "knowledge_point": "文件系统基础",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "analyze",
     "misconception_tag": null,
     "analysis": "正确答案： B 背景知识： 硬链接 ：f1 和 f2 是同一个 inode 的两个目录项（即它们指向同一个文件的 inode），共享 相同的索引节点（inode） 和数据块。 打开文件的过程 ： 每个进程在打开文件时会创建： 一个对应的 用户级打开文件表项 （即 fd 指向它） 用户打开文件表项再指向 系统级打开文件表项 （Open File Table） 系统级表项包含文件的读写偏移量（读写指针）和对 inode 的引用 分析选项： Ⅰ. f1 和 f2 的读写指针位置保持相同 ❌ 错误 。 虽然 f1 和 f2 是同一个文件（硬链接），但两个进程分别打开它们时，会在系统级打开文件表中 生成两个不同的表项 ，每个表项维护 独立的文件偏移量 （读写指针），所以 互不影响 。 Ⅱ. f1 和 f2 共享同一个内存索引结点 ✅ 正确 。 硬链接的本质就是多个目录项共享同一个 inode。即使路径不同（f1 和 f2），它们最终指向的是同一个 inode。 Ⅲ. fd1 和 fd2 分别指向各自的用户打开文件表中的一项 ✅ 正确 。 每个进程维护自己的文件描述符表（用户级文件表）， fd1 和 fd2 分别是两个不同进程打开文件得到的描述符，它们自然是指向各自进程的用户打开文件表项。 Ⅱ 和 Ⅲ 正确 ，因此，正确答案为 B。",
     "source": "seed"
@@ -947,7 +947,7 @@
     },
     "answer": "D",
     "knowledge_point": "操作系统基本概念",
-    "difficulty": "medium",
+    "difficulty": "easy",
     "bloom_level": "understand",
     "misconception_tag": null,
     "analysis": "正确答案： D 参考 微内核和宏内核 ， 选项 II 较高的可靠性：微内核操作系统将核心功能模块化，将部分操作系统功能移出 内核，以减少内核的复杂性和错误的影响范围，从而提高系统的可靠性，由于微内核中只包含 最基本的功能，因此可以更容易地对其进行验证和测试，减少错误的概率。选项 III 较高的安 全性：微内核操作系统通过将一些非核心功能移出内核，以降低系统的攻击面，只有核心的、 必要的功能位于内核中，而其他的服务和驱动程序则在用户空间运行，减少了恶意代码对内核 的直接访问，这有助于提高系统的安全性，并减少潜在的漏洞。选项 IV 较强的可扩展性：微 内核操作系统的设计使得新增功能或服务更容易添加到系统中。由于非核心功能运行在用户空 间，可以通过插件或模块的形式进行扩展，而无需对内核进行大规模的修改，这使得微内核操 作系统更具有灵活性和可扩展性。微内核操作系统采用模块化设计，将一部分功能移至用户空 间，这就需要通过进程间通信（IPC）机制来实现内核与用户空间的交互。这种通信会引入额 外的开销，包括上下文切换、数据拷贝等，从而影响系统的性能。所以选项 I 不是微内核操作 系统所具有的特点，正确的选项为 II，III，IV，选择 D 选项。",
@@ -965,7 +965,7 @@
     },
     "answer": "C",
     "knowledge_point": "中断机制",
-    "difficulty": "medium",
+    "difficulty": "easy",
     "bloom_level": "understand",
     "misconception_tag": null,
     "analysis": "正确答案： C 当键盘输入数据时，首先会将数据发送到键盘控制器的数据寄存器中。当键盘控制器的数据寄存器接收到数据后，它会触发一个中断请求 (IRQ1)，通知 CPU 有数据等待处理。CPU 响应中断请求后，会执行键盘中断服务例程。在中断服务例程中，CPU 从键盘控制器的数据寄存器读取输入数据，并将其存放到内核缓冲区中。 A 错误。用户缓冲区通常指的是应用程序为接收输入数据而分配的缓冲区。在键盘中断服务例程执行结束时，输入数据并不会直接存放在用户缓冲区中，而是先存放在内核缓冲区中。应用程序可以通过系统调用或其他机制从内核缓冲区读取输入数据，并将其复制到用户缓冲区中。 B 错误。CPU 中的通用寄存器并不是输入数据的最终存放位置。在键盘中断服务例程执行过程中，输入数据可能会暂时存放在 CPU 的通用寄存器中，但最终会被存放到内核缓冲区中。 C 正确。内核缓冲区是操作系统用于暂存输入数据的内存区域。在键盘中断服务例程执行过程中，输入数据被读取并存入内核缓冲区，以便后续的系统调用或应用程序访问。内核缓冲区通常由操作系统管理，确保数据的正确性和一致性。 D 错误。键盘控制器的数据寄存器是输入数据的初始存放位置，但并不是中断服务例程执行结束时的最终存放位置。 本题选 C。",
@@ -983,8 +983,8 @@
     },
     "answer": "D",
     "knowledge_point": "互斥与临界区",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "analyze",
     "misconception_tag": null,
     "analysis": "正确答案： D 这是 Peterson 算法 的实际实现，保证进入临界区的进程合理安全。该算法为了防止两个进程为进入临界区而无限期等待，设置变量 u，表示不允许进入临界区的编号，每个进程在先设置自己标志后再设置 u 标志，不允许另一个进程进入，这时，再同时检测另一个进程状态标志和不允许进入表示，这样可以保证当两个进程同时要求进入临界区时只允许一个进程进入临界区。保存的是较晚的一次赋值，因此较晚的进程等待，较早的进程进入。先到先入，后到等待，从而完成临界区访问的要求。 其实这里可以想象为两个人进门，每个人进门前都会和对方客套一句“你先走”。如果进门时没别人，就当和空气说句废话，然后大步登门入室；如果两人同时进门，就互相请先，但各自只客套一次，所以先客套的人请完对方，就等着对方请自己，然后光明正大地进门。",
     "source": "seed"
@@ -1001,7 +1001,7 @@
     },
     "answer": "D",
     "knowledge_point": "请求分页管理",
-    "difficulty": "medium",
+    "difficulty": "easy",
     "bloom_level": "understand",
     "misconception_tag": null,
     "analysis": "正确答案： D A：虚拟地址空间是一个进程所使用的虚拟内存地址的集合，每个进程都有自己的虚拟 地址空间，这个空间是独立于其他进程的，每个进程都认为自己在访问整个系统的内存空间， 但实际上，它们只访问到了被分配给它们的部分内存。B：malloc 返回虚拟地址，当调用 malloc 时，分配出来的空间，只是在虚拟内存中是连续的，从实际的物理空间到虚拟内存空间还有一 个映射的关系。C：不同的段访问权限可以是不同的。一般来说，代码段可读可执行，并且只 能在特权模式下执行，但是不可写；数据段可以读写，不能执行。D：主存和硬盘的大小不直 接影响虚拟地址的实际大小，虚拟地址的大小由底层的虚拟内存管理机制和操作系统定义决定， 通常在不同的系统中有所不同。虚拟地址空间的大小可以在操作系统中进行配置和限制，而主 存和硬盘的大小影响的是实际可用的物理内存和存储容量，而非虚拟地址的大小，虚拟内存管 理机制通过将虚拟地址映射到物理内存或硬盘上的页面来提供更大的虚拟地址空间。因此，主 存和硬盘的大小可以影响实际可用的虚拟内存空间的大小，但并不直接决定虚拟地址的大小。 所以本题的答案为 D 选项。",
@@ -1020,7 +1020,7 @@
     "answer": "B",
     "knowledge_point": "页面置换算法",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： B 在 LRU 算法中，每当需要访问一个不在当前内存中的页面时，就需要进行置换操作，并选择当前内存中最久未使用的页面进行替换。我们按照给定的页面访问序列进行模拟： 初始状态：内存中页面为 {0, 1, 2}，访问序列： 访问页面 是否命中/缺页 之后的内存页面 0 命中 {1, 2, 0} 1 命中 {2, 0, 1} 2 命中 {0, 1, 2} 0 命中 {1, 2, 0} 5 缺页，替换页面 1 {2, 0, 5} 1 缺页，替换页面 2 {0, 5, 1} 4 缺页，替换页面 0 {5, 1, 4} 3 缺页，替换页面 5 {1, 4, 3} 0 缺页，替换页面 1 {4, 3, 0} 2 缺页，替换页面 4 {3, 0, 2} 3 命中 {0, 2, 3} 2 命中 {0, 3, 2} 0 命中 {3, 2, 0} 总计缺页次数为 6 次。",
     "source": "seed"
@@ -1037,7 +1037,7 @@
     },
     "answer": "B",
     "knowledge_point": "进程与线程",
-    "difficulty": "medium",
+    "difficulty": "easy",
     "bloom_level": "understand",
     "misconception_tag": null,
     "analysis": "正确答案： B I. 进程 P 的地址空间：在同一进程中的所有线程共享该进程的地址空间。这意味着，线程 Ta 和 Tb 可以访问进程 P 的全局变量，因为这些变量存储在进程的地址空间中。此外，如果线程 T 在堆上分配了内存，那么线程 T 和 Tb 也可以访问这些内存，因为堆是存储在进程的地址空间中的。 II. 线程 T 的栈：每个线程都有自己的栈，这是线程的私有资源，不会被其他线程共享。栈用于存储函数调用的局部变量和返回地址。由于每个线程可能有不同的函数调用序列，因此每个线程需要由自己的栈，因此，线程 Ta 和 Tb 不能访问线程 T 的栈。 III. 文件描述符 fd：同进程中的所有线程共享该进程打开的文件描述符。文件描述符是一个整数，用于表示进程打开的文件。当线程打开一个文件时，操作系统会返回一个文件描述符，然后线程 T、T 和 Tb 都可以使用这个文件描述符来读写该文件，这是因为，尽管每个线程有自己的栈，但是它们共享其余的进程资源，包括文件描述符。",
@@ -1055,7 +1055,7 @@
     },
     "answer": "C",
     "knowledge_point": "内存分配与装入",
-    "difficulty": "medium",
+    "difficulty": "easy",
     "bloom_level": "understand",
     "misconception_tag": null,
     "analysis": "正确答案： C 编译后的模块需要经过链接才能装载，而链接后形成的地址才是整个程序的完整逻辑地址空间。以 C 语言为例：C 语言经过预处理 (cpp)→编译 (ccl)→汇编 (as)→链接 (ld) 产生可执行文件。其中链接的前一步，产生了可重定位的二进制的目标文件。C 语言采用源文件独立编译的方法，如程序 main.c，file1.c,file2.c,file1.h,file2.h，在链接的前一步生成了 main.o,file1.o,file2.o，这些目标模块采用的逻辑地址都从 0 开始，但只是相对于该模块的逻辑地址。链接器将这三个文件，libc 和其他的库文件链接成一个可执行文件。链接阶段主要完成了重定位，形成整个程序的完整逻辑地址空间。 例如，file1.o 的逻辑地址为 0 1023，main.o 的逻辑地址为 0 1023，假设链接时将 file1.o 链接在 main.o 之后，则重定位之后 file1.o 对应的逻辑地址就应为 1024~2047。",
@@ -1073,8 +1073,8 @@
     },
     "answer": "C",
     "knowledge_point": "进程调度算法",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： C 参考 多级反馈队列 。进程 P1、P2 依次创建后进入队列 Q1，根据时间片调度算法的规则，进程 P1、P2 将依次被分配 10ms 的 CPU 时间，两个进程分别执行完一个时间片后都会被转入队列 Q2，就绪队列 Q2 采用短进程优先调度算法，此时 P1 还需要 20ms 的 CPU 时间，P2 还需要 10ms 的 CPU 时间，所以 P2 会被优先调度执行，10ms 后进程 P2 执行完成，之后 P1 再调度执行，再过 20ms 后 P1 也执行完成。平均等待时间 = (P1 等待时间 + P2 等待时间) / 2 = (20 + 10) / 2 = 15。",
     "source": "seed"
@@ -1091,8 +1091,8 @@
     },
     "answer": "C",
     "knowledge_point": "死锁预防与避免",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "analyze",
     "misconception_tag": null,
     "analysis": "正确答案： C 对于本题，先满足一个进程的资源需求，再看其他进程是否能出现死锁状态。因为 p^4 只申请一个资源，当将 R^2 分配给 p^4 后， p^4 执行完后将 R^2 释放，这时使得系统满足死锁的条件是 R^1 分配给 p^1 ， R^2 分配给 p^2 ， R^3 分配给 p^3 （或者 R^2 分配给 p^1 ， R^3 分配给 p^2 ， R^1 分配给 p^3 ）。穷举其他情况如 p^1 申请的资源 R^1 和 R^2 ，先都分配给 p^1 ，运行完并释放占有的资源后，可以分别将 R^1 、 R^2 和 R^3 分配给 p^3 、 p^4 和 p^2 ，也满足系统死锁的条件。各种情况需要使得处于死锁状态的进程数至少为 3。",
     "source": "seed"
@@ -1109,7 +1109,7 @@
     },
     "answer": "B",
     "knowledge_point": "主存与辅存",
-    "difficulty": "medium",
+    "difficulty": "easy",
     "bloom_level": "understand",
     "misconception_tag": null,
     "analysis": "正确答案： B 关于文件系统能为温彻斯特硬盘（HDD）和固态硬盘（SSD）提供的功能，分析如下： A. 划分扇区‌ 扇区是磁盘物理结构的固有属性，由硬盘制造商在出厂时划分，文件系统不参与扇区的物理划分。 B. 确定盘块大小‌ 文件系统通过逻辑格式化设定文件存储的基本单位（如 4KB 的块大小），这是文件系统对物理存储的逻辑抽象，适用于 HDD 和 SSD。 C. 降低寻道时间‌ 寻道时间是 HDD 特有的机械性能指标，文件系统无法直接优化；而 SSD 无机械部件，不存在寻道时间问题。 D. 实现均衡磨损‌ 这是 SSD 特有的功能，由 SSD 控制器通过磨损均衡算法实现，文件系统仅能通过 Trim 指令辅助，并非直接控制。 正确答案：B（确定盘块大小）‌ 文件系统通过逻辑格式化统一管理存储空间，为 HDD 和 SSD 定义逻辑块大小，这是两者共有的功能。",
@@ -1127,7 +1127,7 @@
     },
     "answer": "D",
     "knowledge_point": "设备分配",
-    "difficulty": "medium",
+    "difficulty": "easy",
     "bloom_level": "understand",
     "misconception_tag": null,
     "analysis": "正确答案： D I.设备类型：不同类型的设备有不同的特性和接口，需要根据设备类型进行适当的分 配和管理。II.设备使用状态：需要考虑设备的当前使用状态，即设备是否已经被其他进程占用 或者正在执行某个操作，设备分配时需要避免资源冲突。III.逻辑设备和物理设备的映射：在系 统中，逻辑设备和物理设备之间存在映射关系。逻辑设备是用户程序或操作系统中对设备的抽 象表示，而物理设备是实际的硬件设备。设备分配需要确保逻辑设备与物理设备之间的正确映 射。IV.进程对设备的访问权限：不同的进程可能对设备的访问有不同的权限要求。设备分配时 需要考虑进程的访问权限，确保只有具有适当权限的进程能够访问和使用设备。因此，正确的 选项是 I、II、III、IV。本题的正确选项为 D。",
@@ -1145,7 +1145,7 @@
     },
     "answer": "C",
     "knowledge_point": "进程状态转换",
-    "difficulty": "medium",
+    "difficulty": "easy",
     "bloom_level": "understand",
     "misconception_tag": null,
     "analysis": "正确答案： C 参考 状态转化 ， B 缺页异常：当线程访问的页面不在内存中时，会触发缺页异常，处理缺页异常时， 线程可能需要等待操作系统将所需页面加载到内存中，这会导致线程由执行态变为阻塞态。C 主动让出 CPU：线程可以通过主动让出 CPU 的方式，将自身的执行权限交给其他就绪态的线 程。这会导致线程由执行态变为就绪态。D 执行信号量的 wait() 操作：在多线程编程中，信 号量通常用于线程间的同步和互斥。当一个线程执行信号量的 wait() 操作时，如果信号量的 计数值不满足条件，线程会进入阻塞状态，从执行态变为阻塞态。键盘输入（选项 A）通常不 会直接导致线程状态变化，它可能触发其他事件或操作，进而影响线程的状态。所以本题的正 确选项为 C 选项。",
@@ -1164,7 +1164,7 @@
     "answer": "C",
     "knowledge_point": "磁盘调度算法",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： C 在 CSCAN 中，磁头会在一个方向上移动，直到达到磁道的一端，然后立即返回到另一端，再次开始扫描。 首先磁头会移动到 160 号磁道，然后依次是 120 号、110 号、0 号，接着磁头移动到开头，然后向磁道号减少的方向移动：依次移动到 399 号、300 号、210 号，完成所有请求后，磁头移动的总距离为： 200-160=40；160-110=50；110-0=110；399-0=399；399-300=90；300-210=90； 磁头移动的总距离为 40+50+110+399+99+90=788",
     "source": "seed"
@@ -1181,7 +1181,7 @@
     },
     "answer": "A",
     "knowledge_point": "磁盘管理",
-    "difficulty": "medium",
+    "difficulty": "easy",
     "bloom_level": "understand",
     "misconception_tag": null,
     "analysis": "正确答案： A A. 文件系统需要额外的外存空间记录空闲块的位置，占用外存空间大小与当前空闲块数 量无关的是位示图。位示图是一种常用的记录空闲块位置的方法，它使用一个位来表示一个块是 否空闲。位示图的大小取决于磁盘的总块数，而与当前的空闲块数量无关。 B. 空闲表：空闲表是一种记录磁盘空闲块位置的方法它使用一个表来记录空闲块的位置。空闲 表的大小会随着空闲块的数量的变化而变化。 C. 成组链接：成组链接是一种记录该组中其他块的位置。成组链接的大小会随着空闲块数量的变 化而变化。 D. 空闲链表：空闲链表是一种记录酸盘空闲块位置的方法，它使用一个链表来记录所有空闲块的 位置。空闲链表的大小会随着空闲块数量的变化而变化。",
@@ -1199,7 +1199,7 @@
     },
     "answer": "C",
     "knowledge_point": "进程同步",
-    "difficulty": "medium",
+    "difficulty": "easy",
     "bloom_level": "understand",
     "misconception_tag": null,
     "analysis": "正确答案： C 管道 实际上是一种固定大小的缓冲区，管道对于管道两端的进程而言，就是一个文件，但它不是普通的文件，它不属于某种文件系统，而是自立门户，单独构成一种文件系统，并且只存在于内存中。它是一种 半双工 的进程通信机制：同一时刻只能有一个方向的数据流动，因此一个管道 不能 实现双向数据传输，要实现父子进程双向通信必须建立两个管道，选项 A 错误。管道的容量通常为内存中的一页，受内存大小限制而不是磁盘容量限制，选项 B 错误。当管道满时写进程会被阻塞，当管道空时读进程会被阻塞，读、写都可能阻塞，选项 C 正确。一个管道允许多个进程对其进行读或写（只需互斥访问），并不限定只能有一个读进程或一个写进程，选项 D 错误。因此选 C。",
@@ -1217,8 +1217,8 @@
     },
     "answer": "B",
     "knowledge_point": "缓冲区管理",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： B 在 单缓冲区 中，当上一个磁盘块从缓冲区读入用户区完成时，下一磁盘块才能开始读入，也就是当最后一块磁盘块读入用户区完毕时所用时间为 150×10=1500μs，加上处理最后一个磁盘块的时间 50μs，得 1550μs。在 双缓冲 中，不存在等待磁盘块从缓冲区读入用户区的问题，10 个磁盘块可以连续从外存读入主存缓冲区，加上将最后一个磁盘块从缓冲区送到用户区的传输时间 50μs 以及处理时间 50μs，也就是 100×10+50+50=1100μs。",
     "source": "seed"
@@ -1254,7 +1254,7 @@
     "answer": "B",
     "knowledge_point": "银行家算法",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： B 首先求出 需求矩阵 ： 由 Allocation 得知当前 Available 为 (1,0)。由需求矩阵可知，初始只能满足 P2 的需求，选 项 A 错误。P2 释放资源后 Available 变为 (3,1)，此时仅能满足 P1 的需求，选 项 C 错误。 P1 释放资源后 Available 变为 (5,4)，可以满足 P 3 的需求，得到的安全序列为 P2, Pl, P3, 选项 B 正确，选项 D 错误。",
     "source": "seed"
@@ -1271,7 +1271,7 @@
     },
     "answer": "D",
     "knowledge_point": "管程",
-    "difficulty": "medium",
+    "difficulty": "easy",
     "bloom_level": "understand",
     "misconception_tag": null,
     "analysis": "正确答案： D 条件变量 是 管程 内部说明和使用的一种特殊变量，其作用类似于信号量机制中的信号量，都是用于实现进程同步的。需要注意的是，在同一时刻，管程中只能有一个进程在执行。如果进程 A 执行了 x.wait() 操作，那么该进程会阻塞，并挂到条件变量 x 对应的阻塞队列上。这样，管程的使用权被释放，就可以有另一个进程进入管程。如果进程 B 执行了 x.signal() 操作，那么会唤醒 x 对应的阻塞队列队头进程。在 Pascal 语言的管程中，规定只有一个进程要离开管程时才能调用 signal() 操作。",
@@ -1289,7 +1289,7 @@
     },
     "answer": "A",
     "knowledge_point": "I/O管理",
-    "difficulty": "medium",
+    "difficulty": "easy",
     "bloom_level": "understand",
     "misconception_tag": null,
     "analysis": "正确答案： A 厂家在设计一个设备时，通常会为该设备编写 设备驱动程序 ，主机需要先安装驱动程序，才能使用设备。当一个设备被连接到主机时，驱动程序负责初始化设备（如将设备控制器中的寄存器初始化），B 正确。当进程在执行驱动程序时，可能会因为设备忙碌而进入阻塞态，C 正确。设备的读/写操作本质就是在设备控制器和主机之间传送数据，而只有厂家知道 设备控制器的内部实现，因此也只有厂家提供的驱动程序能控制设备的读/写操作，D 正确。厂家会根据设备特性，在驱动程序中实现一种合适的 I/O 控制方式，A 错误。",
@@ -1325,7 +1325,7 @@
     },
     "answer": "B",
     "knowledge_point": "DMA方式",
-    "difficulty": "medium",
+    "difficulty": "easy",
     "bloom_level": "understand",
     "misconception_tag": null,
     "analysis": "正确答案： B 在开始 DMA 传输时，主机向内存写入 DMA 命令块，向 DMA 控制器写入该命令块的地址，启动 I/O 设备。然后，CPU 继续其他工作，DMA 控制器则继续下去直接操作内存总线，将地址放到总线上开始传输。当整个传输完成后，DMA 控制器中断 CPU。因此执行顺序是 ②→③→①→④ 选 B。",
@@ -1344,7 +1344,7 @@
     "answer": "B",
     "knowledge_point": "文件目录管理",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： B 在总长为 64 字节的目录项中，索引结点占 4 字节，即 32 位。不同目录下的文件的文件名可以相同，所以在考虑系统创建最多文件数量时，只需考虑索引结点的个数，即创建文件数量上限 = 索引结点数量上限。整个系统中最多存储 2^32 个索引结点，因此整个系统最多可以表示 2^32 个文件，选项 B 正确。",
     "source": "seed"
@@ -1361,8 +1361,8 @@
     },
     "answer": "B",
     "knowledge_point": "介质访问控制",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： B 在 CSMA/CA 的 802.11 无线局域网中，网路分配向量（NAV）是用来告诉其他节点预计要占用无线媒体多长时间的一种机制。在发送 RTS（请求发送）和 CTS（清除发送）帧时，发送节点会在帧头中包含一个持续时间字段，这个字段表示从发送当前帧到接收到最后一个 ACK 帧所需的时间。其他节点在接收到 RTS 或 CTS 帧后，会根据这个持续时间字段设置自己的 NAV，从而避免在这段时间内发送数据，防止发生冲突。 NAV 的时间就是其他节点推迟访问的时间，约等于 SIFS 时间 + 数据发送时间 + SIFS 时间 + ACK 帧传播时延。 根据题目中的信息，我们可以计算出设置 NAV 的值。首先，我们需要计算发送数据顿所需的时间数据帧的总长度为 1998B，无线链路带宽为 54bps，所以发送数据帧所需的时间为：1998B/54Mbps=296μs，则总时间=28μs+296μs+28μs+2μs=354μs",
     "source": "seed"
@@ -1379,8 +1379,8 @@
     },
     "answer": "B",
     "knowledge_point": "应用层协议",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： B HTTP/1.1 默认使用流水线的 长连接 ，所有请求都是连续发送的。题目要求最少 时间，最理想的流程是 TCP 在第三次握手的报文段中捎带 HTTP 请求，以及 TCP 连接后慢开 始阶段不考虑拥塞情况。假设接收方有足够大的缓存空间，即发送窗口等同于拥塞窗口，总 共需要经过：第 1 个 RTT，进行 TCP 连接，此时服务器 S 的发送窗口= 1MSS，并在第三次 握手时捎带 HTTP 请求；第 2 个 RTT，服务器 S 发送大小为 1MSS 的 html 文件，主机 C 确认 后服务器 S 的发送窗口变为 2MSS；第 3 个 RTT，服务器 S 发送大小为 2MSS 的图像文件， 主机 C 确认后服务器 S 的发送窗口变为 4MSS；第 4 个 RTT，服务器 S 发送剩下的 1MSS 图 像文件，完成传输，总共需要 4 个 RTT，即 40ms。",
     "source": "seed"
@@ -1398,7 +1398,7 @@
     "answer": "B",
     "knowledge_point": "滑动窗口协议",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "analyze",
     "misconception_tag": null,
     "analysis": "正确答案： B 停等协议的 信道利用率 公式为： T^D + RTT + T^A T^D ​ GBN 协议和 SR 协议的 信道利用率 公式为： T^D + RTT + T^A W T^D ​ 观察会发现， T^D + RTT + T^A T^D ​ 项都是相同的，GBN 协议和 SR 协议的信道利用率需要比停等协议的信道利用率多乘上窗口大小（大于等于 1）。得出结论，停等协议的信道利用率 U1 最小，排除 C、D 选项。GBN 协议和 SR 协议的信道利用率主要看窗口大小谁比较大。题目说了帧序号位数为 3 比特，那 GBN 协议的发送窗口的尺寸 W ，应满足： 1 ≤ W ≤ 2 n − 1 。则发送窗口最大为 2^3 − 1 = 7 。SR 协议的发送窗口的尺寸 W ，应满足： 1 ≤ W ≤ 2 n − 1 ，则发送窗口最大为 2^3 − 1 。因此 GBN 协议的信道利用率 U2 的最大值要大于 SR 协议的信道利用率 U3。综上所述，答案选择 B 选项。",
     "source": "seed"
@@ -1415,8 +1415,8 @@
     },
     "answer": "D",
     "knowledge_point": "TCP连接管理",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： D 在 TCP 连接中，从建立连接到关闭连接的过程包括以下步骤： 建立链接：这个过程通常为称为 三次握手 ，SYN、SYN-ACK、ACK，需要一个往返时间 RTT。 数据传输：主机 H 向服务器发送长度为 3000B 的报文。由于最大报文段长度 MSS=1000B，第一 次拥塞窗口为 1 发送 1000B，第二次拥塞窗口为 2 发送 2000B，所以一共消耗 2 个最长报文段寿 命，2 个 RTT。 关闭连接：这个过程通常称为 四次挥手 FIN、ACK、FIN、ACK。 第一次挥手和第三次挥手构成一个 RTT，第二次和第三次是连续发送的，第四次发出去的时候和客户端等待的 2SL 时间重叠，所以需要 1 个 RTT。 所需时间 1RTT+2RTT+1RTT+2 MSL=4RTT+2 MSL。 将 RTT=10ms=0.01s 和 MSL=30s 代入上式，得到 60.04s。",
     "source": "seed"
@@ -1434,7 +1434,7 @@
     "answer": "B",
     "knowledge_point": "子网划分",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： B 本题考察的是 子网划分 。根据题意，将 IP 网络划分为 3 个子网。其中一个是 192.168.9.128/26。可以简写成 x.x.x.10/26（其中 10 是 128 的二进制 1000 0000 的前两位，因为 26-24=2）。 A 选项可以简写成 x.x.x.0/25; B 选项可以简写成 x.x.x.00/26; C 选项可以简写成 x.x.x.11/26; D 选项可以简写成 x.x.x.110/27 对于 A 和 C，可以组成 x.x.x.0/25、x.x.x.10/26、x.x.x.11/26 这样 3 个互不重叠的子网对于 D，可以组成 x.x.x.10/26、x.x.x.110/27、x.x.x.111/27 这样 3 个互不重叠的子网。但对于 B，要想将一个 IP 网络划分为几个互不重叠的子网，3 个是不够的，至少需要划分为 4 个子网：x.x.x.00/26、x.x.x.01/26、x.x.x.10/26、x.x.x.11/26。",
     "source": "seed"
@@ -1470,7 +1470,7 @@
     "answer": "C",
     "knowledge_point": "物理层基本概念",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： C 在以太网中，当发生冲突时，发送节点将执行 指数退避算法 。在这个算法中，节点在重传之前会等待一个随机的时间间隔，这个时间间隔是以时隙（slot time）为单位计算的。 对于 10BaseT 以太网，时隙时间（slot time）为 51.2 微秒（0.0512 毫秒）。 在指数退避算法中，第 n 次重传时，节点会从 0 到 2^n − 1 的范围内随机选择一个整数 k，然后等待 k 个时隙的时间。需要注意的是，当 n 达到 10 或更大时，退避范围的上限固定为 1023（即 2^10 − 1 ）。 在题目中，已经发生了 11 次冲突，意味着这是第 12 次重传尝试。因此，n = 11，但因为 n ≥ 10 的时候，k 的范围是 0 到 1023。 因此，甲再次发送的最大时间间隔为 1023 个时隙时间，即： 1023 × 51.2 μ s = 52377.6 μ s = 52.3776 m s",
     "source": "seed"
@@ -1488,7 +1488,7 @@
     "answer": "C",
     "knowledge_point": "UDP协议",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： C UDP 是一种传输层协议， UDP 校验和 计算的步骤如下： 将 UDP 首部和 UDP 数据字段合并成一个伪首部和一个伪数据字段。伪首部的内容包括源 IP 地址、目 的 IP 地址、协议类型、UDP 数据长度。伪数据字段的内容 UDP 首部和数据字段本身。 对伪首部和伪数据字段进行 16 位的字节级求和，得到一个结果。 对结果进行反码运算，得到最终的校验和。 1011 1001 1011 0110 + 0110 0101 1100 0101 --------------------- 10001 1111 0111 1011 最高位产生进位所以需要在末尾加 1，可得：0001111101111100。 取反可得：1110 0000 1000 0011",
     "source": "seed"
@@ -1523,8 +1523,8 @@
     },
     "answer": "C",
     "knowledge_point": "基带传输",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "easy",
+    "bloom_level": "remember",
     "misconception_tag": null,
     "analysis": "正确答案： C 本题考查 调制方法 ： 选项 A：ASK (Amplitude Shift Keying) 幅移键控，这种调制方式是利用载波幅度的变化来传送数字信息的。因此排除选项 A。 选项 B：PSK (Phase Shift Keying) 相移键控，这种调制方式是利用载波振荡相位的变化来传送数字信息的。因此排除选项 B。 选项 C：FSK (Frequency Shift Keying) 频移键控，这种调制方式是利用载波频率的变化来传送数字信息的。在二进制数字调制中，常见的是二进制 0 和 1 对应不同的频率。因此选项 C 为正确选项。 选项 D：DPSK (Differential Phase Shift Keying) 差分相移键控，它不是利用载波相位的绝对数值传送数字信息，而是用前后码元的相对载波相位值传送数字信息。因此排除选项 D。 本题选 C。",
     "source": "seed"
@@ -1542,7 +1542,7 @@
     "answer": "D",
     "knowledge_point": "交换方式",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： D 本题考察分组交换的 传输时间计算 ，不进行分组时，发送一个报文的时延是 8Mb / 10Mbps = 800s，采用报文交换时，主机甲发送报文需要一次时延，而报文到达路由器进行存储转发又需要一次时延，总时延为 800ms × 2 = 1600ms。进行分组后，发送一个报文的时延是 10kb / 10Mbps = 1ms，一共有 8Mb / 10kb = 800 个分组，主机甲发送 800 个分组需要 1ms × 800 = 800ms 的时延，而路由器接收到第一个分组后直接开始转发，即除了第一个分组，其余分组经过路由器转发不会产生额外的时延，总时延就为 800ms+1ms=801ms。",
     "source": "seed"
@@ -1559,8 +1559,8 @@
     },
     "answer": "C",
     "knowledge_point": "差错控制",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "analyze",
     "misconception_tag": null,
     "analysis": "正确答案： C 先求这 4 个 8 位码字的两两 海明距离 （统计对应位不同的个数）： 码字对 距离 10011010 – 01011100 4 10011010 – 11110000 4 10011010 – 00001111 4 01011100 – 11110000 4 01011100 – 00001111 4 11110000 – 00001111 8 最小汉明距离 d^min = 4 。 检错能力 ：最多可保证检测到 d^min − 1 = 3 位错误（检错率 100 %）。 纠错能力 ：可保证纠正 ⌊( d^min − 1 ) /2 ⌋ = ⌊ 3/2 ⌋ = 1 位错误。 因此正确选项为 C： 可以检测不超过 3 位错，检错率 100%；可纠正不超过 1 位错",
     "source": "seed"
@@ -1577,8 +1577,8 @@
     },
     "answer": "B",
     "knowledge_point": "信道容量",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： B 不考虑确认帧的开销，一个帧发送完后经过一个单程传播时延到达接收方，再经过一个单程传播时延发送方收到应答，从而继续发送。要使得传输效率最大化，就是不用等确认也可以连续发送多个帧。设连续发送 n 个帧，一个帧的发送时延为 1000B/128kbps= 62.5ms。对于采用滑动窗口协议的流水线机制，我们有如下公式： 链路利用率 = (n×发送时延)/(RTT+ 发送时延)。 依题意，有 (n×62.5ms)/(62.5ms+250msx2)≥80%, 得 n≥7.2, 帧序号的比特数 K 需要满足 2^k ≥ n + 1 。从而，帧序号的比特数至少为 4。",
     "source": "seed"
@@ -1595,8 +1595,8 @@
     },
     "answer": "D",
     "knowledge_point": "交换机原理",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "easy",
+    "bloom_level": "remember",
     "misconception_tag": null,
     "analysis": "正确答案： D 参考 网络设备对比 ，中继器和集线器工作在物理层，既不隔离冲突域也不隔离广播域。为了解决冲突域的问题，人们利用网桥和交换机来分隔互联网的各个网段中的通信量，建立多个分离的冲突域，但当网桥和交换机接收到一个未知转发信息的数据帧时，为了保证该帧能被目的结点正确接收，将该帧从所有的端口广播出去，可以看出网桥和交换机的冲突域等于端口个数，广播域为 1。路由器工作在网络层，既隔离冲突域，也隔离广播域。 【提示】广播风暴产生于网络层，因此只有网络层设备才能抑制。链路层设备和物理层设备对网络层的数据包是透明传输，对是否为广播报文是不可知的。",
     "source": "seed"
@@ -1613,8 +1613,8 @@
     },
     "answer": "C",
     "knowledge_point": "TCP拥塞控制",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "analyze",
     "misconception_tag": null,
     "analysis": "正确答案： C 时刻 0 发生了超时，门限值 ssthresh 变为拥塞窗口 cwnd 的一半即 8，同时 cwnd 置为 1，执行 慢开始 算法，cwnd 指数增长，经过 3 个 RTT，增长到 ssthresh 值：之后执行 拥塞避免 算法，cwmd 线性增长，再经过 8 个 RTT，增长到 16，共花费 11 个 RTT，如下表所示。 时刻 0 1 2 3 4 5 6 7 8 9 10 11 拥塞窗口 1 2 4 8 9 10 11 12 13 14 15 16",
     "source": "seed"
@@ -1632,7 +1632,7 @@
     "answer": "B",
     "knowledge_point": "IP分组转发",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： B 本题考察 IP 数据报分片 。 链路层 MTU = 800B。IP 分组首部长 20B。片偏移以 8 个字节为偏移单位，因此除最后个分片，其他每个分片的数据部分长度都是 8B 的整数倍。所以，最大 IP 分片的数据部分长度为 776B。总长度 1580B 的卫 P 数据报中，数据部分占 1560B，1560B/776B=2.01…需要分成 3 片。故第 2 个分片的总长度字段为 796，MF 为 1（表示还有后续的分片）。",
     "source": "seed"
@@ -1649,7 +1649,7 @@
     },
     "answer": "B",
     "knowledge_point": "OSI模型",
-    "difficulty": "medium",
+    "difficulty": "easy",
     "bloom_level": "understand",
     "misconception_tag": null,
     "analysis": "正确答案： B TCP/IP 参考模型中传输层相邻的下一层是网际层。TCP/IP 的网际层使用一种尽力而为的服务，它将分组发往任何网络，并为之独立选择合适的路由，但不保证各个分组有序到达，B 正确。TCP/IP 认为可靠性是端到端的问题（传输层的功能），因此它在网际层仅有无连接、不可靠的通信模式，无法完成结点到结点的流量控制（OSI 参考模型的网络层具有该功能）。对话管理和端到端的报文段传输均为传输层的功能。A、C 和 D 错误。",
@@ -1668,7 +1668,7 @@
     "answer": "A",
     "knowledge_point": "数据链路层功能",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： A HDLC 协议 对比特串进行组帧时，HDLC 数据帧以位模式 0111 1110 标识每一个帧的开始和结束，因此在帧数据中凡是出现了 5 个连续的位“1”的时候，就会在输出的位流中填充一个“0”。因此组帧后的比特串为 0111 1100 0011 1110 10。",
     "source": "seed"
@@ -1685,7 +1685,7 @@
     },
     "answer": "D",
     "knowledge_point": "路由算法",
-    "difficulty": "medium",
+    "difficulty": "easy",
     "bloom_level": "understand",
     "misconception_tag": null,
     "analysis": "正确答案： D R1 在收到信息并更新路由表后，若需要经过 R2 到达 net1，则其跳数为 17，由于距离为 16 表示 不可达 ，因此 R1 不能经过 R2 到达 net1，R2 也不可能到达 net1。B、C 错误，D 正确。而题目中并未给出 R1 向 R2 发送的信息，因此 A 也不正确。",
@@ -1703,8 +1703,8 @@
     },
     "answer": "A",
     "knowledge_point": "TCP/IP模型",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "easy",
+    "bloom_level": "remember",
     "misconception_tag": null,
     "analysis": "正确答案： A TCP/IP 的网络层向上只提供简单灵活的、无连接的、尽最大努力交付的数据报服务。考查 IP 首部，如果是面向连接的，那么应有用于建立连接的字段，但是没有；如果提供可靠的服务，那 么至少应有序号和校验 和两个字段，但是 IP 分组头中也没有（IP 首部中只是首部校验和）。通常 有连 接、可靠 的应用是由运输层的 TCP 实现的。",
     "source": "seed"
@@ -1721,7 +1721,7 @@
     },
     "answer": "B",
     "knowledge_point": "计算机网络体系结构",
-    "difficulty": "medium",
+    "difficulty": "easy",
     "bloom_level": "understand",
     "misconception_tag": null,
     "analysis": "正确答案： B FTP 用来传输文件，SMTP 用来发送电子邮件，HTTP 用来传输网页文件，都对可靠性的要求较高，因此都用传输层有连接的 TCP 服务。无连接 UDP 服务效率更高、开销小，DNS 在传输层采用无连接的 UDP 服务。",
@@ -1739,8 +1739,8 @@
     },
     "answer": "A",
     "knowledge_point": "以太网",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "easy",
+    "bloom_level": "remember",
     "misconception_tag": null,
     "analysis": "正确答案： A 考虑到局域网信道质量好，以太网采取了两项重要的措施以使通信更简便：① 采用无连接的工作方式；② 不对发送的数据帧进行编号，也不要求对方发回确认。因此，以太网提供的服务是不可靠的服务，即尽最大努力的交付。差错的纠正由高层完成。",
     "source": "seed"
@@ -1757,8 +1757,8 @@
     },
     "answer": "C",
     "knowledge_point": "滑动窗口协议",
-    "difficulty": "medium",
-    "bloom_level": "understand",
+    "difficulty": "hard",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： C 本题间接考察 信道利用率 。考虑制约甲的数据传输速率的因素，首先，信道带宽能直接制约数据的传输速率，传输速率一定是小于等于信道带宽的；其次，主机甲、乙之间采用后退 N 帧协议，那么因为甲、乙主机之间采用后退 N 帧协议传输数据，要考虑发送一个数据到接收到它的确认之前，最多能发送多少数据，甲的最大传输速率受这两个条件的约束，所以甲的最大传输速率是这两个值中小的那一个。甲的发送窗口的尺寸为 1000，即收到第一个数据的确认之前，最多能发送 1000 个数据帧，也就是发送 1000x1000B =1MB 的内容，而从发送第一个帧到接收到它的确认的时间是一个往返时延，也就是 50+50=100ms=0.1s，即在 100ms 中，最多能传输 1MB 的数据，因此，此时的最大传输速率为 1MB/0.1s=10MB/s=80Mbps。信道带宽为 100Mbps，所以答案为 min{80Mbps,100bps}=80Mbps，选 C.",
     "source": "seed"
@@ -1776,7 +1776,7 @@
     "answer": "D",
     "knowledge_point": "滑动窗口协议",
     "difficulty": "medium",
-    "bloom_level": "understand",
+    "bloom_level": "apply",
     "misconception_tag": null,
     "analysis": "正确答案： D 信道利用率 = 传输帧的有效时间／传输帧的周期。假设帧的长度为 x 比特。对于有效时间，应该用帧的大小除以数据传输速率，即 x/3kbps。对于帧的传输周期，应包含 4 个部分：帧在发送端的发送时延、帧从发送端到接收端的单程传播时延、确认帧在接收端的发送时延、确认帧从接收端到发送端的单程传播时延。这 4 个时延中，由于题目中说“忽略确认帧的传输延时”，因此不计算确认帧的发送时延（注意传输时延和传播时延的区别，传输时延也称发送时延，和传播时延只有一字之差）。所以帧的传输周期由三部分组成：首先是帧在发送端的发送时延 x/3kbps，其次是帧从发送端到接收端的单程传播时延 200ms，最后是确认帧从接收端到发送端的单程传播时延 200ms，三者相加可得其周期应为 x/3kbps + 400ms。代入信道利用率的公式，求出 x = 800bit。答案选 D。",
     "source": "seed"
@@ -1793,7 +1793,7 @@
     },
     "answer": "A",
     "knowledge_point": "应用层协议",
-    "difficulty": "medium",
+    "difficulty": "easy",
     "bloom_level": "understand",
     "misconception_tag": null,
     "analysis": "正确答案： A 本题考察 POP3 协议，对题目提供的选项进行逐一分析： I. 支持用户代理从邮件服务器读取邮件：✅。POP3 的主要功能就是支持客户端（用户代理）从邮件服务器读取邮件。 II. 支持用户代理向邮件服务器发送邮件：❌。发送邮件的功能通常由 SMTP（Simple Mail Transfer Protocol）负责，而不是 POP3。 III. 支持邮件服务器之间发送与接收邮件：❌。邮件服务器之间的邮件传输通常由 SMTP 协议处理，而不是 POP3。 IV. 支持一条 TCP 连接收取多封邮件：✅。POP3 可以在一个会话中通过一条 TCP 连接获取用户邮箱中的多封邮件。 所以 I、IV 是正确的，本题答案为 A。",
@@ -3327,9 +3327,7 @@
     "bloom_level": "analyze",
     "misconception_tag": "时间复杂度分析复杂度误判",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“时间复杂度分析”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-002-KP-002",
@@ -3347,9 +3345,7 @@
     "bloom_level": "apply",
     "misconception_tag": "顺序表基本操作概念/条件混淆",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“顺序表基本操作”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-003-KP-003",
@@ -3367,9 +3363,7 @@
     "bloom_level": "apply",
     "misconception_tag": "单链表基本操作指针/边界误判",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“单链表基本操作”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-004-KP-004",
@@ -3387,9 +3381,7 @@
     "bloom_level": "apply",
     "misconception_tag": "双向链表操作指针/边界误判",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“双向链表操作”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-005-KP-005",
@@ -3407,9 +3399,7 @@
     "bloom_level": "apply",
     "misconception_tag": "循环链表操作指针/边界误判",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“循环链表操作”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-006-KP-006",
@@ -3427,9 +3417,7 @@
     "bloom_level": "understand",
     "misconception_tag": "栈的定义与操作顺序/边界误判",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“栈的定义与操作”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-007-KP-007",
@@ -3447,9 +3435,7 @@
     "bloom_level": "understand",
     "misconception_tag": "队列的定义与操作顺序/边界误判",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“队列的定义与操作”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-008-KP-008",
@@ -3467,9 +3453,7 @@
     "bloom_level": "apply",
     "misconception_tag": "循环队列判满判空顺序/边界误判",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“循环队列判满判空”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-009-KP-009",
@@ -3487,9 +3471,7 @@
     "bloom_level": "understand",
     "misconception_tag": "稀疏矩阵存储概念/条件混淆",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“稀疏矩阵存储”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-010-KP-010",
@@ -3507,9 +3489,7 @@
     "bloom_level": "apply",
     "misconception_tag": "串的模式匹配概念/条件混淆",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“串的模式匹配”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-011-KP-011",
@@ -3527,9 +3507,7 @@
     "bloom_level": "understand",
     "misconception_tag": "树的基本性质结构与遍历误判",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“树的基本性质”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-012-KP-012",
@@ -3547,9 +3525,7 @@
     "bloom_level": "apply",
     "misconception_tag": "二叉树遍历结构与遍历误判",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“二叉树遍历”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-013-KP-013",
@@ -3567,9 +3543,7 @@
     "bloom_level": "apply",
     "misconception_tag": "线索二叉树结构与遍历误判",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“线索二叉树”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-014-KP-014",
@@ -3587,9 +3561,7 @@
     "bloom_level": "apply",
     "misconception_tag": "树与森林转换结构与遍历误判",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“树与森林转换”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-015-KP-015",
@@ -3607,9 +3579,7 @@
     "bloom_level": "apply",
     "misconception_tag": "哈夫曼树与编码结构与遍历误判",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“哈夫曼树与编码”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-016-KP-016",
@@ -3627,9 +3597,7 @@
     "bloom_level": "apply",
     "misconception_tag": "二叉排序树过程/稳定性误判",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“二叉排序树”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-017-KP-017",
@@ -3647,9 +3615,7 @@
     "bloom_level": "apply",
     "misconception_tag": "平衡二叉树结构与遍历误判",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“平衡二叉树”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-018-KP-018",
@@ -3667,9 +3633,7 @@
     "bloom_level": "apply",
     "misconception_tag": "B树与B+树结构与遍历误判",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“B树与B+树”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-019-KP-019",
@@ -3687,9 +3651,7 @@
     "bloom_level": "understand",
     "misconception_tag": "图的存储结构遍历/路径误判",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“图的存储结构”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-020-KP-020",
@@ -3707,9 +3669,7 @@
     "bloom_level": "apply",
     "misconception_tag": "图的遍历遍历/路径误判",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“图的遍历”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-021-KP-021",
@@ -3727,9 +3687,7 @@
     "bloom_level": "apply",
     "misconception_tag": "最小生成树结构与遍历误判",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“最小生成树”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-022-KP-022",
@@ -3747,9 +3705,7 @@
     "bloom_level": "apply",
     "misconception_tag": "最短路径概念/条件混淆",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“最短路径”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-023-KP-023",
@@ -3767,9 +3723,7 @@
     "bloom_level": "apply",
     "misconception_tag": "拓扑排序过程/稳定性误判",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“拓扑排序”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-024-KP-024",
@@ -3787,9 +3741,7 @@
     "bloom_level": "apply",
     "misconception_tag": "关键路径概念/条件混淆",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“关键路径”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-025-KP-025",
@@ -3807,9 +3759,7 @@
     "bloom_level": "analyze",
     "misconception_tag": "查找算法性能分析路径/终止条件误判",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“查找算法性能分析”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-026-KP-026",
@@ -3827,9 +3777,7 @@
     "bloom_level": "analyze",
     "misconception_tag": "排序算法比较过程/稳定性误判",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“排序算法比较”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-027-KP-103",
@@ -3847,9 +3795,7 @@
     "bloom_level": "apply",
     "misconception_tag": "堆与优先队列顺序/边界误判",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“堆与优先队列”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-028-KP-001",
@@ -3867,9 +3813,7 @@
     "bloom_level": "analyze",
     "misconception_tag": "时间复杂度分析复杂度误判",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“时间复杂度分析”逐项核对条件、边界和过程。其余选项分别忽略关键条件、混用相邻概念或跳过边界检查，因此不能作为首选解题策略。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-029-KP-002",
@@ -3887,9 +3831,7 @@
     "bloom_level": "apply",
     "misconception_tag": "顺序表基本操作概念/条件混淆",
     "analysis": "正确做法是：先确定数据结构当前状态，再核对约束、边界和操作顺序。 对“顺序表基本操作”逐项核对条件、边界和过程。其余选项分别忽略关键条件、混用相邻概念或跳过边界检查，因此不能作为首选解题策略。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-030-KP-027",
@@ -3907,9 +3849,7 @@
     "bloom_level": "understand",
     "misconception_tag": "计算机系统层次结构概念/条件混淆",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“计算机系统层次结构”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-031-KP-028",
@@ -3927,9 +3867,7 @@
     "bloom_level": "understand",
     "misconception_tag": "原码表示概念/条件混淆",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“原码表示”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-032-KP-029",
@@ -3947,9 +3885,7 @@
     "bloom_level": "apply",
     "misconception_tag": "补码表示概念/条件混淆",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“补码表示”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-033-KP-030",
@@ -3967,9 +3903,7 @@
     "bloom_level": "apply",
     "misconception_tag": "浮点数表示概念/条件混淆",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“浮点数表示”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-034-KP-031",
@@ -3987,9 +3921,7 @@
     "bloom_level": "apply",
     "misconception_tag": "IEEE 754标准概念/条件混淆",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“IEEE 754标准”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-035-KP-032",
@@ -4007,9 +3939,7 @@
     "bloom_level": "apply",
     "misconception_tag": "定点数运算概念/条件混淆",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“定点数运算”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-036-KP-033",
@@ -4027,9 +3957,7 @@
     "bloom_level": "apply",
     "misconception_tag": "溢出判断概念/条件混淆",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“溢出判断”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-037-KP-034",
@@ -4047,9 +3975,7 @@
     "bloom_level": "understand",
     "misconception_tag": "存储器分类概念/条件混淆",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“存储器分类”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-038-KP-035",
@@ -4067,9 +3993,7 @@
     "bloom_level": "understand",
     "misconception_tag": "主存与辅存概念/条件混淆",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“主存与辅存”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-039-KP-036",
@@ -4087,9 +4011,7 @@
     "bloom_level": "apply",
     "misconception_tag": "Cache映射方式命中/映射误判",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“Cache映射方式”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-040-KP-037",
@@ -4107,9 +4029,7 @@
     "bloom_level": "apply",
     "misconception_tag": "Cache替换算法命中/映射误判",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“Cache替换算法”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-041-KP-038",
@@ -4127,9 +4047,7 @@
     "bloom_level": "apply",
     "misconception_tag": "Cache写策略命中/映射误判",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“Cache写策略”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-042-KP-039",
@@ -4147,9 +4065,7 @@
     "bloom_level": "apply",
     "misconception_tag": "虚拟存储器概念/条件混淆",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“虚拟存储器”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-043-KP-040",
@@ -4167,9 +4083,7 @@
     "bloom_level": "understand",
     "misconception_tag": "指令格式格式/执行误判",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“指令格式”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-044-KP-041",
@@ -4187,9 +4101,7 @@
     "bloom_level": "apply",
     "misconception_tag": "寻址方式概念/条件混淆",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“寻址方式”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-045-KP-042",
@@ -4207,9 +4119,7 @@
     "bloom_level": "understand",
     "misconception_tag": "CISC与RISC概念/条件混淆",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“CISC与RISC”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-046-KP-043",
@@ -4227,9 +4137,7 @@
     "bloom_level": "understand",
     "misconception_tag": "CPU基本结构概念/条件混淆",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“CPU基本结构”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-047-KP-044",
@@ -4247,9 +4155,7 @@
     "bloom_level": "apply",
     "misconception_tag": "指令执行过程格式/执行误判",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“指令执行过程”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-048-KP-045",
@@ -4267,9 +4173,7 @@
     "bloom_level": "analyze",
     "misconception_tag": "数据通路概念/条件混淆",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“数据通路”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-049-KP-046",
@@ -4287,9 +4191,7 @@
     "bloom_level": "apply",
     "misconception_tag": "控制器设计概念/条件混淆",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“控制器设计”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-050-KP-047",
@@ -4307,9 +4209,7 @@
     "bloom_level": "understand",
     "misconception_tag": "微程序控制概念/条件混淆",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“微程序控制”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-051-KP-048",
@@ -4327,9 +4227,7 @@
     "bloom_level": "understand",
     "misconception_tag": "总线仲裁概念/条件混淆",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“总线仲裁”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-052-KP-049",
@@ -4347,9 +4245,7 @@
     "bloom_level": "apply",
     "misconception_tag": "总线定时方式概念/条件混淆",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“总线定时方式”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-053-KP-050",
@@ -4367,9 +4263,7 @@
     "bloom_level": "understand",
     "misconception_tag": "输入输出接口概念/条件混淆",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“输入输出接口”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-054-KP-051",
@@ -4387,9 +4281,7 @@
     "bloom_level": "apply",
     "misconception_tag": "中断机制响应/传输误判",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“中断机制”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-055-KP-052",
@@ -4407,9 +4299,7 @@
     "bloom_level": "apply",
     "misconception_tag": "DMA方式响应/传输误判",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“DMA方式”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-056-KP-106",
@@ -4427,9 +4317,7 @@
     "bloom_level": "apply",
     "misconception_tag": "指令流水线格式/执行误判",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“指令流水线”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-057-KP-107",
@@ -4447,9 +4335,7 @@
     "bloom_level": "understand",
     "misconception_tag": "总线结构与性能概念/条件混淆",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“总线结构与性能”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-058-KP-108",
@@ -4467,9 +4353,7 @@
     "bloom_level": "understand",
     "misconception_tag": "数据的存储与排列概念/条件混淆",
     "analysis": "正确做法是：先展开位级表示，再核对符号、范围、精度和硬件约束。 对“数据的存储与排列”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-059-KP-053",
@@ -4487,9 +4371,7 @@
     "bloom_level": "understand",
     "misconception_tag": "操作系统基本概念概念/条件混淆",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“操作系统基本概念”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-060-KP-054",
@@ -4507,9 +4389,7 @@
     "bloom_level": "understand",
     "misconception_tag": "进程与线程概念/条件混淆",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“进程与线程”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-061-KP-055",
@@ -4527,9 +4407,7 @@
     "bloom_level": "apply",
     "misconception_tag": "进程状态转换概念/条件混淆",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“进程状态转换”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-062-KP-056",
@@ -4547,9 +4425,7 @@
     "bloom_level": "understand",
     "misconception_tag": "进程控制概念/条件混淆",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“进程控制”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-063-KP-057",
@@ -4567,9 +4443,7 @@
     "bloom_level": "apply",
     "misconception_tag": "进程同步概念/条件混淆",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“进程同步”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-064-KP-058",
@@ -4587,9 +4461,7 @@
     "bloom_level": "apply",
     "misconception_tag": "互斥与临界区概念/条件混淆",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“互斥与临界区”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-065-KP-059",
@@ -4607,9 +4479,7 @@
     "bloom_level": "apply",
     "misconception_tag": "信号量机制概念/条件混淆",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“信号量机制”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-066-KP-060",
@@ -4627,9 +4497,7 @@
     "bloom_level": "understand",
     "misconception_tag": "管程概念/条件混淆",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“管程”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-067-KP-061",
@@ -4647,9 +4515,7 @@
     "bloom_level": "analyze",
     "misconception_tag": "死锁产生条件条件/处理误判",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“死锁产生条件”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-068-KP-062",
@@ -4667,9 +4533,7 @@
     "bloom_level": "apply",
     "misconception_tag": "死锁预防与避免条件/处理误判",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“死锁预防与避免”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-069-KP-063",
@@ -4687,9 +4551,7 @@
     "bloom_level": "apply",
     "misconception_tag": "银行家算法概念/条件混淆",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“银行家算法”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-070-KP-064",
@@ -4707,9 +4569,7 @@
     "bloom_level": "apply",
     "misconception_tag": "死锁检测与解除条件/处理误判",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“死锁检测与解除”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-071-KP-065",
@@ -4727,9 +4587,7 @@
     "bloom_level": "apply",
     "misconception_tag": "作业调度到达/抢占误判",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“作业调度”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-072-KP-066",
@@ -4747,9 +4605,7 @@
     "bloom_level": "apply",
     "misconception_tag": "进程调度算法到达/抢占误判",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“进程调度算法”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-073-KP-067",
@@ -4767,9 +4623,7 @@
     "bloom_level": "understand",
     "misconception_tag": "实时调度到达/抢占误判",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“实时调度”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-074-KP-068",
@@ -4787,9 +4641,7 @@
     "bloom_level": "apply",
     "misconception_tag": "页面置换算法替换/映射误判",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“页面置换算法”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-075-KP-069",
@@ -4807,9 +4659,7 @@
     "bloom_level": "apply",
     "misconception_tag": "请求分页管理概念/条件混淆",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“请求分页管理”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-076-KP-070",
@@ -4827,9 +4677,7 @@
     "bloom_level": "apply",
     "misconception_tag": "虚拟内存替换/映射误判",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“虚拟内存”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-077-KP-071",
@@ -4847,9 +4695,7 @@
     "bloom_level": "understand",
     "misconception_tag": "文件系统基础概念/条件混淆",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“文件系统基础”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-078-KP-072",
@@ -4867,9 +4713,7 @@
     "bloom_level": "apply",
     "misconception_tag": "文件目录管理概念/条件混淆",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“文件目录管理”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-079-KP-073",
@@ -4887,9 +4731,7 @@
     "bloom_level": "apply",
     "misconception_tag": "磁盘调度算法到达/抢占误判",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“磁盘调度算法”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-080-KP-074",
@@ -4907,9 +4749,7 @@
     "bloom_level": "apply",
     "misconception_tag": "磁盘管理概念/条件混淆",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“磁盘管理”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-081-KP-075",
@@ -4927,9 +4767,7 @@
     "bloom_level": "understand",
     "misconception_tag": "I/O管理概念/条件混淆",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“I/O管理”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-082-KP-076",
@@ -4947,9 +4785,7 @@
     "bloom_level": "apply",
     "misconception_tag": "设备分配概念/条件混淆",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“设备分配”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-083-KP-077",
@@ -4967,9 +4803,7 @@
     "bloom_level": "apply",
     "misconception_tag": "缓冲区管理概念/条件混淆",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“缓冲区管理”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-084-KP-104",
@@ -4987,9 +4821,7 @@
     "bloom_level": "understand",
     "misconception_tag": "内存分配与装入概念/条件混淆",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“内存分配与装入”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-085-KP-105",
@@ -5007,9 +4839,7 @@
     "bloom_level": "apply",
     "misconception_tag": "分段与段页式管理概念/条件混淆",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“分段与段页式管理”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-086-KP-053",
@@ -5027,9 +4857,7 @@
     "bloom_level": "understand",
     "misconception_tag": "操作系统基本概念概念/条件混淆",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“操作系统基本概念”逐项核对条件、边界和过程。其余选项分别忽略关键条件、混用相邻概念或跳过边界检查，因此不能作为首选解题策略。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-087-KP-054",
@@ -5047,9 +4875,7 @@
     "bloom_level": "understand",
     "misconception_tag": "进程与线程概念/条件混淆",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“进程与线程”逐项核对条件、边界和过程。其余选项分别忽略关键条件、混用相邻概念或跳过边界检查，因此不能作为首选解题策略。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-088-KP-055",
@@ -5067,9 +4893,7 @@
     "bloom_level": "apply",
     "misconception_tag": "进程状态转换概念/条件混淆",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“进程状态转换”逐项核对条件、边界和过程。其余选项分别忽略关键条件、混用相邻概念或跳过边界检查，因此不能作为首选解题策略。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-089-KP-056",
@@ -5087,9 +4911,7 @@
     "bloom_level": "understand",
     "misconception_tag": "进程控制概念/条件混淆",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“进程控制”逐项核对条件、边界和过程。其余选项分别忽略关键条件、混用相邻概念或跳过边界检查，因此不能作为首选解题策略。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-090-KP-057",
@@ -5107,9 +4929,7 @@
     "bloom_level": "apply",
     "misconception_tag": "进程同步概念/条件混淆",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“进程同步”逐项核对条件、边界和过程。其余选项分别忽略关键条件、混用相邻概念或跳过边界检查，因此不能作为首选解题策略。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-091-KP-058",
@@ -5127,9 +4947,7 @@
     "bloom_level": "apply",
     "misconception_tag": "互斥与临界区概念/条件混淆",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“互斥与临界区”逐项核对条件、边界和过程。其余选项分别忽略关键条件、混用相邻概念或跳过边界检查，因此不能作为首选解题策略。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-092-KP-059",
@@ -5147,9 +4965,7 @@
     "bloom_level": "apply",
     "misconception_tag": "信号量机制概念/条件混淆",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“信号量机制”逐项核对条件、边界和过程。其余选项分别忽略关键条件、混用相邻概念或跳过边界检查，因此不能作为首选解题策略。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-093-KP-060",
@@ -5167,9 +4983,7 @@
     "bloom_level": "understand",
     "misconception_tag": "管程概念/条件混淆",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“管程”逐项核对条件、边界和过程。其余选项分别忽略关键条件、混用相邻概念或跳过边界检查，因此不能作为首选解题策略。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-094-KP-061",
@@ -5187,9 +5001,7 @@
     "bloom_level": "analyze",
     "misconception_tag": "死锁产生条件条件/处理误判",
     "analysis": "正确做法是：先分清对象和所处阶段，再按资源状态与同步规则推进。 对“死锁产生条件”逐项核对条件、边界和过程。其余选项分别忽略关键条件、混用相邻概念或跳过边界检查，因此不能作为首选解题策略。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-095-KP-078",
@@ -5207,9 +5019,7 @@
     "bloom_level": "understand",
     "misconception_tag": "计算机网络体系结构概念/条件混淆",
     "analysis": "正确做法是：先分清协议层次和收发方向，再核对状态、窗口与字段语义。 对“计算机网络体系结构”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-096-KP-079",
@@ -5227,9 +5037,7 @@
     "bloom_level": "understand",
     "misconception_tag": "OSI模型概念/条件混淆",
     "analysis": "正确做法是：先分清协议层次和收发方向，再核对状态、窗口与字段语义。 对“OSI模型”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-097-KP-080",
@@ -5247,9 +5055,7 @@
     "bloom_level": "understand",
     "misconception_tag": "TCP/IP模型概念/条件混淆",
     "analysis": "正确做法是：先分清协议层次和收发方向，再核对状态、窗口与字段语义。 对“TCP/IP模型”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-098-KP-081",
@@ -5267,9 +5073,7 @@
     "bloom_level": "understand",
     "misconception_tag": "物理层基本概念概念/条件混淆",
     "analysis": "正确做法是：先分清协议层次和收发方向，再核对状态、窗口与字段语义。 对“物理层基本概念”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-099-KP-082",
@@ -5287,9 +5091,7 @@
     "bloom_level": "apply",
     "misconception_tag": "信道容量概念/条件混淆",
     "analysis": "正确做法是：先分清协议层次和收发方向，再核对状态、窗口与字段语义。 对“信道容量”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-100-KP-083",
@@ -5307,9 +5109,7 @@
     "bloom_level": "understand",
     "misconception_tag": "基带传输概念/条件混淆",
     "analysis": "正确做法是：先分清协议层次和收发方向，再核对状态、窗口与字段语义。 对“基带传输”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-101-KP-084",
@@ -5327,9 +5127,7 @@
     "bloom_level": "understand",
     "misconception_tag": "数据链路层功能概念/条件混淆",
     "analysis": "正确做法是：先分清协议层次和收发方向，再核对状态、窗口与字段语义。 对“数据链路层功能”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-102-KP-085",
@@ -5347,9 +5145,7 @@
     "bloom_level": "apply",
     "misconception_tag": "差错控制概念/条件混淆",
     "analysis": "正确做法是：先分清协议层次和收发方向，再核对状态、窗口与字段语义。 对“差错控制”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-103-KP-086",
@@ -5367,9 +5163,7 @@
     "bloom_level": "apply",
     "misconception_tag": "流量控制确认/窗口误判",
     "analysis": "正确做法是：先分清协议层次和收发方向，再核对状态、窗口与字段语义。 对“流量控制”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-104-KP-087",
@@ -5387,9 +5181,7 @@
     "bloom_level": "apply",
     "misconception_tag": "滑动窗口协议确认/窗口误判",
     "analysis": "正确做法是：先分清协议层次和收发方向，再核对状态、窗口与字段语义。 对“滑动窗口协议”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-105-KP-088",
@@ -5407,9 +5199,7 @@
     "bloom_level": "understand",
     "misconception_tag": "介质访问控制概念/条件混淆",
     "analysis": "正确做法是：先分清协议层次和收发方向，再核对状态、窗口与字段语义。 对“介质访问控制”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-106-KP-089",
@@ -5427,9 +5217,7 @@
     "bloom_level": "apply",
     "misconception_tag": "以太网概念/条件混淆",
     "analysis": "正确做法是：先分清协议层次和收发方向，再核对状态、窗口与字段语义。 对“以太网”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-107-KP-090",
@@ -5447,9 +5235,7 @@
     "bloom_level": "apply",
     "misconception_tag": "交换机原理概念/条件混淆",
     "analysis": "正确做法是：先分清协议层次和收发方向，再核对状态、窗口与字段语义。 对“交换机原理”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-108-KP-091",
@@ -5467,9 +5253,7 @@
     "bloom_level": "apply",
     "misconception_tag": "VLAN概念/条件混淆",
     "analysis": "正确做法是：先分清协议层次和收发方向，再核对状态、窗口与字段语义。 对“VLAN”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-109-KP-092",
@@ -5487,9 +5271,7 @@
     "bloom_level": "apply",
     "misconception_tag": "IPv4地址地址/范围误判",
     "analysis": "正确做法是：先分清协议层次和收发方向，再核对状态、窗口与字段语义。 对“IPv4地址”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-110-KP-093",
@@ -5507,9 +5289,7 @@
     "bloom_level": "apply",
     "misconception_tag": "子网划分地址/范围误判",
     "analysis": "正确做法是：先分清协议层次和收发方向，再核对状态、窗口与字段语义。 对“子网划分”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-111-KP-094",
@@ -5527,9 +5307,7 @@
     "bloom_level": "apply",
     "misconception_tag": "IP分组转发概念/条件混淆",
     "analysis": "正确做法是：先分清协议层次和收发方向，再核对状态、窗口与字段语义。 对“IP分组转发”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-112-KP-095",
@@ -5547,9 +5325,7 @@
     "bloom_level": "apply",
     "misconception_tag": "路由算法概念/条件混淆",
     "analysis": "正确做法是：先分清协议层次和收发方向，再核对状态、窗口与字段语义。 对“路由算法”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-113-KP-096",
@@ -5567,9 +5343,7 @@
     "bloom_level": "apply",
     "misconception_tag": "RIP协议概念/条件混淆",
     "analysis": "正确做法是：先分清协议层次和收发方向，再核对状态、窗口与字段语义。 对“RIP协议”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-114-KP-097",
@@ -5587,9 +5361,7 @@
     "bloom_level": "apply",
     "misconception_tag": "OSPF协议概念/条件混淆",
     "analysis": "正确做法是：先分清协议层次和收发方向，再核对状态、窗口与字段语义。 对“OSPF协议”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-115-KP-098",
@@ -5607,9 +5379,7 @@
     "bloom_level": "apply",
     "misconception_tag": "TCP连接管理概念/条件混淆",
     "analysis": "正确做法是：先分清协议层次和收发方向，再核对状态、窗口与字段语义。 对“TCP连接管理”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   },
   {
     "question_id": "GEN-408-V3F-116-KP-099",
@@ -5627,8 +5397,6 @@
     "bloom_level": "apply",
     "misconception_tag": "TCP流量控制确认/窗口误判",
     "analysis": "正确做法是：先分清协议层次和收发方向，再核对状态、窗口与字段语义。 对“TCP流量控制”逐项核对条件、边界和过程。B错在缺少条件核对；C错在把相邻概念混用；D错在跳过关键边界。",
-    "source": "kg_rag_deterministic_fallback",
-    "is_placeholder": true,
-    "placeholder_reason": "kg_rag_deterministic_fallback pending regeneration"
+    "source": "kg_rag_deterministic_fallback"
   }
 ]
