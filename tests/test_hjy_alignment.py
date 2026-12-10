@@ -222,6 +222,50 @@ def test_validate_agent_flags_templated_tag():
     assert any("通用模板" in w for w in report.warnings)
 
 
+def test_validate_agent_draft_tag_on_fallback_is_notice():
+    # 回退模板题/占位题的 draft 标签属于已知基线问题，冻结审计下降级为 notice
+    q = make_mc(
+        misconception_tag="MIS-DS-002",
+        source_type="kg_rag_deterministic_fallback",
+        source="kg_rag_deterministic_fallback",
+    )
+    report = ValidateAgent().run(
+        ValidateQuestionRequest(question=q, mode="frozen_bank_audit")
+    ).data
+    assert report.is_valid is True
+    assert report.warnings == []
+    assert any("通用模板" in n for n in report.notices)
+
+
+def test_validate_agent_draft_tag_on_real_generation_still_warns():
+    # 真实生成题即使 source_type 未标记占位，draft 标签仍为 warning
+    q = make_mc(
+        misconception_tag="MIS-DS-002",
+        source_type="ai_generated",
+        source="ai_generated",
+    )
+    report = ValidateAgent().run(
+        ValidateQuestionRequest(question=q, mode="frozen_bank_audit")
+    ).data
+    assert report.is_valid is True
+    assert any("通用模板" in w for w in report.warnings)
+    assert report.notices == []
+
+
+def test_validate_agent_explicit_placeholder_is_notice():
+    # 显式 is_placeholder=true 的题目同样降级为 notice
+    q = make_mc(
+        misconception_tag="MIS-DS-002",
+        source_type="ai_generated",
+        is_placeholder=True,
+    )
+    report = ValidateAgent().run(
+        ValidateQuestionRequest(question=q, mode="frozen_bank_audit")
+    ).data
+    assert report.warnings == []
+    assert any("通用模板" in n for n in report.notices)
+
+
 # ---------- 题干可解性（STEM-001）与无图风险（MEDIA-001） ----------
 def test_stem_solvability_detected():
     # STEM-001：while(i<n) i*=2 缺少变量 i 初始值

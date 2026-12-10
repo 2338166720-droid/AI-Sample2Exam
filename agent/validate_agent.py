@@ -33,8 +33,10 @@ class ValidateAgent(BaseAgent):
     - semantic_duplicate  无语义重复（与题库相似度低于阈值）
 
     hard fail（导致 is_valid=False）：题干/选项/答案结构、知识点 ID、误解标签 ID。
-    warning（不导致 invalid，仅记录）：选项语义包含/矛盾、选项歧义、干扰项相关性、
-    答案/解析一致性、draft 标签、无图风险。
+    warning（不导致 invalid，仅记录）：选项语义包含/矛盾、选项歧义、
+    答案/解析一致性、draft 标签（真实生成题）、无图风险。
+    notice（已知基线提示，不计入 warning）：回退/占位题的 draft 标签
+    （HJY 已确认为已知数据问题，前端默认过滤，待重生成后消除）。
     """
 
     agent_name = "validate_agent"
@@ -95,6 +97,7 @@ class ValidateAgent(BaseAgent):
         qid = question.question_id or "temp"
         fail_reasons: List[str] = []
         warnings: List[str] = []
+        notices: List[str] = []
         fail_categories: Dict[str, int] = {}
         fail_details: List[dict] = []
 
@@ -189,7 +192,13 @@ class ValidateAgent(BaseAgent):
             add_failure(self.CATEGORY_KNOWLEDGE, tag_exists_reason)
         tag_draft_reason = QuestionValidator.check_misconception_tag_informativeness(question)
         if tag_draft_reason:
-            add_warning(tag_draft_reason)
+            # 冻结题库审计中，回退模板题/占位题使用的 draft 标签属于已知基线问题
+            # （HJY 已确认这批题不可用于展示、前端默认过滤），降级为 notice，
+            # 保留信息但不计入 warning；真实生成题仍按 warning 处理。
+            if mode == "frozen_bank_audit" and self._is_known_placeholder(question):
+                notices.append(tag_draft_reason)
+            else:
+                add_warning(tag_draft_reason)
 
         # 8. 无图风险 → warning
         media_reason = QuestionValidator.check_missing_image_risk(question)
@@ -205,6 +214,7 @@ class ValidateAgent(BaseAgent):
             f"[{self.agent_name}] 验证完成：题目={qid}，模式={mode}，"
             f"通过={is_valid}，置信度={confidence}，"
             f"失败分类={fail_categories or '无'}，警告数={len(warnings)}，"
+            f"已知提示数={len(notices)}，"
             f"知识点匹配度={knowledge_match_score}，语义相似度={similarity}"
         )
 
@@ -223,9 +233,19 @@ class ValidateAgent(BaseAgent):
             option_conflicts=conflicts or None,
             fail_categories=fail_categories or None,
             warnings=warnings,
+            notices=notices,
             fail_details=fail_details or None,
             validation_status="valid" if is_valid else "invalid",
         )
+
+    @staticmethod
+    def _is_known_placeholder(question) -> bool:
+        """是否为已知占位题：HJY 回退模板题或显式 is_placeholder 标记。"""
+        if getattr(question, "is_placeholder", False):
+            return True
+        return (getattr(question, "source_type", "") or "") in {
+            "kg_rag_deterministic_fallback"
+        }
 
     @staticmethod
     def _make_detail(qid: str, category: str, reason: str, **extra) -> dict:

@@ -73,14 +73,14 @@ class QuestionAgent:
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | question_id | string | 题目 ID |
-| review_status | string | `passed` / `pending_review` / `failed` |
-| combined_confidence | float | 综合置信度（0~1，<0.6 标记 pending_review） |
+| review_status | string | `valid` / `pending_review` / `invalid`（第四周起统一） |
+| combined_confidence | float | 综合置信度（0~1，≥0.8 为 valid，0.6~0.8 为 pending_review） |
 | validation_report | object | 多维度验证报告（ValidationReport） |
 | difficulty_params | object/null | IRT 难度参数（验证失败时为 null） |
 | fail_reasons | string[] | 失败原因清单 |
 | pipeline_steps | string[] | 已执行步骤，如 ["validation", "calibration"] |
 
-流程：Schema 校验 → 业务规则校验 → 语义查重 → 难度校准 → 审核标记；验证失败的题目不进入校准，直接返回 `review_status=failed`。
+流程：Schema 校验 → 业务规则校验 → 语义查重 → 难度校准 → 审核标记；验证失败的题目不进入校准，直接返回 `review_status=invalid`。
 
 ## 4. 统一错误码规范
 

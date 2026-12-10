@@ -167,6 +167,8 @@ def record_to_mc_question(record: Dict[str, Any]) -> MCQuestion:
         validation_status=_plain_text(record.get("validation_status")) or "pending",
         source_type=source_type,
         generation_trace=record.get("generation_trace"),
+        is_placeholder=bool(record.get("is_placeholder", False)),
+        placeholder_reason=record.get("placeholder_reason"),
     )
 
 
@@ -248,6 +250,7 @@ def calibrate_valid(
         "failed": 0,
         "methods": [],
         "chunk_size": chunk_size,
+        "seed": seed,
     }
     if not valid_indices:
         return params_full, summary
@@ -316,6 +319,15 @@ def _warning_distribution(reports: List[ValidationReport]) -> Dict[str, int]:
     return dict(counter.most_common())
 
 
+def _notice_distribution(reports: List[ValidationReport]) -> Dict[str, int]:
+    """已知基线提示分布（如回退占位题的 draft 标签），不计入 warnings。"""
+    counter: Counter = Counter()
+    for report in reports:
+        for notice in getattr(report, "notices", None) or []:
+            counter[_classify_warning(notice)] += 1
+    return dict(counter.most_common())
+
+
 def _discrimination_section(
     metrics: Dict[str, Any], params: List[DifficultyParams], calibration_summary: Dict[str, Any]
 ) -> List[str]:
@@ -353,7 +365,25 @@ def _warning_section(reports: List[ValidationReport]) -> List[str]:
         for label, count in warnings.items():
             lines.append(f"| {label} | {count} |")
     else:
-        lines.append("- 无警告")
+        lines.append("- 无警告（0 条）")
+    lines.append("")
+    return lines
+
+
+def _notice_section(reports: List[ValidationReport]) -> List[str]:
+    notices = _notice_distribution(reports)
+    lines = ["## 已知基线提示（notice，不计入警告、不判 invalid）", ""]
+    if notices:
+        lines.extend(["| 提示类型 | 条数 | 说明 |", "| --- | ---: | --- |"])
+        lines.append(
+            f"| draft_tag | {notices.get('draft_tag', 0)} | "
+            "回退模板题/占位题使用 draft 标签，HJY 已确认为已知数据问题，前端默认过滤 |"
+        )
+        for label, count in notices.items():
+            if label != "draft_tag":
+                lines.append(f"| {label} | {count} | — |")
+    else:
+        lines.append("- 无已知提示")
     lines.append("")
     return lines
 
@@ -367,22 +397,25 @@ def _render_report(
     calibration_summary: Dict[str, Any],
     adapter_errors: List[str],
     elapsed: float,
+    bank_label: Optional[str] = None,
 ) -> str:
-    """渲染标准化 Markdown 报告（固定 5 模块 + 区分度 + 警告分布）。"""
+    """渲染标准化 Markdown 报告（固定 5 模块 + 区分度 + 警告/提示分布）。"""
     calibrated_params = [p for p in params if p is not None]
     sources = "、".join(f"{k} {v}" for k, v in _source_distribution(questions).items())
     qtypes = "、".join(f"{k} {v}" for k, v in _question_type_distribution(questions).items())
+    placeholder_count = sum(1 for q in questions if q.is_placeholder)
 
     header = [
         "# 第四周全量题库验证报告",
         "",
         f"- 生成时间：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
-        f"- 题库文件：`{bank_path}`（{len(questions)} 题）",
+        f"- 题库文件：`{bank_label or bank_path}`（{len(questions)} 题）",
         "- 验证模式：`frozen_bank_audit`（冻结题库审计，整库作为语义查重对比池）",
         f"- 校准配置：IRT 2PL，分块 {calibration_summary['chunk_size']} 题，"
-        f"模拟学生 200 人/块，seed=42（可复现）",
+        f"模拟学生 200 人/块，seed={calibration_summary.get('seed')}（可复现）",
         f"- 来源分布：{sources}",
         f"- 题型分布：{qtypes}",
+        f"- 已标记占位题：{placeholder_count} 题（is_placeholder=true，前端默认过滤）",
         f"- 全量耗时：{elapsed:.2f}s",
         "",
         "> 说明：100 道种子题原始数据未提供难度字段，按 medium 处理并参与校准；"
@@ -401,10 +434,11 @@ def _render_report(
     # 复用指标工具的标准 5 模块渲染，去掉其通用一级标题
     body = ExperimentMetrics.generate_markdown_report(metrics).split("\n", 1)[1].lstrip("\n")
 
-    # 在「典型失败样例」之前插入区分度与警告分布，保持样例作为结尾
+    # 在「典型失败样例」之前插入区分度、警告与已知提示，保持样例作为结尾
     marker = "## 典型失败样例"
     inserted = _discrimination_section(metrics, calibrated_params, calibration_summary)
     inserted += [""] + _warning_section(reports)
+    inserted += [""] + _notice_section(reports)
     if marker in body:
         before, after = body.split(marker, 1)
         body = before + "\n".join(inserted) + "\n" + marker + after
@@ -420,6 +454,7 @@ def run_bank_validation(
     chunk_size: int = 50,
     seed: Optional[int] = 42,
     limit: Optional[int] = None,
+    bank_label: Optional[str] = None,
 ) -> Dict[str, Any]:
     """全量验证入口：读取题库 → 验证 → 分块校准 → 指标统计 → Markdown 报告。"""
     started = time.perf_counter()
@@ -462,6 +497,7 @@ def run_bank_validation(
         calibration_summary,
         adapter_errors,
         elapsed,
+        bank_label=bank_label,
     )
     output_path = Path(report_output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -482,6 +518,9 @@ def main():
     parser.add_argument("--chunk-size", type=int, default=50, help="IRT 校准分块大小（默认 50）")
     parser.add_argument("--seed", type=int, default=42, help="模拟作答随机种子（默认 42）")
     parser.add_argument("--limit", type=int, default=None, help="仅验证前 N 题（冒烟测试用）")
+    parser.add_argument(
+        "--bank-label", default=None, help="报告中显示的题库来源（默认同 --bank）"
+    )
     parser.add_argument("--quiet", action="store_true", help="关闭 INFO 日志输出")
     args = parser.parse_args()
 
@@ -496,6 +535,7 @@ def main():
         chunk_size=args.chunk_size,
         seed=args.seed,
         limit=args.limit,
+        bank_label=args.bank_label,
     )
     print(f"验证完成：总题数 {metrics['overall']['total']}，通过率 {metrics['overall']['pass_rate']}")
     print(f"报告已输出到：{args.output}")

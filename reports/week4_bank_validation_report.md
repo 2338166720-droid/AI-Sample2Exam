@@ -1,12 +1,13 @@
 # 第四周全量题库验证报告
 
-- 生成时间：2026-12-10 15:13:43
-- 题库文件：`dyh_handoff/408_question_bank_v3.jsonl`（300 题）
+- 生成时间：2026-12-10 15:38:21
+- 题库文件：`data/frozen/408/question_bank_v3/408_question_bank_v3.jsonl（HJY 12/10 更新版）`（300 题）
 - 验证模式：`frozen_bank_audit`（冻结题库审计，整库作为语义查重对比池）
 - 校准配置：IRT 2PL，分块 50 题，模拟学生 200 人/块，seed=42（可复现）
 - 来源分布：kg_rag_deterministic_fallback 116、seed 100、kg_rag_generated 84
 - 题型分布：single_choice 300
-- 全量耗时：26.95s
+- 已标记占位题：9 题（is_placeholder=true，前端默认过滤）
+- 全量耗时：28.06s
 
 > 说明：100 道种子题原始数据未提供难度字段，按 medium 处理并参与校准；区分度统计仅覆盖验证通过且校准成功的题目。
 
@@ -52,10 +53,14 @@
 
 ## 警告分布（warning，不判 invalid）
 
-| 警告类型 | 条数 |
-| --- | ---: |
-| draft_tag | 100 |
-| image_risk | 1 |
+- 无警告（0 条）
+
+
+## 已知基线提示（notice，不计入警告、不判 invalid）
+
+| 提示类型 | 条数 | 说明 |
+| --- | ---: | --- |
+| draft_tag | 100 | 回退模板题/占位题使用 draft 标签，HJY 已确认为已知数据问题，前端默认过滤 |
 
 ## 典型失败样例
 

@@ -75,6 +75,9 @@ class MCQuestion(BaseModel):
     validation_status: str = Field(default="pending", description="验证状态")
     source_type: str = Field(default="ai_generated", description="来源类型")
     generation_trace: Optional[dict] = Field(default=None, description="生成追溯")
+    # 第四周新增（可选）：占位题标记（HJY 回退题修复队列使用，前端默认过滤）
+    is_placeholder: bool = Field(default=False, description="是否为占位题（已知低质量，前端默认过滤）")
+    placeholder_reason: Optional[str] = Field(default=None, description="占位原因")
 
     @field_validator("options")
     @classmethod
@@ -111,6 +114,10 @@ class ValidationReport(BaseModel):
     fail_categories: Optional[Dict[str, int]] = Field(default=None, description="失败原因分类统计")
     # ===== 第四周整改：警告级问题 + 失败明细 =====
     warnings: List[str] = Field(default_factory=list, description="警告级问题（不判 invalid）")
+    # 第四周新增（可选）：已知基线提示（如回退占位题的 draft 标签），不计入 warnings
+    notices: List[str] = Field(
+        default_factory=list, description="已知基线提示（不判 invalid，不计入 warnings）"
+    )
     fail_details: Optional[List[dict]] = Field(
         default=None,
         description="失败明细（question_id/fail_category/similar_to/similarity/matched_pattern/option_label/reason/suggested_action）",
