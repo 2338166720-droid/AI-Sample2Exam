@@ -99,26 +99,24 @@ def test_option_conflict_duplicate():
     assert any("表述重复" in c for c in conflicts)
 
 
-def test_option_conflict_containment():
-    has_conflict, conflicts = QuestionValidator.option_conflict_validate(
-        make_question(
-            options={"A": "数据结构", "B": "数据结构基础", "C": "链表", "D": "树"},
-            answer="A",
+def test_option_conflict_combination_options_not_flagged():
+    # 组合选项、英文缩写、单选题互斥、否定前缀均为正常形态，不再判冲突（对齐 R021-R028）
+    cases = [
+        {"A": "仅 I", "B": "仅 I、III", "C": "仅 II、III", "D": "I、II、III"},
+        {"A": "ASK", "B": "PSK", "C": "FSK", "D": "DPSK"},
+        {"A": "正确", "B": "错误", "C": "链表", "D": "树"},
+        {
+            "A": "能保证进程互斥进入临界区，会出现饥饿",
+            "B": "不能保证进程互斥进入临界区，会出现饥饿",
+            "C": "能保证进程互斥进入临界区，不会出现饥饿",
+            "D": "不能保证进程互斥进入临界区，不会出现饥饿",
+        },
+    ]
+    for options in cases:
+        has_conflict, conflicts = QuestionValidator.option_conflict_validate(
+            make_question(options=options, answer="A")
         )
-    )
-    assert has_conflict is True
-    assert any("语义包含" in c for c in conflicts)
-
-
-def test_option_conflict_contradiction():
-    has_conflict, conflicts = QuestionValidator.option_conflict_validate(
-        make_question(
-            options={"A": "正确", "B": "错误", "C": "链表", "D": "树"},
-            answer="A",
-        )
-    )
-    assert has_conflict is True
-    assert any("互斥矛盾" in c for c in conflicts)
+        assert has_conflict is False, f"不应判冲突: {conflicts}"
 
 
 def test_option_conflict_clean():
@@ -150,7 +148,7 @@ def test_agent_unknown_knowledge_point_flagged_with_category():
     assert report.is_valid is False
     assert report.knowledge_match is False
     assert report.knowledge_match_score < 0.5
-    assert report.fail_categories["knowledge_match"] == 1
+    assert report.fail_categories["knowledge_mismatch"] == 1
     assert report.confidence_score < 1.0
 
 

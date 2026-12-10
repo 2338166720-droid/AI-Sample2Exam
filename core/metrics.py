@@ -34,7 +34,7 @@ class ExperimentMetrics:
         :param questions: 题目列表
         :param validation_reports: 验证报告列表（与 questions 一一对应）
         :param difficulty_params: 可选，IRT 难度参数列表（与 questions 一一对应），用于区分度分布
-        :return: 结构化指标字典（JSON 可序列化），含 overall / failure_distribution /
+        :return: 结构化指标字典（JSON 可序列化），含 overall / fail_category_distribution /
                  knowledge_coverage / difficulty_distribution / discrimination_distribution /
                  failure_samples
         """
@@ -47,17 +47,17 @@ class ExperimentMetrics:
             round(sum(r.confidence_score for r in validation_reports) / n, 4) if n else 0.0
         )
 
-        # 2. failure_distribution：失败类型映射到 6 大类，统计数量与占比
+        # 2. fail_category_distribution：失败类型映射到 6 大类，统计数量与占比
         failure_counter: Counter = Counter()
         for r in validation_reports:
             for cat, cnt in (r.fail_categories or {}).items():
                 label = CATEGORY_TO_LABEL.get(cat, cat)
                 failure_counter[label] += cnt
         total_failures = sum(failure_counter.values())
-        failure_distribution: Dict[str, Dict[str, float]] = {}
+        fail_category_distribution: Dict[str, Dict[str, float]] = {}
         for label in FAILURE_CATEGORIES:
             count = failure_counter.get(label, 0)
-            failure_distribution[label] = {
+            fail_category_distribution[label] = {
                 "count": count,
                 "ratio": round(count / total_failures, 4) if total_failures else 0.0,
             }
@@ -113,7 +113,7 @@ class ExperimentMetrics:
                 "pass_rate": pass_rate,
                 "avg_confidence": avg_confidence,
             },
-            "failure_distribution": failure_distribution,
+            "fail_category_distribution": fail_category_distribution,
             "knowledge_coverage": knowledge_coverage,
             "difficulty_distribution": dict(difficulty_distribution),
             "discrimination_distribution": discrimination_distribution,
@@ -141,7 +141,7 @@ class ExperimentMetrics:
     def generate_markdown_report(cls, metrics: Dict[str, Any]) -> str:
         """将指标统计结果渲染为结构化 Markdown 报告（5 个固定模块）。"""
         overall = metrics.get("overall", {})
-        failure = metrics.get("failure_distribution", {})
+        failure = metrics.get("fail_category_distribution", {})
         knowledge = metrics.get("knowledge_coverage", {})
         difficulty = metrics.get("difficulty_distribution", {})
         samples = metrics.get("failure_samples", [])

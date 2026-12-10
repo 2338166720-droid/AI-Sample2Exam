@@ -61,10 +61,10 @@ def test_calculate_batch_metrics():
     assert metrics["overall"]["passed"] == 2
     assert metrics["overall"]["pass_rate"] == round(2 / 3, 4)
     # 失败类型分布：6 类齐全，knowledge_mismatch 有 1 条
-    assert set(metrics["failure_distribution"].keys()) == set(FAILURE_CATEGORIES)
-    assert metrics["failure_distribution"]["knowledge_mismatch"]["count"] >= 1
+    assert set(metrics["fail_category_distribution"].keys()) == set(FAILURE_CATEGORIES)
+    assert metrics["fail_category_distribution"]["knowledge_mismatch"]["count"] >= 1
     # 占比求和为 1（有失败时）
-    total_ratio = sum(v["ratio"] for v in metrics["failure_distribution"].values())
+    total_ratio = sum(v["ratio"] for v in metrics["fail_category_distribution"].values())
     assert abs(total_ratio - 1.0) < 1e-6
     # 知识点覆盖：覆盖了 2 个知识点
     assert metrics["knowledge_coverage"]["covered"] == 2

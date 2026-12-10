@@ -39,23 +39,19 @@ class ValidateAgent(BaseAgent):
 
     agent_name = "validate_agent"
 
-    # 失败分类键（供 fail_categories 统计与日志使用）
-    CATEGORY_SCHEMA = "schema"
-    CATEGORY_ANSWER = "answer_consistency"
+    # 失败分类键（6 大类标准标签，供 fail_categories 统计与日志使用）
+    CATEGORY_SCHEMA = "schema_error"
+    CATEGORY_ANSWER = "answer_error"
     CATEGORY_OPTION = "option_conflict"
-    CATEGORY_KNOWLEDGE = "knowledge_match"
+    CATEGORY_KNOWLEDGE = "knowledge_mismatch"
     CATEGORY_DUPLICATE = "semantic_duplicate"
-    CATEGORY_ANALYSIS = "analysis"
-    CATEGORY_TAG = "misconception_tag"
 
     SUGGESTED_ACTION = {
-        "schema": "检查题干/选项/答案字段完整性与可解性",
-        "answer_consistency": "修正答案，确保唯一且在选项中",
-        "option_conflict": "调整选项，避免重复/语义包含/互斥矛盾",
-        "knowledge_match": "对齐知识点命名到锁定词表",
+        "schema_error": "检查题干/选项/答案字段完整性与可解性",
+        "answer_error": "修正答案或补充解析",
+        "option_conflict": "调整选项，避免重复",
+        "knowledge_mismatch": "对齐知识点命名到锁定词表",
         "semantic_duplicate": "改写题干，避免与题库题目重复",
-        "analysis": "补充或修正答案解析",
-        "misconception_tag": "修正误解标签 ID 或补充具体误区",
     }
 
     def _validate_request(self, request_data: Any):
@@ -179,18 +175,18 @@ class ValidateAgent(BaseAgent):
                 similarity=similarity,
             )
 
-        # 6. 答案解析缺失 → hard fail；答案/解析一致性 → warning
+        # 6. 答案解析缺失 → hard fail（归入 answer_error）；答案/解析一致性 → warning
         if not question.analysis or not question.analysis.strip():
-            add_failure(self.CATEGORY_ANALYSIS, "缺少答案解析")
+            add_failure(self.CATEGORY_ANSWER, "缺少答案解析")
         else:
             consistency_reason = QuestionValidator.check_answer_analysis_consistency(question)
             if consistency_reason:
                 add_warning(consistency_reason)
 
-        # 7. 误解标签 ID 存在 → hard fail；draft 标签 → warning
+        # 7. 误解标签 ID 存在 → hard fail（归入 knowledge_mismatch）；draft 标签 → warning
         tag_exists_reason = QuestionValidator.check_misconception_tag_exists(question)
         if tag_exists_reason:
-            add_failure(self.CATEGORY_TAG, tag_exists_reason)
+            add_failure(self.CATEGORY_KNOWLEDGE, tag_exists_reason)
         tag_draft_reason = QuestionValidator.check_misconception_tag_informativeness(question)
         if tag_draft_reason:
             add_warning(tag_draft_reason)
