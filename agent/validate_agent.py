@@ -142,9 +142,9 @@ class ValidateAgent(BaseAgent):
         for ambiguity in QuestionValidator.check_option_ambiguity(question):
             add_warning(ambiguity)
 
-        # 3.2 干扰项相关性 → warning
-        for relevance_issue in QuestionValidator.check_distractor_tag_relevance(question):
-            add_warning(relevance_issue)
+        # 3.2 干扰项相关性：启发式噪声偏高（P1），暂不在流水线触发（方法保留，待收紧后启用）
+        # for relevance_issue in QuestionValidator.check_distractor_tag_relevance(question):
+        #     add_warning(relevance_issue)
 
         # 4. 知识点命中（非空 + 在锁定词表内）→ hard fail
         kp_empty_reason = QuestionValidator.check_knowledge_point(question)
