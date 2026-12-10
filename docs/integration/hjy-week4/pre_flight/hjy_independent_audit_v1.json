@@ -1,0 +1,58 @@
+{
+  "generated_at": "2026-12-10",
+  "scope": "HJY independent data baseline audit",
+  "files": {
+    "bank": "data\\frozen\\408\\question_bank_v3\\408_question_bank_v3.jsonl",
+    "csv": "data\\frozen\\408\\question_bank_v3\\408_question_bank_v3.csv",
+    "compatible": "data\\frozen\\408\\question_bank_v3\\408_question_bank_v3_dyh_mc_compatible.json"
+  },
+  "checks": {
+    "bank_exists": true,
+    "csv_exists": true,
+    "compatible_exists": true,
+    "bank_total_300": true,
+    "bank_unique_ids_300": true,
+    "csv_total_300": true,
+    "compatible_total_300": true,
+    "compatible_unique_ids_300": true,
+    "all_validation_passed": true,
+    "placeholder_count_9": true,
+    "placeholder_ids_expected": true,
+    "csv_placeholder_columns": true,
+    "no_missing_required_jsonl_fields": true,
+    "no_structural_issues": true,
+    "no_missing_required_mc_fields": true,
+    "compatible_single_choice": true
+  },
+  "issues": {
+    "missing_required_jsonl_fields": [],
+    "structural_issues": [],
+    "missing_required_mc_fields": [],
+    "placeholder_mismatch": []
+  },
+  "metrics": {
+    "bank_total": 300,
+    "bank_unique_ids": 300,
+    "validation_passed": 300,
+    "placeholder_total": 9,
+    "csv_total": 300,
+    "csv_unique_ids": 300,
+    "compatible_total": 300,
+    "compatible_unique_ids": 300,
+    "subject_counts": {
+      "操作系统": 75,
+      "数据结构": 75,
+      "计算机组成原理": 75,
+      "计算机网络": 75
+    },
+    "source_type_counts": {
+      "kg_rag_deterministic_fallback": 116,
+      "kg_rag_generated": 84,
+      "seed": 100
+    },
+    "question_type_counts": {
+      "single_choice": 200,
+      "单选题": 100
+    }
+  }
+}
