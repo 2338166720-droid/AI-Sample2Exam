@@ -77,6 +77,8 @@ class BatchQualityReportRequest(BaseModel):
 class CalibrateDifficultyRequest(BaseModel):
     questions: List[MCQuestion] = Field(description="待校准题目列表")
     method: str = Field(default="simulated_student_irt", description="校准方法")
+    # 第四周新增（可选）：模拟作答随机种子，固定后实验可复现；缺省时保持原有随机行为
+    seed: Optional[int] = Field(default=None, description="模拟作答随机种子（可选）")
 
 
 class CalibrateDifficultyResponse(BaseResponse):

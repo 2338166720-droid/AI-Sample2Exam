@@ -1,0 +1,505 @@
+"""全量题库验证脚本（第四周步骤 A）。
+
+读取胡金燕 jsonl 题库格式，适配为 MCQuestion，批量执行验证 + IRT 校准，
+调用指标统计工具生成全维度统计，并自动生成标准化 Markdown 验证报告落盘。
+
+设计要点：
+1. 复用 ValidateAgent / CalibrateAgent / ExperimentMetrics，不重复实现校验与校准能力；
+2. 全量验证使用 ``frozen_bank_audit`` 模式，并把整库作为语义查重对比池，
+   避免分块导致跨来源重复题漏检；
+3. IRT 校准只对验证通过的题目执行，并按块（默认 50 题）批量估计——
+   一次性对 300 题做 girth 2PL 边际极大似然会超时，分块后既保证区分度可估，
+   又控制单次耗时；
+4. 单题适配 / 验证 / 校准异常均被兜底，任一坏数据不影响整体流程，满足稳定性优先约束。
+
+用法：
+    python scripts/validate_question_bank.py \
+        --bank dyh_handoff/408_question_bank_v3.jsonl \
+        --output reports/week4_bank_validation_report.md
+"""
+import argparse
+import html
+import json
+import re
+import sys
+import time
+from collections import Counter
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from agent.calibrate_agent import CalibrateAgent
+from agent.validate_agent import ValidateAgent
+from core.api_models import CalibrateDifficultyRequest, ValidateQuestionRequest
+from core.metrics import ExperimentMetrics
+from core.schemas import (
+    BloomLevel,
+    DifficultyLevel,
+    DifficultyParams,
+    MCQuestion,
+    QuestionType,
+    ValidationReport,
+)
+from utils.logger import logger
+
+# 内部题型 → MCQuestion 题型
+QUESTION_TYPE_MAP = {
+    "single_choice": QuestionType.SINGLE_CHOICE,
+    "单选题": QuestionType.SINGLE_CHOICE,
+    "multiple_choice": QuestionType.MULTIPLE_CHOICE,
+    "多选题": QuestionType.MULTIPLE_CHOICE,
+    "true_false": QuestionType.TRUE_FALSE,
+    "判断题": QuestionType.TRUE_FALSE,
+    "short_answer": QuestionType.SHORT_ANSWER,
+    "简答题": QuestionType.SHORT_ANSWER,
+    "programming": QuestionType.PROGRAMMING,
+    "编程题": QuestionType.PROGRAMMING,
+}
+
+# 难度（数字 1-5 / 字符串）→ DifficultyLevel
+DIFFICULTY_MAP = {
+    1: DifficultyLevel.EASY,
+    2: DifficultyLevel.EASY,
+    3: DifficultyLevel.MEDIUM,
+    4: DifficultyLevel.HARD,
+    5: DifficultyLevel.HARD,
+    "1": DifficultyLevel.EASY,
+    "2": DifficultyLevel.EASY,
+    "3": DifficultyLevel.MEDIUM,
+    "4": DifficultyLevel.HARD,
+    "5": DifficultyLevel.HARD,
+    "easy": DifficultyLevel.EASY,
+    "medium": DifficultyLevel.MEDIUM,
+    "hard": DifficultyLevel.HARD,
+}
+
+_BLOOM_VALUES = {level.value for level in BloomLevel}
+
+
+def _plain_text(value) -> str:
+    """None 安全 + HTML 转纯文本（题库种子题含 stem_html / explanation_html）。"""
+    if value is None:
+        return ""
+    text = str(value)
+    if "<" not in text:
+        return re.sub(r"\s+", " ", text).strip()
+    text = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", text, flags=re.I | re.S)
+    text = re.sub(r"<br\s*/?>", "\n", text, flags=re.I)
+    text = re.sub(r"</p>", "\n", text, flags=re.I)
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = html.unescape(text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def load_jsonl(bank_path: str) -> List[Dict[str, Any]]:
+    """逐行读取 jsonl 题库；空行跳过。"""
+    records: List[Dict[str, Any]] = []
+    with open(bank_path, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                records.append(json.loads(line))
+    return records
+
+
+def record_to_mc_question(record: Dict[str, Any]) -> MCQuestion:
+    """内部 408 题库记录 → MCQuestion（对齐 dyh_validation_adapter 字段映射）。"""
+    options_raw = record.get("options")
+    if isinstance(options_raw, dict):
+        options = {str(k): _plain_text(v) for k, v in options_raw.items()}
+    elif isinstance(options_raw, list):
+        options = {}
+        for i, item in enumerate(options_raw):
+            if isinstance(item, dict):
+                options[str(item.get("label"))] = _plain_text(item.get("text", ""))
+            else:
+                options[chr(ord("A") + i)] = _plain_text(item)
+    else:
+        options = {}
+
+    qtype_raw = str(record.get("question_type") or "single_choice").strip().lower()
+    question_type = QUESTION_TYPE_MAP.get(qtype_raw, QuestionType.SINGLE_CHOICE)
+
+    diff_raw = record.get("difficulty_level") or record.get("difficulty")
+    difficulty = DIFFICULTY_MAP.get(diff_raw)
+    if difficulty is None:
+        difficulty = DifficultyLevel.MEDIUM
+
+    bloom_raw = _plain_text(record.get("bloom_level")).lower()
+    bloom_level = bloom_raw if bloom_raw in _BLOOM_VALUES else BloomLevel.UNDERSTAND.value
+
+    stem = _plain_text(record.get("stem_text") or record.get("stem"))
+    knowledge_point = _plain_text(
+        record.get("primary_kp_name") or record.get("knowledge_point") or record.get("kp_name")
+    )
+    analysis = _plain_text(
+        record.get("explanation_text")
+        or record.get("analysis")
+        or record.get("explanation_html")
+    )
+    source_type = _plain_text(record.get("source_type") or record.get("source")) or "ai_generated"
+
+    return MCQuestion(
+        question_id=str(record.get("question_id") or record.get("id") or ""),
+        question_type=question_type,
+        stem=stem,
+        options=options,
+        answer=str(record.get("answer") or ""),
+        knowledge_point=knowledge_point,
+        difficulty=difficulty,
+        bloom_level=bloom_level,
+        misconception_tag=_plain_text(
+            record.get("misconception_tag") or record.get("misconception_tag_id")
+        )
+        or None,
+        analysis=analysis or None,
+        source=source_type,
+        primary_kp_id=_plain_text(record.get("primary_kp_id")),
+        misconception_tag_id=_plain_text(record.get("misconception_tag_id")) or None,
+        subject=_plain_text(record.get("subject")),
+        year=record.get("year"),
+        question_number=record.get("question_number"),
+        generation_status=_plain_text(record.get("generation_status")) or "candidate",
+        validation_status=_plain_text(record.get("validation_status")) or "pending",
+        source_type=source_type,
+        generation_trace=record.get("generation_trace"),
+    )
+
+
+def _safe_adapt(record: Dict[str, Any], index: int) -> Tuple[MCQuestion, Optional[str]]:
+    """单条记录适配兜底：失败时构造一个必然触发 schema 校验的占位题，保证计数不丢失。"""
+    try:
+        return record_to_mc_question(record), None
+    except Exception as exc:  # 坏数据不阻断全量流程
+        logger.warning(f"[bank_validation] 第 {index} 条记录适配失败，按 invalid 处理: {exc}")
+        placeholder = MCQuestion(
+            question_id=str(record.get("question_id") or record.get("id") or f"BROKEN-{index}"),
+            stem="题库记录适配失败（字段缺失或格式异常）",
+            options={"A": "占位选项A", "B": "占位选项B"},
+            answer="A",
+            knowledge_point="",
+            difficulty=DifficultyLevel.MEDIUM,
+            analysis=None,
+            source_type="adapter_failed",
+        )
+        return placeholder, str(exc)
+
+
+def _invalid_report(question_id: str, reason: str) -> ValidationReport:
+    """验证 Agent 异常时构造 invalid 报告，保证指标统计口径完整。"""
+    return ValidationReport(
+        question_id=question_id,
+        is_valid=False,
+        schema_valid=False,
+        answer_unique=False,
+        semantic_duplicate=False,
+        knowledge_match=False,
+        fail_reasons=[reason],
+        confidence_score=0.0,
+        validate_time=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        fail_categories={"schema_error": 1},
+        validation_status="invalid",
+    )
+
+
+def validate_all(questions: List[MCQuestion]) -> List[ValidationReport]:
+    """全量验证：整库作为对比池，frozen_bank_audit 模式排除同源重复。"""
+    agent = ValidateAgent()
+    reports: List[ValidationReport] = []
+    for question in questions:
+        response = agent.run(
+            ValidateQuestionRequest(
+                question=question,
+                question_pool=questions,
+                mode="frozen_bank_audit",
+            )
+        )
+        if response.success and response.data is not None:
+            reports.append(response.data)
+        else:
+            reports.append(
+                _invalid_report(
+                    question.question_id or "temp",
+                    f"验证 Agent 执行失败：{response.msg}",
+                )
+            )
+    return reports
+
+
+def calibrate_valid(
+    questions: List[MCQuestion],
+    reports: List[ValidationReport],
+    chunk_size: int = 50,
+    seed: Optional[int] = 42,
+) -> Tuple[List[Optional[DifficultyParams]], Dict[str, Any]]:
+    """对验证通过的题目分块执行 IRT 校准。
+
+    :return: (与 questions 等长的参数列表，缺失项为 None；校准摘要)
+    """
+    params_full: List[Optional[DifficultyParams]] = [None] * len(questions)
+    valid_indices = [i for i, r in enumerate(reports) if r.is_valid]
+    summary: Dict[str, Any] = {
+        "valid_total": len(valid_indices),
+        "calibrated": 0,
+        "failed": 0,
+        "methods": [],
+        "chunk_size": chunk_size,
+    }
+    if not valid_indices:
+        return params_full, summary
+
+    agent = CalibrateAgent()
+    methods = set()
+    for chunk_no, start in enumerate(range(0, len(valid_indices), chunk_size)):
+        chunk_indices = valid_indices[start : start + chunk_size]
+        chunk_questions = [questions[i] for i in chunk_indices]
+        response = agent.run(
+            CalibrateDifficultyRequest(
+                questions=chunk_questions,
+                seed=None if seed is None else seed + chunk_no,
+            )
+        )
+        if not response.success or not response.data:
+            summary["failed"] += len(chunk_indices)
+            logger.warning(
+                f"[bank_validation] 校准分块 {chunk_no} 失败（{len(chunk_indices)} 题）："
+                f"{response.msg}"
+            )
+            continue
+        for offset, params in enumerate(response.data):
+            if offset < len(chunk_indices):
+                params_full[chunk_indices[offset]] = params
+                methods.add(params.calibrate_method)
+                summary["calibrated"] += 1
+        summary["failed"] += max(0, len(chunk_indices) - len(response.data))
+
+    summary["methods"] = sorted(methods)
+    return params_full, summary
+
+
+_WARNING_RULES = (
+    ("draft_tag", "仍为通用模板"),
+    ("image_risk", "无图硬约束"),
+    ("option_ambiguity", "文本与标签同名"),
+    ("answer_analysis_inconsistency", "不一致"),
+    ("distractor_relevance", "干扰项"),
+    ("option_containment", "语义包含"),
+)
+
+
+def _classify_warning(warning: str) -> str:
+    for label, keyword in _WARNING_RULES:
+        if keyword in warning:
+            return label
+    return "other"
+
+
+def _source_distribution(questions: List[MCQuestion]) -> Dict[str, int]:
+    counter: Counter = Counter(q.source_type or "unknown" for q in questions)
+    return dict(counter.most_common())
+
+
+def _question_type_distribution(questions: List[MCQuestion]) -> Dict[str, int]:
+    counter: Counter = Counter(q.question_type.value for q in questions)
+    return dict(counter.most_common())
+
+
+def _warning_distribution(reports: List[ValidationReport]) -> Dict[str, int]:
+    counter: Counter = Counter()
+    for report in reports:
+        for warning in report.warnings or []:
+            counter[_classify_warning(warning)] += 1
+    return dict(counter.most_common())
+
+
+def _discrimination_section(
+    metrics: Dict[str, Any], params: List[DifficultyParams], calibration_summary: Dict[str, Any]
+) -> List[str]:
+    """区分度 / IRT 校准摘要段落。"""
+    dist = metrics.get("discrimination_distribution", {})
+    lines = [
+        "## 区分度分布（IRT 2PL）",
+        "",
+        f"- 统计范围：验证通过且校准成功 {len(params)} 题"
+        f"（验证通过 {calibration_summary['valid_total']} 题）",
+        f"- 校准方法：{', '.join(calibration_summary['methods']) or '无'}",
+        f"- 低区分度 a < 0.5：{dist.get('low', 0)} 题",
+        f"- 中区分度 0.5 ≤ a < 1.0：{dist.get('medium', 0)} 题",
+        f"- 高区分度 a ≥ 1.0：{dist.get('high', 0)} 题",
+    ]
+    if params:
+        b_values = [p.difficulty_value for p in params]
+        accuracies = [p.predict_accuracy for p in params]
+        lines.extend(
+            [
+                f"- 难度参数 b：最小 {min(b_values):.3f}，最大 {max(b_values):.3f}，"
+                f"均值 {sum(b_values) / len(b_values):.3f}",
+                f"- 预测正确率均值：{sum(accuracies) / len(accuracies):.4f}",
+            ]
+        )
+    lines.append("")
+    return lines
+
+
+def _warning_section(reports: List[ValidationReport]) -> List[str]:
+    warnings = _warning_distribution(reports)
+    lines = ["## 警告分布（warning，不判 invalid）", ""]
+    if warnings:
+        lines.extend(["| 警告类型 | 条数 |", "| --- | ---: |"])
+        for label, count in warnings.items():
+            lines.append(f"| {label} | {count} |")
+    else:
+        lines.append("- 无警告")
+    lines.append("")
+    return lines
+
+
+def _render_report(
+    bank_path: str,
+    questions: List[MCQuestion],
+    reports: List[ValidationReport],
+    params: List[Optional[DifficultyParams]],
+    metrics: Dict[str, Any],
+    calibration_summary: Dict[str, Any],
+    adapter_errors: List[str],
+    elapsed: float,
+) -> str:
+    """渲染标准化 Markdown 报告（固定 5 模块 + 区分度 + 警告分布）。"""
+    calibrated_params = [p for p in params if p is not None]
+    sources = "、".join(f"{k} {v}" for k, v in _source_distribution(questions).items())
+    qtypes = "、".join(f"{k} {v}" for k, v in _question_type_distribution(questions).items())
+
+    header = [
+        "# 第四周全量题库验证报告",
+        "",
+        f"- 生成时间：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+        f"- 题库文件：`{bank_path}`（{len(questions)} 题）",
+        "- 验证模式：`frozen_bank_audit`（冻结题库审计，整库作为语义查重对比池）",
+        f"- 校准配置：IRT 2PL，分块 {calibration_summary['chunk_size']} 题，"
+        f"模拟学生 200 人/块，seed=42（可复现）",
+        f"- 来源分布：{sources}",
+        f"- 题型分布：{qtypes}",
+        f"- 全量耗时：{elapsed:.2f}s",
+        "",
+        "> 说明：100 道种子题原始数据未提供难度字段，按 medium 处理并参与校准；"
+        "区分度统计仅覆盖验证通过且校准成功的题目。",
+        "",
+    ]
+    if adapter_errors:
+        header.extend(
+            [
+                f"> 数据适配告警：{len(adapter_errors)} 条记录字段异常，已按 invalid 计入统计，"
+                "明细见脚本日志。",
+                "",
+            ]
+        )
+
+    # 复用指标工具的标准 5 模块渲染，去掉其通用一级标题
+    body = ExperimentMetrics.generate_markdown_report(metrics).split("\n", 1)[1].lstrip("\n")
+
+    # 在「典型失败样例」之前插入区分度与警告分布，保持样例作为结尾
+    marker = "## 典型失败样例"
+    inserted = _discrimination_section(metrics, calibrated_params, calibration_summary)
+    inserted += [""] + _warning_section(reports)
+    if marker in body:
+        before, after = body.split(marker, 1)
+        body = before + "\n".join(inserted) + "\n" + marker + after
+    else:
+        body = body + "\n" + "\n".join(inserted) + "\n"
+
+    return "\n".join(header) + "\n" + body.rstrip() + "\n"
+
+
+def run_bank_validation(
+    bank_path: str,
+    report_output_path: str,
+    chunk_size: int = 50,
+    seed: Optional[int] = 42,
+    limit: Optional[int] = None,
+) -> Dict[str, Any]:
+    """全量验证入口：读取题库 → 验证 → 分块校准 → 指标统计 → Markdown 报告。"""
+    started = time.perf_counter()
+
+    # 1. 读取并适配题库（单条异常兜底）
+    records = load_jsonl(bank_path)
+    if limit:
+        records = records[:limit]
+    questions: List[MCQuestion] = []
+    adapter_errors: List[str] = []
+    for idx, record in enumerate(records):
+        question, error = _safe_adapt(record, idx)
+        questions.append(question)
+        if error:
+            adapter_errors.append(question.question_id)
+
+    logger.info(f"[bank_validation] 题库读取完成：{len(questions)} 题（适配异常 {len(adapter_errors)} 条）")
+
+    # 2. 全量验证 + 3. 验证通过题目分块校准
+    reports = validate_all(questions)
+    params_full, calibration_summary = calibrate_valid(
+        questions, reports, chunk_size=chunk_size, seed=seed
+    )
+
+    # 4. 计算全量实验指标
+    metrics = ExperimentMetrics.calculate_batch_metrics(
+        questions,
+        reports,
+        difficulty_params=[p for p in params_full if p is not None],
+    )
+
+    # 5. 生成 Markdown 报告并落盘
+    elapsed = time.perf_counter() - started
+    report = _render_report(
+        bank_path,
+        questions,
+        reports,
+        params_full,
+        metrics,
+        calibration_summary,
+        adapter_errors,
+        elapsed,
+    )
+    output_path = Path(report_output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(report, encoding="utf-8")
+
+    logger.info(
+        f"[bank_validation] 完成：总题数 {metrics['overall']['total']}，"
+        f"通过 {metrics['overall']['passed']}，校准 {calibration_summary['calibrated']}，"
+        f"耗时 {elapsed:.2f}s，报告 {output_path}"
+    )
+    return metrics
+
+
+def main():
+    parser = argparse.ArgumentParser(description="全量题库验证（第四周步骤 A）")
+    parser.add_argument("--bank", required=True, help="胡金燕 jsonl 题库路径")
+    parser.add_argument("--output", required=True, help="Markdown 报告输出路径")
+    parser.add_argument("--chunk-size", type=int, default=50, help="IRT 校准分块大小（默认 50）")
+    parser.add_argument("--seed", type=int, default=42, help="模拟作答随机种子（默认 42）")
+    parser.add_argument("--limit", type=int, default=None, help="仅验证前 N 题（冒烟测试用）")
+    parser.add_argument("--quiet", action="store_true", help="关闭 INFO 日志输出")
+    args = parser.parse_args()
+
+    if args.quiet:
+        from loguru import logger as _loguru
+
+        _loguru.remove()
+
+    metrics = run_bank_validation(
+        args.bank,
+        args.output,
+        chunk_size=args.chunk_size,
+        seed=args.seed,
+        limit=args.limit,
+    )
+    print(f"验证完成：总题数 {metrics['overall']['total']}，通过率 {metrics['overall']['pass_rate']}")
+    print(f"报告已输出到：{args.output}")
+
+
+if __name__ == "__main__":
+    main()

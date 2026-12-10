@@ -49,7 +49,9 @@ class CalibrateAgent(BaseAgent):
 
         # 1. 分层模拟学生作答（第三周步骤3）
         response_matrix = SimulatedStudent.batch_simulate(
-            difficulties, sample_per_question=self.SAMPLE_PER_QUESTION
+            difficulties,
+            sample_per_question=self.SAMPLE_PER_QUESTION,
+            seed=getattr(req, "seed", None),
         )
         # 2. IRT 难度校准（第三周步骤4）
         params = IRTCalibrator.calibrate(response_matrix, question_ids)
