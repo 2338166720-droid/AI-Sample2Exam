@@ -56,3 +56,8 @@ data/*
 *.pyc
 .DS_Store
 Thumbs.db
+
+本地交接包
+handoff/
+_peer_handoff_review/
+_worktrees/

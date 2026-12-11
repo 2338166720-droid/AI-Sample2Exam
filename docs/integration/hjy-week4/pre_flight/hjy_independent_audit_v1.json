@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10",
+  "generated_at": "2026-12-11",
   "scope": "HJY independent data baseline audit",
   "files": {
     "bank": "data\\frozen\\408\\question_bank_v3\\408_question_bank_v3.jsonl",
@@ -22,7 +22,22 @@
     "no_missing_required_jsonl_fields": true,
     "no_structural_issues": true,
     "no_missing_required_mc_fields": true,
-    "compatible_single_choice": true
+    "compatible_single_choice": true,
+    "summary_exists": true,
+    "summary_baseline_version_v3_3": true,
+    "summary_total_matches_bank": true,
+    "summary_available_matches_bank": true,
+    "summary_placeholder_matches_bank": true,
+    "summary_source_hash_matches_bank": true,
+    "summary_difficulty_matches_bank": true,
+    "summary_bloom_matches_bank": true,
+    "summary_source_matches_bank": true,
+    "summary_answer_matches_bank": true,
+    "summary_question_type_matches_bank": true,
+    "bank_all_single_choice": true,
+    "bank_all_difficulty_labeled": true,
+    "bank_all_bloom_labeled": true,
+    "compatible_placeholder_flags_match_bank": true
   },
   "issues": {
     "missing_required_jsonl_fields": [],
@@ -50,8 +65,19 @@
       "seed": 100
     },
     "question_type_counts": {
-      "single_choice": 200,
-      "单选题": 100
-    }
+      "single_choice": 300
+    },
+    "difficulty_counts": {
+      "easy": 87,
+      "hard": 78,
+      "medium": 135
+    },
+    "bloom_counts": {
+      "analyze": 40,
+      "apply": 166,
+      "remember": 4,
+      "understand": 90
+    },
+    "summary_baseline_version": "v3.3_unified_baseline"
   }
 }

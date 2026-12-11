@@ -3,6 +3,7 @@
 更新时间：2026-12-10  
 负责人：HJY  
 用途：邓誉华、陈星洁回填结果后，HJY 按本表逐项复核。  
+当前基线版本：`v3.3_unified_baseline`
 
 ## 回填规则
 
@@ -49,7 +50,7 @@
 | --- | --- | --- | --- | --- | --- |
 | H-01 | 300 题唯一 ID | 300 / 300 | 通过 | 通过 | 见 `hjy_independent_audit_v1.md` |
 | H-02 | 300 题全部 passed | 300 / 300 | 通过 | 通过 | 见 `hjy_independent_audit_v1.md` |
-| H-03 | 9 条占位题标记一致 | 9 / 9 | 通过 | 通过 | 见 `question_fix_log_v1.md` |
+| H-03 | 116 条占位题标记一致 | 116 / 116 | 通过 | 通过 | 见 `baseline_release_v3_3.md` |
 | H-04 | 兼容题库一致 | 300 / 300 | 通过 | 通过 | 见 `hjy_independent_audit_v1.md` |
 | H-05 | 悬空图片引用修复 | `R029` 不再引用不存在图片 | 通过 | 通过 | 见 `question_fix_log_v1.md` |
 | H-06 | 解析矛盾修复 | `R010` 不再与答案矛盾 | 通过 | 通过 | 见 `question_fix_log_v1.md` |

@@ -1,5 +1,7 @@
 ﻿# 408 题库 v3 使用说明
 
+当前统一基线版本：`v3.3_unified_baseline`。
+
 ## 文件结构
 - `408_question_bank_v3.jsonl`：最终 300 道题库。
 - `408_question_bank_v3_dyh_mc_compatible.json`：最终题库的智能体板块 `MCQuestion` 兼容版。
@@ -10,6 +12,8 @@
 - `408_generation_validation_report_v3.md`：校验报告。
 
 ## 数量
+- 可用题：184
+- 占位题：116
 - 种子题：100
 - 生成题：200
 - 总量：300

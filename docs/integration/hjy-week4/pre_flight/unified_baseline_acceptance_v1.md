@@ -4,6 +4,7 @@
 确认日期：待定  
 负责人：HJY  
 数据基线：`data/frozen/408/question_bank_v3/`
+当前基线版本：`v3.3_unified_baseline`
 
 ## 结论
 
@@ -18,7 +19,7 @@
 | HJY | 数据基线自检 | 通过 | `hjy_independent_audit_v1.md` |
 | HJY | 300 / 300 唯一 ID | 通过 | 300 |
 | HJY | 300 / 300 `validation_status=passed` | 通过 | 300 |
-| HJY | 9 条占位题标记一致 | 通过 | `is_placeholder=true` |
+| HJY | 116 条占位题标记一致 | 通过 | `is_placeholder=true` |
 | HJY | 兼容题库 300 条且唯一 | 通过 | `408_question_bank_v3_dyh_mc_compatible.json` |
 | DyH | `single_choice` 映射修复 | 待回填 | 待 DyH 提供 |
 | DyH | `MCQuestion` 溯源字段补齐 | 待回填 | 待 DyH 提供 |
@@ -27,7 +28,7 @@
 | CxJ | 前端读取 `question_bank_v3` | 待回填 | 待 CxJ 提供 |
 | CxJ | 前端展示 300 题 | 待回填 | 待 CxJ 提供 |
 | CxJ | 指标面板路径正确 | 待回填 | 待 CxJ 提供 |
-| CxJ | 前端过滤 `is_placeholder=true` | 待回填 | 待 CxJ 提供 |
+| CxJ | 前端过滤 `is_placeholder=true`，默认展示 184 题 | 待回填 | 待 CxJ 提供 |
 
 ## 回填标准
 

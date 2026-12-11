@@ -1,5 +1,8 @@
 # Validator 样例复核后题目修复记录 v1
 
+> 历史记录说明：本文记录的是第一轮 9 条优先修复题。
+> 当前统一基线 `v3.3_unified_baseline` 已把 116 道确定性回退题全部标记为 `is_placeholder=true`，因此下文中的 9 条只是子集。
+
 修复日期：2026-12-09  
 负责人：HJY  
 执行脚本：`utils/hjy-week4/fix_reviewed_questions.py`
@@ -52,11 +55,11 @@
 | 主库 JSONL 总题数 | 300 |
 | 主库唯一 `question_id` | 300 |
 | 主库 `validation_status=passed` | 300 |
-| `is_placeholder=true` | 9 |
+| `is_placeholder=true`（第一轮） | 9 |
 | CSV 总题数 | 300 |
 | CSV 唯一 `question_id` | 300 |
 | CSV `validation_status=passed` | 300 |
-| CSV `is_placeholder=true` | 9 |
+| CSV `is_placeholder=true`（第一轮） | 9 |
 | 邓誉华兼容库总题数 | 300 |
 | 邓誉华兼容库唯一 ID | 300 |
 | `R010` 解析矛盾已移除 | 通过 |
@@ -65,5 +68,5 @@
 ## 后续约束
 
 1. 前端、验证和演示流程默认应过滤 `is_placeholder=true` 的题目。
-2. 后续重新生成题目时，不允许直接复用这 9 条占位题作为 few-shot 示例。
+2. 后续重新生成题目时，不允许直接复用这 9 条占位题作为 few-shot 示例；当前基线下也不允许复用 116 道确定性回退题。
 3. 邓誉华完成 validator 修复、陈星洁确认前端过滤后，再合并形成统一验收基线。

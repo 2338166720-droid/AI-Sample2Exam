@@ -1,4 +1,5 @@
 import csv
+import hashlib
 import json
 from collections import Counter
 from pathlib import Path
@@ -7,6 +8,7 @@ from typing import Any
 
 ROOT = Path("data/frozen/408/question_bank_v3")
 REPORT_DIR = Path("docs/integration/hjy-week4/pre_flight")
+SUMMARY_FILE = ROOT / "408_generation_metrics_v3_summary.json"
 
 REQUIRED_JSONL_FIELD_GROUPS = (
     ("question_id",),
@@ -53,6 +55,14 @@ def load_jsonl(path: Path) -> list[dict[str, Any]]:
 
 def record_id(record: dict[str, Any]) -> str:
     return str(record.get("question_id") or record.get("id") or "")
+
+
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def missing_fields(
@@ -109,6 +119,14 @@ def audit() -> dict[str, Any]:
 
     compatible = json.loads(compatible_path.read_text(encoding="utf-8"))
     compatible_ids = [str(record.get("question_id") or "") for record in compatible]
+    compatible_by_id = {
+        str(record.get("question_id") or ""): record for record in compatible
+    }
+    summary = (
+        json.loads(SUMMARY_FILE.read_text(encoding="utf-8-sig"))
+        if SUMMARY_FILE.exists()
+        else {}
+    )
 
     missing_jsonl = missing_fields(bank, REQUIRED_JSONL_FIELD_GROUPS)
     structural = structural_issues(bank)
@@ -121,6 +139,13 @@ def audit() -> dict[str, Any]:
     subject_counts = Counter(str(record.get("subject") or "unknown") for record in bank)
     source_counts = Counter(str(record.get("source_type") or "unknown") for record in bank)
     type_counts = Counter(str(record.get("question_type") or "unknown") for record in bank)
+    difficulty_counts = Counter(
+        str(record.get("difficulty_level") or "unlabeled") for record in bank
+    )
+    bloom_counts = Counter(
+        str(record.get("bloom_level") or "unlabeled") for record in bank
+    )
+    answer_counts = Counter(str(record.get("answer") or "unlabeled") for record in bank)
 
     checks = {
         "bank_exists": bank_path.exists(),
@@ -143,10 +168,61 @@ def audit() -> dict[str, Any]:
         "no_structural_issues": not structural,
         "no_missing_required_mc_fields": not missing_compatible,
         "compatible_single_choice": all(record.get("question_type") == "single_choice" for record in compatible),
+        "summary_exists": bool(summary),
+        "summary_baseline_version_v3_3": (
+            summary.get("baseline_version") == "v3.3_unified_baseline"
+        ),
+        "summary_total_matches_bank": summary.get("total_questions") == len(bank),
+        "summary_available_matches_bank": (
+            summary.get("available_questions") == len(bank) - len(placeholder_ids)
+        ),
+        "summary_placeholder_matches_bank": (
+            summary.get("placeholder_count") == len(placeholder_ids)
+        ),
+        "summary_source_hash_matches_bank": (
+            summary.get("source_dataset_sha256") == file_sha256(bank_path)
+        ),
+        "summary_difficulty_matches_bank": (
+            summary.get("difficulty_distribution")
+            == {key: difficulty_counts[key] for key in sorted(difficulty_counts)}
+        ),
+        "summary_bloom_matches_bank": (
+            summary.get("bloom_distribution")
+            == {key: bloom_counts[key] for key in sorted(bloom_counts)}
+        ),
+        "summary_source_matches_bank": (
+            summary.get("source_type_distribution")
+            == {key: source_counts[key] for key in sorted(source_counts)}
+        ),
+        "summary_answer_matches_bank": (
+            summary.get("answer_distribution")
+            == {key: answer_counts[key] for key in sorted(answer_counts)}
+        ),
+        "summary_question_type_matches_bank": (
+            summary.get("question_type_distribution")
+            == {key: type_counts[key] for key in sorted(type_counts)}
+        ),
+        "bank_all_single_choice": all(
+            record.get("question_type") == "single_choice" for record in bank
+        ),
+        "bank_all_difficulty_labeled": all(
+            record.get("difficulty_level") in {"easy", "medium", "hard"}
+            for record in bank
+        ),
+        "bank_all_bloom_labeled": all(
+            record.get("bloom_level")
+            in {"remember", "understand", "apply", "analyze", "evaluate", "create"}
+            for record in bank
+        ),
+        "compatible_placeholder_flags_match_bank": all(
+            bool(compatible_by_id.get(record_id(record), {}).get("is_placeholder"))
+            == bool(record.get("is_placeholder"))
+            for record in bank
+        ),
     }
 
     result = {
-        "generated_at": "2026-12-10",
+        "generated_at": "2026-12-11",
         "scope": "HJY independent data baseline audit",
         "files": {
             "bank": str(bank_path),
@@ -171,6 +247,9 @@ def audit() -> dict[str, Any]:
             "subject_counts": dict(sorted(subject_counts.items())),
             "source_type_counts": dict(sorted(source_counts.items())),
             "question_type_counts": dict(sorted(type_counts.items())),
+            "difficulty_counts": dict(sorted(difficulty_counts.items())),
+            "bloom_counts": dict(sorted(bloom_counts.items())),
+            "summary_baseline_version": summary.get("baseline_version"),
         },
     }
     return result
@@ -183,7 +262,7 @@ def render_markdown(result: dict[str, Any]) -> str:
     lines = [
         "# HJY 独立数据基线审计 v1",
         "",
-        "审计日期：2026-12-10",
+        "审计日期：2026-12-11",
         "",
         "范围：`data/frozen/408/question_bank_v3/`",
         "",

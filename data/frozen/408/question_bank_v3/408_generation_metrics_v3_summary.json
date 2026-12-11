@@ -1,16 +1,19 @@
 {
-  "version": "v3",
+  "baseline_version": "v3.3_unified_baseline",
+  "version": "v3.3",
   "panel": "题库质量指标面板",
   "source_dataset": "data/frozen/408/question_bank_v3/408_question_bank_v3.jsonl",
+  "source_dataset_sha256": "9f24d56f40bc2b0478c8cd5fea525892b26b69902aab5f04d3a511fa8c677201",
   "total_questions": 300,
+  "available_questions": 184,
+  "placeholder_count": 116,
   "validation_pass_rate": 1.0,
   "generation_request_success_rate": 1.0,
   "knowledge_point_coverage": 110,
   "difficulty_distribution": {
-    "easy": 57,
-    "medium": 93,
-    "hard": 50,
-    "unlabeled": 100
+    "easy": 87,
+    "medium": 135,
+    "hard": 78
   },
   "subject_distribution": {
     "操作系统": 75,
@@ -19,10 +22,10 @@
     "计算机网络": 75
   },
   "bloom_distribution": {
-    "understand": 54,
-    "apply": 130,
-    "analyze": 16,
-    "unlabeled": 100
+    "remember": 4,
+    "understand": 90,
+    "apply": 166,
+    "analyze": 40
   },
   "answer_distribution": {
     "A": 148,
@@ -36,10 +39,11 @@
     "seed": 100
   },
   "question_type_distribution": {
-    "single_choice": 200,
-    "单选题": 100
+    "single_choice": 300
   },
-  "avg_analysis_length": 160.83,
+  "warning_count": 0,
+  "notice_count": 0,
+  "avg_analysis_length": 160.82,
   "min_analysis_length": 34,
   "max_analysis_length": 794,
   "knowledge_point_counts": [

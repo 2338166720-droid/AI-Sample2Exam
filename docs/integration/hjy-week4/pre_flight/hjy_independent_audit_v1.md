@@ -1,6 +1,6 @@
 # HJY 独立数据基线审计 v1
 
-审计日期：2026-12-10
+审计日期：2026-12-11
 
 范围：`data/frozen/408/question_bank_v3/`
 
@@ -30,6 +30,21 @@
 | no_structural_issues | 通过 |
 | no_missing_required_mc_fields | 通过 |
 | compatible_single_choice | 通过 |
+| summary_exists | 通过 |
+| summary_baseline_version_v3_3 | 通过 |
+| summary_total_matches_bank | 通过 |
+| summary_available_matches_bank | 通过 |
+| summary_placeholder_matches_bank | 通过 |
+| summary_source_hash_matches_bank | 通过 |
+| summary_difficulty_matches_bank | 通过 |
+| summary_bloom_matches_bank | 通过 |
+| summary_source_matches_bank | 通过 |
+| summary_answer_matches_bank | 通过 |
+| summary_question_type_matches_bank | 通过 |
+| bank_all_single_choice | 通过 |
+| bank_all_difficulty_labeled | 通过 |
+| bank_all_bloom_labeled | 通过 |
+| compatible_placeholder_flags_match_bank | 通过 |
 
 ## 基础指标
 
@@ -67,8 +82,7 @@
 
 | question_type | 数量 |
 | --- | ---: |
-| single_choice | 200 |
-| 单选题 | 100 |
+| single_choice | 300 |
 
 ## 不进入本报告判定的事项
 
