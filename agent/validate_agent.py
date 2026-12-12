@@ -12,6 +12,8 @@ import re
 from datetime import datetime
 from typing import Any, Dict, List
 
+import os
+
 from agent.base import BaseAgent
 from core.api_models import ValidateCodeRequest, ValidateQuestionRequest
 from core.code_executor import CodeExecutor
@@ -43,6 +45,14 @@ class ValidateAgent(BaseAgent):
     agent_name = "validate_agent"
     # 单次验证超时（含整库语义查重），防止异常题库导致卡死
     DEFAULT_TIMEOUT = 60.0
+    # HJY 复核完 96 个 draft 标签后，把环境变量设为 true 即可将 draft 标签升级为
+    # hard fail（knowledge_mismatch）；默认 false，保持 warning/notice 口径。
+    DRAFT_TAG_AS_HARD_FAIL = os.getenv("TAG_DRAFT_AS_FAILURE", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
 
     # 失败分类键（6 大类标准标签，供 fail_categories 统计与日志使用）
     CATEGORY_SCHEMA = "schema_error"
@@ -147,13 +157,14 @@ class ValidateAgent(BaseAgent):
             cache_key = make_cache_key(
                 "validate_question",
                 mode,
+                # 口径开关参与缓存键，避免标签升级后仍命中旧口径结果
+                self.DRAFT_TAG_AS_HARD_FAIL,
                 self._question_fingerprint(question),
                 self._pool_fingerprint(question_pool),
             )
             hit, cached = result_cache.get(cache_key)
             if hit:
                 logger.info(f"[{self.agent_name}] 缓存命中：题目={qid}")
-                cached.validate_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                 return cached
 
         fail_reasons: List[str] = []
@@ -253,10 +264,11 @@ class ValidateAgent(BaseAgent):
             add_failure(self.CATEGORY_KNOWLEDGE, tag_exists_reason)
         tag_draft_reason = QuestionValidator.check_misconception_tag_informativeness(question)
         if tag_draft_reason:
-            # 冻结题库审计中，回退模板题/占位题使用的 draft 标签属于已知基线问题
-            # （HJY 已确认这批题不可用于展示、前端默认过滤），降级为 notice，
-            # 保留信息但不计入 warning；真实生成题仍按 warning 处理。
-            if mode == "frozen_bank_audit" and self._is_known_placeholder(question):
+            # 标签复核完成后可通过 TAG_DRAFT_AS_FAILURE=true 升级为 hard fail；
+            # 复核前保持 warning/notice，避免把已知 draft 标签直接判 invalid。
+            if self.DRAFT_TAG_AS_HARD_FAIL:
+                add_failure(self.CATEGORY_KNOWLEDGE, tag_draft_reason)
+            elif mode == "frozen_bank_audit" and self._is_known_placeholder(question):
                 notices.append(tag_draft_reason)
             else:
                 add_warning(tag_draft_reason)

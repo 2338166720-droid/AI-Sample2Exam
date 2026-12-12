@@ -28,6 +28,14 @@ class OptionView(BaseModel):
     formula_normalized: Optional[bool] = None
 
 
+class QuestionImageView(BaseModel):
+    path: str
+    url: str
+    usage: Literal["stem", "option", "explanation", "shared_context", "other"]
+    media_type: str
+    available: bool
+
+
 class QuestionListItem(BaseModel):
     question_id: str
     year: int
@@ -42,6 +50,12 @@ class QuestionListItem(BaseModel):
     bloom_level: Optional[str] = None
     difficulty_source: Optional[str] = None
     bloom_level_source: Optional[str] = None
+    primary_kp_id: Optional[str] = None
+    primary_kp_name: Optional[str] = None
+    source_type: Optional[str] = None
+    generation_status: Optional[str] = None
+    validation_status: Optional[str] = None
+    is_placeholder: bool = False
     misconception_tags: List[MisconceptionTagView] = Field(default_factory=list)
     seed_priority: Optional[str] = None
     review_status: str
@@ -58,7 +72,9 @@ class QuestionDetail(QuestionListItem):
     answer: str
     explanation_text: str
     images: List[str] = Field(default_factory=list)
+    image_resources: List[QuestionImageView] = Field(default_factory=list)
     shared_context_id: str = ""
+    generation_trace: Optional[Dict[str, Any]] = None
 
 
 class QuestionPageData(BaseModel):
@@ -75,6 +91,7 @@ class QuestionFacets(BaseModel):
     question_types: Dict[str, int]
     years: Dict[str, int]
     review_statuses: Dict[str, int]
+    validation_statuses: Dict[str, int] = Field(default_factory=dict)
     knowledge_points: List[KnowledgePointView]
     misconception_tags: List[MisconceptionTagView] = Field(default_factory=list)
 
@@ -100,6 +117,7 @@ class GenerationConstraints(BaseModel):
     year_to: int = Field(default=2025, ge=2009, le=2026)
     count: int = Field(default=5, ge=1, le=20)
     include_blind_test: bool = False
+    include_fallback: bool = False
     seed: Optional[int] = None
 
     @model_validator(mode="after")
@@ -168,7 +186,11 @@ class ComposeParameters(BaseModel):
     )
     time_limit: int = Field(default=180, ge=10, le=600)
     include_blind_test: bool = False
+    include_fallback: bool = False
     personalization_weights: Dict[str, float] = Field(default_factory=dict)
+    only_approved: bool = False
+    question_pool_ids: List[str] = Field(default_factory=list)
+    use_irt_calibration: bool = True
     seed: Optional[int] = None
 
     @model_validator(mode="after")
@@ -205,6 +227,10 @@ class ComposeResult(BaseModel):
     actual_type_distribution: Dict[str, int]
     knowledge_coverage: List[str]
     coverage_rate: float
+    personalization_weights: Dict[str, float] = Field(default_factory=dict)
+    pool_restriction: Optional[str] = None
+    irt_difficulty_distribution: Dict[str, int] = Field(default_factory=dict)
+    calibration_methods: List[str] = Field(default_factory=list)
     constraint_report: List[ConstraintCheck]
     notes: List[str]
     created_at: str
@@ -226,6 +252,49 @@ class ExportReservation(BaseModel):
     include_rubric: bool
     accepted_formats: List[str]
     message: str
+
+
+class ExportArtifact(BaseModel):
+    export_id: str
+    paper_id: str
+    format: Literal["docx", "json"]
+    filename: str
+    media_type: str
+    size_bytes: int
+    created_at: str
+
+
+class BlindReviewCreateRequest(BaseModel):
+    paper_id: str
+    reviewer_alias: str = Field(min_length=1, max_length=80)
+    familiarity: Literal["very_familiar", "familiar", "general", "limited"] = "general"
+    structure_similarity: int = Field(ge=1, le=5)
+    clarity: int = Field(ge=1, le=5)
+    difficulty_fit: int = Field(ge=1, le=5)
+    item_quality: int = Field(ge=1, le=5)
+    overall_acceptance: int = Field(ge=1, le=5)
+    recommendation: Literal["accept", "revise", "reject"]
+    comment: Optional[str] = Field(default=None, max_length=2000)
+
+
+class BlindReviewRecord(BlindReviewCreateRequest):
+    review_id: str
+    created_at: str
+
+
+class BlindReviewSummaryData(BaseModel):
+    total: int
+    recommendation_distribution: Dict[str, int] = Field(default_factory=dict)
+    mean_structure_similarity: Optional[float] = None
+    mean_clarity: Optional[float] = None
+    mean_difficulty_fit: Optional[float] = None
+    mean_item_quality: Optional[float] = None
+    mean_overall_acceptance: Optional[float] = None
+
+
+class CachePrewarmRequest(BaseModel):
+    paper_id: Optional[str] = None
+    limit: int = Field(default=10, ge=1, le=30)
 
 
 class BlueprintListItem(BaseModel):
@@ -255,3 +324,69 @@ class RagSearchData(BaseModel):
     query: str
     mode: str
     results: List[RagSearchResult]
+
+
+class PersonalizedPracticeRequest(BaseModel):
+    student_id: str = Field(default="demo-student", max_length=80)
+    paper_title: str = "408 薄弱知识点个性化练习"
+    question_count: int = Field(default=10, ge=1, le=30)
+    total_score: int = Field(default=20, ge=1, le=100)
+    time_limit: int = Field(default=30, ge=5, le=120)
+    weak_knowledge_weights: Dict[str, float] = Field(default_factory=dict)
+    subject: Optional[str] = None
+    only_approved: bool = False
+    include_blind_test: bool = False
+    include_fallback: bool = False
+    seed: Optional[int] = None
+
+
+class MetricsDashboardData(BaseModel):
+    question_total: int
+    seed_question_total: int
+    misconception_tag_total: int
+    blueprint_total: int
+    pending_review_total: int
+    reviewed_total: int
+    approval_rate: Optional[float] = None
+    validation_run_total: int
+    validation_pass_rate: Optional[float] = None
+    generation_job_total: int
+    composed_paper_total: int
+    image_gap_total: int
+    quality_report_total: int = 0
+    quality_status_distribution: Dict[str, int] = Field(default_factory=dict)
+    mean_combined_confidence: Optional[float] = None
+    fail_category_distribution: Dict[str, int] = Field(default_factory=dict)
+    warning_count: int = 0
+    notice_count: int = 0
+    placeholder_count: int = 0
+    export_total: int = 0
+    blind_review_total: int = 0
+    blind_review_summary: Optional[BlindReviewSummaryData] = None
+    latest_paper: Optional[Dict[str, Any]] = None
+
+
+class QuestionBankMetricsData(BaseModel):
+    version: str
+    source_dataset: str
+    total_questions: int
+    generated_questions: int
+    seed_questions: int
+    validation_pass_rate: float
+    generation_request_success_rate: float
+    knowledge_point_coverage: int
+    difficulty_distribution: Dict[str, int]
+    subject_distribution: Dict[str, int]
+    bloom_distribution: Dict[str, int]
+    answer_distribution: Dict[str, int]
+    source_distribution: Dict[str, int]
+    unclassified_counts: Dict[str, int]
+    avg_analysis_length: float
+    min_analysis_length: int
+    max_analysis_length: int
+    source_type_distribution: Dict[str, int] = Field(default_factory=dict)
+    question_type_distribution: Dict[str, int] = Field(default_factory=dict)
+    knowledge_point_counts: List[Dict[str, Any]] = Field(default_factory=list)
+    warning_count: int = 0
+    notice_count: int = 0
+    placeholder_count: int = 0

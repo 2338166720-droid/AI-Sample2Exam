@@ -21,9 +21,67 @@ def test_health_and_dataset_counts():
     assert response.status_code == 200
     payload = response.json()
     assert payload["success"] is True
-    assert payload["data"]["dataset_questions"] == 846
-    assert payload["data"]["blind_test_total"] == 47
-    assert payload["data"]["image_gap_total"] > 0
+    assert payload["data"]["dataset_questions"] == 300
+    assert payload["data"]["blind_test_total"] == 0
+    assert payload["data"]["image_gap_total"] == 0
+
+
+def test_question_bank_default_184_and_fallback_filters():
+    default = client.get("/api/questions", params={"page": 1, "page_size": 1}).json()["data"]
+    assert default["total"] == 184
+    full = client.get(
+        "/api/questions", params={"page": 1, "page_size": 1, "include_fallback": "true"}
+    ).json()["data"]
+    assert full["total"] == 300
+    placeholders = client.get(
+        "/api/questions", params={"page": 1, "page_size": 20, "is_placeholder": "true"}
+    ).json()["data"]
+    assert placeholders["total"] == 116
+    assert all(item["is_placeholder"] is True for item in placeholders["items"])
+
+
+def test_seed_questions_keep_unlabeled_difficulty_and_bloom():
+    page = client.get(
+        "/api/questions", params={"page": 1, "page_size": 100, "search": "408-"}
+    ).json()["data"]
+    seeds = [item for item in page["items"] if item["source_type"] == "seed"]
+    assert seeds
+    assert all(item["difficulty"] is None for item in seeds)
+    assert all(item["bloom_level"] is None for item in seeds)
+
+
+def test_generated_question_bank_filters():
+    default = client.get(
+        "/api/generated-questions", params={"page": 1, "page_size": 1}
+    ).json()["data"]
+    assert default["total"] == 184
+    full = client.get(
+        "/api/generated-questions",
+        params={"page": 1, "page_size": 1, "include_fallback": "true"},
+    ).json()["data"]
+    assert full["total"] == 300
+    fallback = client.get(
+        "/api/generated-questions",
+        params={
+            "page": 1,
+            "page_size": 20,
+            "source_type": "kg_rag_deterministic_fallback",
+        },
+    ).json()["data"]
+    assert fallback["total"] == 116
+    assert all(item["is_placeholder"] is True for item in fallback["items"])
+
+
+def test_experiment_metrics_and_question_summary():
+    metrics = client.get("/api/metrics/experiment").json()["data"]
+    assert metrics["overall"]["total"] == 300
+    assert metrics["overall"]["passed"] == 300
+    assert metrics["overall"]["pass_rate"] == 1.0
+    summary = client.get("/api/metrics/questions/summary").json()["data"]
+    assert summary["total_questions"] == 300
+    assert summary["seed_questions"] == 100
+    assert summary["generated_questions"] == 200
+
 
 
 def test_question_list_hides_answers_and_supports_filters():

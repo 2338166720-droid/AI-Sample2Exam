@@ -23,7 +23,7 @@ import json
 import re
 import sys
 import time
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -44,6 +44,7 @@ from core.schemas import (
     QuestionType,
     ValidationReport,
 )
+from core.validator import QuestionValidator
 from utils.logger import logger, new_request_id, request_context
 
 # 内部题型 → MCQuestion 题型
@@ -333,6 +334,41 @@ def _notice_distribution(reports: List[ValidationReport]) -> Dict[str, int]:
     return dict(counter.most_common())
 
 
+def _batch_duplicate_audit(
+    questions: List[MCQuestion], threshold: float = 0.8, max_samples: int = 10
+) -> Dict[str, Dict[str, Any]]:
+    """同源批内查重（补充审计）。
+
+    ``frozen_bank_audit`` 会排除同源题目，因此验证报告里的 semantic_duplicate=0
+    只代表跨来源无重复。本函数按 source_type 分组，对同源题目做字符二元组相似度
+    审计，补充说明批内重复情况。
+    """
+    groups: Dict[str, List[MCQuestion]] = defaultdict(list)
+    for question in questions:
+        groups[question.source_type or "unknown"].append(question)
+
+    result: Dict[str, Dict[str, Any]] = {}
+    for source, items in groups.items():
+        grams = [QuestionValidator._char_bigrams(q.stem) for q in items]
+        pairs: List[Tuple[float, str, str]] = []
+        for i in range(len(items)):
+            for j in range(i + 1, len(items)):
+                inter = len(grams[i] & grams[j])
+                if not inter:
+                    continue
+                sim = 2 * inter / (len(grams[i]) + len(grams[j]))
+                if sim >= threshold:
+                    pairs.append((round(sim, 3), items[i].question_id, items[j].question_id))
+        pairs.sort(reverse=True)
+        result[source] = {
+            "count": len(items),
+            "duplicate_pairs": len(pairs),
+            "max_similarity": pairs[0][0] if pairs else 0.0,
+            "samples": pairs[:max_samples],
+        }
+    return result
+
+
 def _discrimination_section(
     metrics: Dict[str, Any], params: List[DifficultyParams], calibration_summary: Dict[str, Any]
 ) -> List[str]:
@@ -358,6 +394,35 @@ def _discrimination_section(
                 f"- 预测正确率均值：{sum(accuracies) / len(accuracies):.4f}",
             ]
         )
+    lines.append("")
+    return lines
+
+
+def _batch_duplicate_section(questions: List[MCQuestion]) -> List[str]:
+    audit = _batch_duplicate_audit(questions)
+    lines = [
+        "## 同源批内查重（补充审计）",
+        "",
+        "> `frozen_bank_audit` 会排除同源题目，验证报告的 `semantic_duplicate=0` "
+        "只代表跨来源无重复；本表按来源单独检查批内重复（字符二元组相似度阈值 0.8）。",
+        "",
+        "| 来源 | 题数 | ≥0.8 重复对 | 最大相似度 |",
+        "| --- | ---: | ---: | ---: |",
+    ]
+    for source, item in sorted(audit.items(), key=lambda pair: -pair[1]["duplicate_pairs"]):
+        lines.append(
+            f"| {source} | {item['count']} | {item['duplicate_pairs']} | "
+            f"{item['max_similarity']} |"
+        )
+    samples = [
+        (source, sample)
+        for source, item in audit.items()
+        for sample in item["samples"]
+    ]
+    if samples:
+        lines.extend(["", "典型重复对："])
+        for source, (similarity, first, second) in samples[:10]:
+            lines.append(f"- [{source}] {first} ↔ {second}（相似度 {similarity}）")
     lines.append("")
     return lines
 
@@ -423,7 +488,8 @@ def _render_report(
         f"- 已标记占位题：{placeholder_count} 题（is_placeholder=true，前端默认过滤）",
         f"- 全量耗时：{elapsed:.2f}s",
         "",
-        "> 说明：100 道种子题原始数据未提供难度字段，按 medium 处理并参与校准；"
+        "> 说明：难度分布按题库 difficulty_level（1–5 映射 easy/medium/hard）统计；"
+        "100 道种子题在接口/前端仍按 `unlabeled` 展示。"
         "区分度统计仅覆盖验证通过且校准成功的题目。",
         "",
     ]
@@ -444,6 +510,7 @@ def _render_report(
     inserted = _discrimination_section(metrics, calibrated_params, calibration_summary)
     inserted += [""] + _warning_section(reports)
     inserted += [""] + _notice_section(reports)
+    inserted += [""] + _batch_duplicate_section(questions)
     if marker in body:
         before, after = body.split(marker, 1)
         body = before + "\n".join(inserted) + "\n" + marker + after

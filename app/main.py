@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sys
 import uuid
 from pathlib import Path
@@ -15,6 +16,8 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.append(str(ROOT_DIR))
 
 from app.question_bank import question_bank, utc_now
+from app.question_metrics import question_metrics
+from app.generated_question_bank import generated_question_bank
 from app.blueprint_service import blueprint_service
 from app.rag_service import rag_search
 from app.runtime_store import RuntimeStore
@@ -34,7 +37,8 @@ from core.api_models import (
     ValidateQuestionResponse,
 )
 from core.quality_pipeline import QualityPipeline
-from core.schemas import QuestionType
+from core.metrics import ExperimentMetrics
+from core.schemas import MCQuestion, QuestionType, ValidationReport
 from core.week2_models import (
     ComposeParameters,
     ExportRequest,
@@ -148,7 +152,13 @@ def agent_response(response_model, resp):
 @app.get("/health", response_model=BaseResponse, summary="服务健康检查")
 def health_check():
     decisions = store.latest_decisions()
-    _, total, stats = question_bank.list_questions(page=1, page_size=1, decisions=decisions)
+    _, _, stats = question_bank.list_questions(
+        page=1,
+        page_size=1,
+        decisions=decisions,
+        include_fallback=True,
+    )
+    total = len(question_bank.records)
     return ok(
         {
             "status": "running",
@@ -212,6 +222,10 @@ def list_questions(
     knowledge_point: Optional[str] = None,
     search: Optional[str] = None,
     review_status: Optional[str] = None,
+    validation_status: Optional[str] = None,
+    include_fallback: bool = False,
+    source_type: Optional[str] = None,
+    is_placeholder: Optional[bool] = None,
     has_images: Optional[bool] = None,
     difficulty: Optional[str] = None,
     sort: str = Query(default="year_desc", pattern="^(year|subject|review)_(asc|desc)$"),
@@ -227,6 +241,10 @@ def list_questions(
         knowledge_point=knowledge_point,
         search=search,
         review_status=review_status,
+        validation_status=validation_status,
+        include_fallback=include_fallback,
+        source_type=source_type,
+        is_placeholder=is_placeholder,
         has_images=has_images,
         difficulty=difficulty,
         sort=sort,
@@ -246,6 +264,59 @@ def list_questions(
 @app.get("/api/questions/facets", response_model=BaseResponse, summary="题目筛选项与统计")
 def question_facets():
     return ok(dump_model(question_bank.facets(store.latest_decisions())))
+
+
+# ========== 第四周：300 题生成题库专用接口 ==========
+@app.get(
+    "/api/generated-questions",
+    response_model=BaseResponse,
+    summary="分页查询第四周冻结生成题库",
+)
+def list_generated_questions(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    subject: Optional[str] = None,
+    question_type: Optional[str] = None,
+    validation_status: Optional[str] = None,
+    source_type: Optional[str] = None,
+    search: Optional[str] = None,
+    include_fallback: bool = False,
+    is_placeholder: Optional[bool] = None,
+):
+    return ok(
+        generated_question_bank.list(
+            page=page,
+            page_size=page_size,
+            subject=subject,
+            question_type=question_type,
+            validation_status=validation_status,
+            source_type=source_type,
+            search=search,
+            include_fallback=include_fallback,
+            is_placeholder=is_placeholder,
+        )
+    )
+
+
+@app.get(
+    "/api/generated-questions/facets",
+    response_model=BaseResponse,
+    summary="查询生成题库筛选项",
+)
+def generated_question_facets():
+    return ok(generated_question_bank.facets())
+
+
+@app.get(
+    "/api/generated-questions/{question_id}",
+    response_model=BaseResponse,
+    summary="查询生成题库题目详情",
+)
+def generated_question_detail(question_id: str):
+    item = generated_question_bank.get(question_id)
+    if not item:
+        return fail("题目不存在")
+    return ok(item)
 
 
 @app.get("/api/blueprints", response_model=BaseResponse, summary="查询官方试卷蓝图")
@@ -546,6 +617,78 @@ def batch_quality_report(req: BatchQualityReportRequest):
     except Exception as exc:
         logger.exception(f"[batch_quality_report] 处理失败: {exc}")
         return fail(str(exc))
+
+
+# ========== 第四周：实验指标接口 ==========
+def _generated_row_to_objects(row: dict):
+    """把生成题库 CSV 行转换为 ExperimentMetrics 需要的 MCQuestion + ValidationReport。"""
+    try:
+        options_list = json.loads(row.get("options") or "[]")
+    except (TypeError, ValueError):
+        options_list = []
+    options = {
+        str(item.get("label")): str(item.get("text") or "")
+        for item in options_list
+        if isinstance(item, dict) and item.get("label")
+    }
+    if not options:
+        return None, None
+    valid = row.get("validation_status") == "passed"
+    question = MCQuestion(
+        question_id=row.get("question_id") or "temp",
+        question_type=QuestionType.SINGLE_CHOICE,
+        stem=row.get("stem") or "",
+        options=options,
+        answer=row.get("answer") or "",
+        knowledge_point=row.get("primary_kp_name") or "未标注知识点",
+        difficulty=row.get("difficulty_level") or "medium",
+        bloom_level=row.get("bloom_level") or "understand",
+        analysis=row.get("analysis") or None,
+        primary_kp_id=row.get("primary_kp_id") or "",
+        misconception_tag=row.get("misconception_tag") or None,
+        misconception_tag_id=row.get("misconception_tag_id") or None,
+        subject=row.get("subject") or "",
+        source_type=row.get("source_type") or "ai_generated",
+        is_placeholder=bool(row.get("is_placeholder")),
+    )
+    report = ValidationReport(
+        question_id=question.question_id,
+        is_valid=valid,
+        schema_valid=valid,
+        answer_unique=valid,
+        semantic_duplicate=True,
+        knowledge_match=valid,
+        fail_reasons=[] if valid else ["生成题库记录 validation_status != passed"],
+        confidence_score=1.0 if valid else 0.0,
+        fail_categories={} if valid else {"schema_error": 1},
+        validation_status="valid" if valid else "invalid",
+    )
+    return question, report
+
+
+@app.get(
+    "/api/metrics/experiment",
+    response_model=BaseResponse,
+    summary="按 ExperimentMetrics 口径输出批量实验指标",
+)
+def experiment_metrics():
+    questions = []
+    reports = []
+    for row in generated_question_bank.records:
+        question, report = _generated_row_to_objects(row)
+        if question is not None:
+            questions.append(question)
+            reports.append(report)
+    return ok(ExperimentMetrics.calculate_batch_metrics(questions, reports))
+
+
+@app.get(
+    "/api/metrics/questions/summary",
+    response_model=BaseResponse,
+    summary="300 题生成题库质量指标",
+)
+def generated_question_summary():
+    return ok(dump_model(question_metrics.summary()))
 
 
 WEB_DIR = ROOT_DIR / "frontend" / "web"

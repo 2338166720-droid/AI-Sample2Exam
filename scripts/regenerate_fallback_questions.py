@@ -80,16 +80,41 @@ WRONG_TEMPLATES = (
 SUBJECT_FALLBACK = "本学科"
 
 SYSTEM_PROMPT = (
-    "你是408命题专家。必须输出四个选项的唯一答案单选题；必须绑定指定误解标签；"
-    "每个干扰项都要能对应一种真实错误；解析必须逐项说明错误原因，不得使用模板套话。"
-    "整批生成必须满足：正确答案在 A/B/C/D 四个位置上接近均匀分布；"
-    "同一批题目之间不得重复或近义改写，题干相似度过高时必须重新生成。"
+    "你是408命题专家。输出严格符合给定 JSON 结构的唯一答案单选题。"
+    "硬性要求："
+    "1) 必须输出 A/B/C/D 四个选项，答案唯一且落在 A/B/C/D；"
+    "2) 必须绑定给定的知识点与误解标签，不得虚构 ID；"
+    "3) 每个干扰项都要对应一种真实可发生的错误，解析必须逐项说明 A/B/C/D 的正误原因，"
+    "不得使用『核心条件与边界』『按规则逐步核对』等模板套话；"
+    "4) 不得依赖图片，题干与解析不得出现 上图/下图/如图/配图 等引用；"
+    "5) 不得复用或近义改写已生成题干；"
+    "6) 正确答案尽量放在指定位置。"
+    "整批生成必须满足：正确答案在 A/B/C/D 上接近均匀分布；同批题目不得重复或近义改写。"
+    "只输出 JSON 对象，不要输出 Markdown 代码块或额外解释。"
 )
 USER_TEMPLATE = (
-    "课程={subject}\n目标知识点={kp_name}（{kp_id}）\nBloom={bloom_level}\n"
-    "题型=single_choice\n误解标签={tag_name}（{tag_id}）\n"
-    "整批答案位置规划={answer_plan}\n已生成题干摘要={generated_stems}\n"
-    "批内相似度阈值={threshold}\n请输出 JSON 对象数组，不要输出 Markdown 代码块。"
+    "课程={subject}\n"
+    "目标知识点={kp_name}（{kp_id}）\n"
+    "Bloom={bloom_level}\n"
+    "难度={difficulty_level}\n"
+    "题型=single_choice\n"
+    "误解标签={tag_name}（{tag_id}）\n"
+    "本题正确答案位置={answer_target}\n"
+    "整批答案位置规划={answer_plan}\n"
+    "已生成题干（禁止复用或近义改写）={generated_stems}\n"
+    "批内相似度阈值={threshold}\n"
+    "\n"
+    "请只输出一个 JSON 对象，字段如下：\n"
+    "{{\n"
+    '  "stem": "题干，明确给出可解条件",\n'
+    '  "options": [{{"label":"A","text":"..."}},{{"label":"B","text":"..."}},'
+    '{{"label":"C","text":"..."}},{{"label":"D","text":"..."}}],\n'
+    '  "answer": "{answer_target}",\n'
+    '  "analysis": "逐项说明 A/B/C/D 的正误原因",\n'
+    '  "difficulty": {difficulty_value},\n'
+    '  "misconception_tag_id": "{tag_id}",\n'
+    '  "misconception_tag": "{tag_name}"\n'
+    "}}"
 )
 
 
@@ -296,15 +321,25 @@ def build_candidate(
 
 
 # ---------- LLM 生成（可选） ----------
-def build_llm_prompt(source: Dict[str, Any], generated_stems: List[str]) -> Dict[str, str]:
+def build_llm_prompt(
+    source: Dict[str, Any], generated_stems: List[str], answer_target: str = "A"
+) -> Dict[str, str]:
     tag = _plain_text(source.get("misconception_tag")) or _plain_text(source.get("misconception_tag_id"))
+    difficulty_raw = source.get("difficulty_level") or source.get("difficulty") or 3
+    difficulty_level = _plain_text(difficulty_raw).lower()
+    difficulty_value = source.get("difficulty")
+    if not isinstance(difficulty_value, int):
+        difficulty_value = {"easy": 2, "medium": 3, "hard": 4}.get(difficulty_level, 3)
     user = USER_TEMPLATE.format(
         subject=_subject(source),
         kp_name=_kp_name(source),
         kp_id=_kp_id(source),
         bloom_level=_plain_text(source.get("bloom_level")) or "understand",
+        difficulty_level=difficulty_level or "medium",
+        difficulty_value=difficulty_value,
         tag_name=tag,
         tag_id=_plain_text(source.get("misconception_tag_id")),
+        answer_target=answer_target,
         answer_plan="A/B/C/D 轮转，整批各约 25%",
         generated_stems=" | ".join(generated_stems[-20:]) or "无",
         threshold=DEDUP_THRESHOLD,
@@ -312,12 +347,14 @@ def build_llm_prompt(source: Dict[str, Any], generated_stems: List[str]) -> Dict
     return {"system": SYSTEM_PROMPT, "user": user}
 
 
-def generate_with_llm(source: Dict[str, Any], generated_stems: List[str]) -> Optional[Dict[str, Any]]:
+def generate_with_llm(
+    source: Dict[str, Any], generated_stems: List[str], answer_target: str = "A"
+) -> Optional[Dict[str, Any]]:
     try:
         from utils.llm_client import LLMClient
 
         client = LLMClient()
-        prompt = build_llm_prompt(source, generated_stems)
+        prompt = build_llm_prompt(source, generated_stems, answer_target)
         response = client.call(
             prompt=prompt["user"], system_prompt=prompt["system"], json_mode=True
         )
@@ -338,28 +375,42 @@ def generate_with_llm(source: Dict[str, Any], generated_stems: List[str]) -> Opt
         return None
 
 
-def normalize_llm_question(item: Dict[str, Any], source: Dict[str, Any], index: int) -> Dict[str, Any]:
+def normalize_llm_question(
+    item: Dict[str, Any], source: Dict[str, Any], index: int
+) -> Optional[Dict[str, Any]]:
+    """把 LLM 返回项规范化为候选记录；结构不合格时返回 None（回退离线模板）。"""
+    stem = str(item.get("stem") or "").strip()
+    options_raw = item.get("options")
+    options: Dict[str, str] = {}
+    if isinstance(options_raw, dict):
+        options = {str(k).strip().upper(): _plain_text(v) for k, v in options_raw.items()}
+    elif isinstance(options_raw, list):
+        for option in options_raw:
+            if isinstance(option, dict) and option.get("label"):
+                options[str(option["label"]).strip().upper()] = _plain_text(option.get("text", ""))
+    answer = str(item.get("answer") or "").strip().upper()
+    analysis = str(item.get("analysis") or "").strip()
+
+    # 结构不合格直接回退，避免把 LLM 题干与模板选项拼在一起
+    if (
+        not stem
+        or set(options) != {"A", "B", "C", "D"}
+        or any(not text for text in options.values())
+        or len(set(options.values())) != 4
+        or answer not in options
+        or not analysis
+    ):
+        logger.warning("[regen] LLM 返回结构不合格，回退离线模板")
+        return None
+
     record = build_candidate(
-        source,
-        str(item.get("stem") or "").strip(),
-        0.0,
-        index,
+        source, stem, 0.0, index,
         mode="llm_generated",
         template="llm",
     )
-    options_raw = item.get("options")
-    if isinstance(options_raw, list):
-        options = {}
-        for option in options_raw:
-            if isinstance(option, dict) and option.get("label"):
-                options[str(option["label"])] = str(option.get("text") or "").strip()
-        if len(options) == 4:
-            record["options"] = [{"label": k, "text": v} for k, v in options.items()]
-    answer = str(item.get("answer") or record["answer"]).strip().upper()
-    if answer in {option["label"] for option in record["options"]}:
-        record["answer"] = answer
-    if item.get("analysis"):
-        record["analysis"] = str(item["analysis"]).strip()
+    record["options"] = [{"label": k, "text": v} for k, v in options.items()]
+    record["answer"] = answer
+    record["analysis"] = analysis
     for field in ("difficulty", "misconception_tag_id", "misconception_tag"):
         if item.get(field):
             record[field] = item[field]
@@ -374,6 +425,7 @@ def regenerate(
     usable_records: List[Dict[str, Any]],
     use_llm: bool = False,
     threshold: float = DEDUP_THRESHOLD,
+    workers: int = 1,
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     pool = [(_bigrams(_plain_text(r.get("stem") or r.get("stem_text")))[0],
              _bigrams(_plain_text(r.get("stem") or r.get("stem_text")))[1],
@@ -383,23 +435,66 @@ def regenerate(
     scores: List[float] = []
     modes = Counter()
 
+    # LLM 生成：单题约 30~90s，支持并发缩短总耗时；并发模式下不带批内上下文，
+    # 由下方顺序查重兜底（重复项回退离线模板）。
+    llm_items: Dict[int, Optional[Dict[str, Any]]] = {}
+    if use_llm:
+        if workers > 1:
+            from concurrent.futures import ThreadPoolExecutor, as_completed
+
+            def _task(pair):
+                idx, src = pair
+                return idx, generate_with_llm(src, [], "ABCD"[idx % 4])
+
+            with ThreadPoolExecutor(max_workers=workers) as executor:
+                futures = [
+                    executor.submit(_task, (idx, src))
+                    for idx, src in enumerate(fallback_records)
+                ]
+                done = 0
+                for future in as_completed(futures):
+                    try:
+                        idx, item = future.result()
+                        llm_items[idx] = item
+                    except Exception as exc:  # 单题异常不影响整批
+                        logger.warning(f"[regen] 并发 LLM 生成异常：{exc}")
+                    done += 1
+                    if done % 10 == 0:
+                        logger.info(f"[regen] LLM 生成进度 {done}/{len(fallback_records)}")
+        else:
+            for idx, src in enumerate(fallback_records):
+                llm_items[idx] = generate_with_llm(
+                    src, [row["stem"] for row in generated], "ABCD"[idx % 4]
+                )
+
     for index, source in enumerate(fallback_records):
         kp = _kp_name(source)
         mode = "offline_deterministic_v2"
         record = None
         if use_llm:
-            item = generate_with_llm(source, [row["stem"] for row in generated])
-            if item and str(item.get("stem") or "").strip():
+            item = llm_items.get(index)
+            if item:
                 record = normalize_llm_question(item, source, index)
-                mode = "llm_generated"
+                if record is not None:
+                    # 批内 + 184 池查重：超阈值则丢弃该条 LLM 结果，回退离线模板
+                    grams, length = _bigrams(record["stem"])
+                    best = 0.0
+                    for other_grams, other_len, _ in pool + existing:
+                        best = max(best, _dice(grams, length, other_grams, other_len))
+                    if best >= threshold:
+                        logger.warning(
+                            f"[regen] LLM 题干与已有题目重复（相似度 {best:.3f}），回退离线模板"
+                        )
+                        record = None
+                    else:
+                        mode = "llm_generated"
+                        record["generation_trace"]["dedup_score"] = round(best, 3)
         if record is None:
             score, stem = choose_stem(kp, existing, pool, threshold)
             record = build_candidate(
                 source, stem, score, index, mode,
                 template="greedy_template",
             )
-        else:
-            score = 0.0
         scores.append(float(record["generation_trace"].get("dedup_score", 0.0)))
         modes[mode] += 1
         grams, length = _bigrams(record["stem"])
@@ -594,6 +689,10 @@ def main() -> None:
     parser.add_argument("--report", default=None, help="Markdown 验证报告路径")
     parser.add_argument("--failures", default=None, help="失败明细 CSV 路径")
     parser.add_argument("--use-llm", action="store_true", help="使用真实 LLM 生成（需配置 API Key）")
+    parser.add_argument(
+        "--workers", type=int, default=1,
+        help="LLM 并发数（仅 --use-llm 生效；建议 4，单题约 30~90s）",
+    )
     parser.add_argument("--limit", type=int, default=None, help="仅处理前 N 道回退题")
     parser.add_argument("--dedup-threshold", type=float, default=DEDUP_THRESHOLD)
     parser.add_argument("--quiet", action="store_true")
@@ -617,7 +716,8 @@ def main() -> None:
         )
         started = time.perf_counter()
         generated, summary = regenerate(
-            fallback, usable, use_llm=args.use_llm, threshold=args.dedup_threshold
+            fallback, usable, use_llm=args.use_llm,
+            threshold=args.dedup_threshold, workers=max(1, args.workers),
         )
         write_jsonl(Path(args.output), generated)
 

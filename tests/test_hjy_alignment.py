@@ -266,6 +266,16 @@ def test_validate_agent_explicit_placeholder_is_notice():
     assert any("通用模板" in n for n in report.notices)
 
 
+def test_draft_tag_hard_fail_switch(monkeypatch):
+    # HJY 复核完成后可通过开关把 draft 标签升级为 hard fail
+    monkeypatch.setattr(ValidateAgent, "DRAFT_TAG_AS_HARD_FAIL", True)
+    q = make_mc(misconception_tag="MIS-DS-002")
+    report = ValidateAgent().run(ValidateQuestionRequest(question=q)).data
+    assert report.is_valid is False
+    assert report.fail_categories.get("knowledge_mismatch", 0) >= 1
+    assert any("通用模板" in reason for reason in report.fail_reasons)
+
+
 # ---------- 题干可解性（STEM-001）与无图风险（MEDIA-001） ----------
 def test_stem_solvability_detected():
     # STEM-001：while(i<n) i*=2 缺少变量 i 初始值
