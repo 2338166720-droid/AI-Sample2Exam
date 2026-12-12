@@ -528,7 +528,9 @@ def compose_paper(req: ComposePaperRequest):
 def quality_report(req: QualityReportRequest):
     try:
         result = QualityPipeline.process_single_question(
-            req.question, question_pool=req.question_pool or []
+            req.question,
+            question_pool=req.question_pool or [],
+            use_cache=req.use_cache,
         )
         return ok(result, msg="质量评估完成", confidence=result["combined_confidence"])
     except Exception as exc:
@@ -539,7 +541,7 @@ def quality_report(req: QualityReportRequest):
 @app.post("/api/quality/report/batch", response_model=BaseResponse, summary="批量质量报告")
 def batch_quality_report(req: BatchQualityReportRequest):
     try:
-        results = QualityPipeline.batch_process(req.questions)
+        results = QualityPipeline.batch_process(req.questions, use_cache=req.use_cache)
         return ok(results, msg=f"批量评估完成 {len(results)} 题")
     except Exception as exc:
         logger.exception(f"[batch_quality_report] 处理失败: {exc}")

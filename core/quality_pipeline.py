@@ -59,12 +59,14 @@ class QualityPipeline:
         question: MCQuestion,
         knowledge_base: Optional[List[str]] = None,
         question_pool: Optional[List[MCQuestion]] = None,
+        use_cache: bool = True,
     ) -> Dict[str, Any]:
         """单题全流程处理：验证 →（通过则）校准 → 三级状态标记。
 
         :param question: 待处理题目
         :param knowledge_base: 知识点库（预留；当前 ValidateAgent 使用默认锁定词表）
         :param question_pool: 语义查重对比题库
+        :param use_cache: 是否启用验证/校准结果缓存（默认开启）
         :return: 质量报告 dict（question_id / review_status / confidence_level /
                  combined_confidence / validation_report / difficulty_params /
                  fail_reasons / pipeline_steps / elapsed_time）
@@ -75,7 +77,9 @@ class QualityPipeline:
         # 1. 多维度验证
         logger.info(f"[quality_pipeline] 题目 {question_id} 开始多维度验证")
         val_resp = _validate_agent.run(
-            ValidateQuestionRequest(question=question, question_pool=question_pool or [])
+            ValidateQuestionRequest(
+                question=question, question_pool=question_pool or [], use_cache=use_cache
+            )
         )
         report = val_resp.data if val_resp.success else None
         if report is None or not report.is_valid:
@@ -92,7 +96,9 @@ class QualityPipeline:
         )
 
         # 2. 难度校准
-        cal_resp = _calibrate_agent.run(CalibrateDifficultyRequest(questions=[question]))
+        cal_resp = _calibrate_agent.run(
+            CalibrateDifficultyRequest(questions=[question], use_cache=use_cache)
+        )
         params = cal_resp.data[0] if cal_resp.success and cal_resp.data else None
 
         # 3. 综合置信度 = 验证置信度 × w1 + 校准置信度 × w2
@@ -125,7 +131,9 @@ class QualityPipeline:
         }
 
     @classmethod
-    def batch_process(cls, questions: List[MCQuestion]) -> List[Dict[str, Any]]:
+    def batch_process(
+        cls, questions: List[MCQuestion], use_cache: bool = True
+    ) -> List[Dict[str, Any]]:
         """批量处理题目列表：逐题验证，通过的题目一起校准。"""
         if not questions:
             return []
@@ -138,7 +146,9 @@ class QualityPipeline:
         for idx, question in enumerate(questions):
             pool = [other for j, other in enumerate(questions) if j != idx]
             val_resp = _validate_agent.run(
-                ValidateQuestionRequest(question=question, question_pool=pool)
+                ValidateQuestionRequest(
+                    question=question, question_pool=pool, use_cache=use_cache
+                )
             )
             report = val_resp.data if val_resp.success else None
             if report is None or not report.is_valid:
@@ -149,7 +159,9 @@ class QualityPipeline:
         # 2. 通过的题目一起校准（一次 IRT 估计，效率更高）
         if passing:
             cal_resp = _calibrate_agent.run(
-                CalibrateDifficultyRequest(questions=[q for _, q, _ in passing])
+                CalibrateDifficultyRequest(
+                    questions=[q for _, q, _ in passing], use_cache=use_cache
+                )
             )
             cal_params = cal_resp.data if cal_resp.success else None
             for k, (idx, question, report) in enumerate(passing):

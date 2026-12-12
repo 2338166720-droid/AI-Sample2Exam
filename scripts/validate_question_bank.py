@@ -461,12 +461,20 @@ def run_bank_validation(
     limit: Optional[int] = None,
     bank_label: Optional[str] = None,
     use_cache: bool = True,
+    usable_only: bool = False,
 ) -> Dict[str, Any]:
     """全量验证入口：读取题库 → 验证 → 分块校准 → 指标统计 → Markdown 报告。"""
     started = time.perf_counter()
 
     # 1. 读取并适配题库（单条异常兜底）
     records = load_jsonl(bank_path)
+    if usable_only:
+        records = [
+            record
+            for record in records
+            if not record.get("is_placeholder")
+            and record.get("source_type") != "kg_rag_deterministic_fallback"
+        ]
     if limit:
         records = records[:limit]
     questions: List[MCQuestion] = []
@@ -528,6 +536,11 @@ def main():
         "--bank-label", default=None, help="报告中显示的题库来源（默认同 --bank）"
     )
     parser.add_argument("--no-cache", action="store_true", help="关闭验证/校准结果缓存")
+    parser.add_argument(
+        "--usable-only",
+        action="store_true",
+        help="仅验证对外可用题（排除 is_placeholder / 回退题，默认 184 题）",
+    )
     parser.add_argument("--request-id", default=None, help="指定请求 ID（默认自动生成）")
     parser.add_argument("--quiet", action="store_true", help="关闭 INFO 日志输出")
     args = parser.parse_args()
@@ -546,6 +559,7 @@ def main():
             limit=args.limit,
             bank_label=args.bank_label,
             use_cache=not args.no_cache,
+            usable_only=args.usable_only,
         )
     print(f"验证完成：总题数 {metrics['overall']['total']}，通过率 {metrics['overall']['pass_rate']}")
     print(f"报告已输出到：{args.output}")

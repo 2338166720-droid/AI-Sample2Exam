@@ -114,6 +114,8 @@ class ExperimentMetrics:
                 "avg_confidence": avg_confidence,
             },
             "fail_category_distribution": fail_category_distribution,
+            # 兼容前端/队友文档中的历史命名，内容与 fail_category_distribution 一致
+            "failure_distribution": fail_category_distribution,
             "knowledge_coverage": knowledge_coverage,
             "difficulty_distribution": dict(difficulty_distribution),
             "discrimination_distribution": discrimination_distribution,

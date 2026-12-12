@@ -70,10 +70,12 @@ class ValidateCodeRequest(BaseModel):
 class QualityReportRequest(BaseModel):
     question: MCQuestion = Field(description="待评估题目")
     question_pool: Optional[List[MCQuestion]] = Field(default=None, description="语义查重对比题库")
+    use_cache: bool = Field(default=True, description="是否启用结果缓存")
 
 
 class BatchQualityReportRequest(BaseModel):
     questions: List[MCQuestion] = Field(description="待评估题目列表")
+    use_cache: bool = Field(default=True, description="是否启用结果缓存")
 
 
 # ========== 4. 难度校准接口 ==========
