@@ -192,8 +192,8 @@ def test_code_executor_merge_sorted_lists():
 
 # ---------- 误解标签对齐回归（v2：14 条 reviewed + 96 条 draft） ----------
 def test_misconception_tag_template_detected():
-    # TAG-001：MIS-DS-002 仍为 draft（通用模板）
-    q = make_mc(misconception_tag="MIS-DS-002")
+    # TAG-001：v3.3 中 MIS-NET-024 仍为 draft（通用模板）
+    q = make_mc(misconception_tag="MIS-NET-024")
     reason = QuestionValidator.check_misconception_tag_informativeness(q)
     assert reason and "通用模板" in reason
 
@@ -216,7 +216,7 @@ def test_distractor_tag_relevance_detected():
 
 
 def test_validate_agent_records_templated_tag_as_notice():
-    q = make_mc(misconception_tag="MIS-DS-002")
+    q = make_mc(misconception_tag="MIS-NET-024")
     report = ValidateAgent().run(ValidateQuestionRequest(question=q)).data
     assert report.is_valid is True
     assert report.notices

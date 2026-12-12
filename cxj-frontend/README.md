@@ -77,6 +77,8 @@ http://127.0.0.1:8000/app/
 - `docs/frontend_data_source_check.md`：旧数据源到 300 题正式源的切换记录。
 - `docs/frontend_checklist_v2.md`：300 题基线和字段映射整改验收清单。
 - `docs/handoff-integration-week4.md`：胡金燕第四周联调交接说明。
+- `docs/handoff-cxj-v3.3.md`：胡金燕 v3.3 统一基线前端交接原文。
+- `docs/frontend_baseline_check_v1.md`：v3.3 数据、过滤和指标自检结果。
 - `docs/frontend_e2e_demo.md`：12/13 的端到端演示脚本。
 - `docs/frontend_freeze_note.md`：12/14 的前端冻结草稿。
 

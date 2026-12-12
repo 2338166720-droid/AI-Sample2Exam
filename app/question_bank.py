@@ -193,8 +193,6 @@ class FrozenQuestionBank:
         return result
 
     def _difficulty(self, record: dict[str, Any]) -> str | None:
-        if record.get("source_type") == "seed":
-            return None
         direct = record.get("difficulty_level") or record.get("difficulty")
         if direct in {"easy", "medium", "hard"}:
             return direct
@@ -205,8 +203,6 @@ class FrozenQuestionBank:
         return _difficulty_from_gold(gold.get("difficulty"))
 
     def _bloom(self, record: dict[str, Any]) -> str | None:
-        if record.get("source_type") == "seed":
-            return None
         direct = record.get("bloom_level")
         if direct in {
             "remember",

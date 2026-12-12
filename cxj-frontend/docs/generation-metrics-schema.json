@@ -24,9 +24,8 @@
     "knowledge_point_coverage": 110,
     "difficulty_distribution": {
       "easy": 57,
-      "medium": 93,
-      "hard": 50,
-      "unlabeled": 100
+      "medium": 135,
+      "hard": 78
     },
     "subject_distribution": {
       "数据结构": 21,
@@ -35,10 +34,10 @@
       "计算机网络": 28
     },
     "bloom_distribution": {
-      "understand": 54,
-      "apply": 130,
-      "analyze": 16,
-      "unlabeled": 100
+      "remember": 4,
+      "understand": 90,
+      "apply": 166,
+      "analyze": 40
     },
     "answer_distribution": {
       "A": 148,

@@ -94,8 +94,11 @@ def test_main_question_bank_uses_300_baseline_contract():
     ).json()["data"]
     seeds = [item for item in seed_page["items"] if item["source_type"] == "seed"]
     assert seeds
-    assert all(item["difficulty"] is None for item in seeds)
-    assert all(item["bloom_level"] is None for item in seeds)
+    assert all(item["difficulty"] in {"easy", "medium", "hard"} for item in seeds)
+    assert all(
+        item["bloom_level"] in {"remember", "understand", "apply", "analyze", "evaluate", "create"}
+        for item in seeds
+    )
     item = page["items"][0]
     for field in (
         "question_id",
@@ -388,32 +391,29 @@ def test_generated_question_metrics_contract():
     assert data["validation_pass_rate"] == 1.0
     assert data["generation_request_success_rate"] == 1.0
     assert data["knowledge_point_coverage"] == 110
-    assert list(data["difficulty_distribution"]) == [
-        "easy",
-        "medium",
-        "hard",
-        "unlabeled",
-    ]
+    assert list(data["difficulty_distribution"]) == ["easy", "medium", "hard"]
     assert data["difficulty_distribution"] == {
-        "easy": 57,
-        "medium": 93,
-        "hard": 50,
-        "unlabeled": 100,
+        "easy": 87,
+        "medium": 135,
+        "hard": 78,
     }
     assert data["answer_distribution"] == {"A": 148, "B": 68, "C": 50, "D": 34}
-    assert data["unclassified_counts"] == {"difficulty": 100, "bloom": 100}
+    assert data["bloom_distribution"] == {
+        "remember": 4,
+        "understand": 90,
+        "apply": 166,
+        "analyze": 40,
+    }
+    assert data["unclassified_counts"] == {"difficulty": 0, "bloom": 0}
     assert data["source_type_distribution"] == {
         "kg_rag_deterministic_fallback": 116,
         "seed": 100,
         "kg_rag_generated": 84,
     }
-    assert data["question_type_distribution"] == {
-        "single_choice": 200,
-        "单选题": 100,
-    }
+    assert data["question_type_distribution"] == {"single_choice": 300}
     assert len(data["knowledge_point_counts"]) == 110
     assert data["warning_count"] == 0
-    assert data["notice_count"] == 100
+    assert data["notice_count"] == 0
     assert data["placeholder_count"] == 116
 
 
@@ -433,7 +433,7 @@ def test_experiment_metrics_contract():
         "code_run_error",
     }
     assert data["knowledge_coverage"]["covered"] == 110
-    assert data["difficulty_distribution"]["unlabeled"] == 100
+    assert data["difficulty_distribution"]["medium"] == 135
 
 
 def test_generated_question_bank_list_filters_and_detail():

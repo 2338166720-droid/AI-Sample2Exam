@@ -61,7 +61,7 @@ source_type_distribution = {
 }
 
 warning_count = 0
-notice_count = 100  # draft_tag，已知基线提示，不计失败
+notice_count = 0
 placeholder_count = 116
 ```
 

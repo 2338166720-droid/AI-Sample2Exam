@@ -17,7 +17,7 @@
 | 主题目列表 | `data/frozen/408/question_bank_v3/408_question_bank_v3.jsonl` | 300 题 |
 | 可读展示 | `data/frozen/408/question_bank_v3/408_question_bank_v3.csv` | 300 题 |
 | 指标长表 | `data/frozen/408/question_bank_v3/408_generation_metrics_v3.csv` | 已切换 |
-| 指标摘要 | `data/frozen/408/question_bank_v3/408_generation_metrics_v3_summary.json` | 面板优先读取 |
+| 指标摘要 | `data/frozen/408/question_bank_v3/408_generation_metrics_v3_summary.json` | v3.3 面板优先读取 |
 | dyh 兼容数据 | `data/frozen/408/question_bank_v3/408_question_bank_v3_dyh_mc_compatible.json` | 旧版 `multiple_choice`，已弃用，不参与运行 |
 
 ## 3. 默认演示口径
@@ -38,15 +38,17 @@
 - 验证通过：300；
 - 知识点覆盖：110；
 - 答案分布：A 148 / B 68 / C 50 / D 34；
-- 难度分布：easy 57 / medium 93 / hard 50 / unlabeled 100；
-- Bloom 分布：understand 54 / apply 130 / analyze 16 / unlabeled 100；
+- 难度分布：easy 87 / medium 135 / hard 78；
+- Bloom 分布：remember 4 / understand 90 / apply 166 / analyze 40；
 - 来源分布：seed 100 / KG-RAG 生成 84 / 确定性回退 116。
+- Warning：0；Notice：0；
+- 占位题：116。
 
 ## 5. 已知数据差异
 
 - 新 300 题 JSONL 的 `images` 字段为空，因此正式 300 题页面没有可展示图片；
 - 旧 846 题库里保留了 169 道含图题和图片文件，但不会混入正式 300 题列表；
-- 100 道种子题原本缺难度和 Bloom，按交接要求显示为 `unlabeled`。
+- v3.3 的 100 道种子题已经补齐难度和 Bloom，前端直接读取题库字段，不再强制显示 `unlabeled`。
 
 ## 6. 结论
 

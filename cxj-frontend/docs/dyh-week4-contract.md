@@ -76,5 +76,5 @@ GET /api/metrics/experiment
 - 指标页提供“预热缓存”按钮；
 - 当前基线 `warning=0`、`notice=100`，Notice 不计失败率；
 - 116 道回退题全部作为占位题默认过滤；
-- 100 道种子题的难度和 Bloom 保持 `unlabeled`。
+- v3.3 已补齐 100 道种子题的难度和 Bloom，前端直接使用最新题库字段。
 

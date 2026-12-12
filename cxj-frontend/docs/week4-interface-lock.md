@@ -40,7 +40,7 @@ data/frozen/408/question_bank_v3/
 | `analysis` / `explanation_text` | `analysis` |
 | `source_type` | `source` |
 
-源数据中生成题为 `single_choice`、种子题为 `单选题`，前端统一显示为“单选题”。不得使用 zip 中旧的 `408_question_bank_v3_dyh_mc_compatible.json`。
+v3.3 起 300 题 `question_type` 已统一为 `single_choice`，前端显示为“单选题”。是否使用兼容 JSON 由智能体侧决定，前端运行时不依赖该文件。
 
 ## 3. 邓誉华校验接口新增失败分类
 
