@@ -38,7 +38,7 @@ def test_generated_question_becomes_mc_question_contract():
 
     converted = to_mc_question(record)
 
-    assert converted["question_type"] == "multiple_choice"
+    assert converted["question_type"] == "single_choice"
     assert converted["options"] == {
         "A": "O(n)",
         "B": "O(nlogn)",
@@ -68,10 +68,10 @@ def test_seed_question_uses_compatible_fallback_fields():
     converted = to_mc_question(record)
 
     assert converted["question_id"] == "408-2024-010"
-    assert converted["question_type"] == "multiple_choice"
+    assert converted["question_type"] == "single_choice"
     assert converted["difficulty"] == "medium"
     assert converted["bloom_level"] == "understand"
-    assert converted["source"] == "sample2exam_seed"
+    assert converted["source"] == "seed"
 
 
 def test_validation_request_is_contract_shaped():
@@ -111,6 +111,6 @@ def test_all_frozen_questions_convert_to_mc_contract():
 
     assert len(converted) == 300
     assert len({item["question_id"] for item in converted}) == 300
-    assert all(item["question_type"] == "multiple_choice" for item in converted)
+    assert all(item["question_type"] == "single_choice" for item in converted)
     assert all(set(item["options"]) == {"A", "B", "C", "D"} for item in converted)
     assert all(item["answer"] in item["options"] for item in converted)

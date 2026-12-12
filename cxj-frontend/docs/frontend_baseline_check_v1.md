@@ -59,7 +59,7 @@ audit_passed=True
 
 ## 5. 验证
 
-- 全仓库测试：106 项通过；
+- 合并 DyH `9715d67` 后全仓库测试：166 项通过；
 - 前端 JavaScript 语法检查通过；
 - 主要报告：
   - `reports/week4/frontend_filter_check_v1.md`

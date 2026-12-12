@@ -4,7 +4,7 @@
 - `kg_rag_question_generator.py`：KG-RAG 出题接口与离线回退模式。
 - `generate_misconception_distractors.py`：误解标签干扰项生成。
 - `finalize_week3.py`：本周批量生成、校验、合并脚本。
-- `dyh_validation_adapter.py`：仅用于旧版只接受 `multiple_choice` 的请求边界转换；正式题库保持 `single_choice`，预生成的兼容 JSON 已弃用。
+- `dyh_validation_adapter.py`：内部题库转 dyh `MCQuestion` / 验证请求适配层。
 
 ## 基本用法
 ```python

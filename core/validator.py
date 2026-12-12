@@ -14,6 +14,28 @@ from core.misconception_tags import TAG_BY_ID, TAG_BY_NAME, TAG_DETAIL, TAG_STAT
 from core.schemas import MCQuestion
 
 
+# ===== 6 大类标准失败原因标签（与胡金燕对齐） =====
+FAILURE_CATEGORIES = (
+    "schema_error",
+    "answer_error",
+    "knowledge_mismatch",
+    "semantic_duplicate",
+    "option_conflict",
+    "code_run_error",
+)
+
+# 验证模块内部 fail_categories 键 → 6 大类标准标签
+CATEGORY_TO_LABEL = {
+    "schema": "schema_error",
+    "answer_consistency": "answer_error",
+    "analysis": "answer_error",
+    "knowledge_match": "knowledge_mismatch",
+    "misconception_tag": "knowledge_mismatch",
+    "semantic_duplicate": "semantic_duplicate",
+    "option_conflict": "option_conflict",
+}
+
+
 class QuestionValidator:
     """题目通用校验工具（类方法/静态方法形式，无需实例化即可调用）。"""
 
@@ -226,46 +248,21 @@ class QuestionValidator:
 
     @classmethod
     def option_conflict_validate(cls, question: MCQuestion) -> Tuple[bool, List[str]]:
-        """选项冲突校验：检测选项语义包含、互斥矛盾、表述重复。
+        """选项冲突校验：检测选项表述重复（内容完全相同）。
+
+        说明：组合选项（「仅 I」「仅 I、III」）、英文缩写（PSK/DPSK）、单选题选项互斥
+        均为正常形态，不再按字符串子串或反义词对判为冲突，避免大量误报。
 
         返回 (是否存在冲突, 冲突原因列表)。
         """
         conflicts: List[str] = []
-        items = list((question.options or {}).items())
-        n = len(items)
-
-        # 1. 表述重复（去空格/大小写后内容相同）
         seen: dict = {}
-        for key, text in items:
+        for key, text in (question.options or {}).items():
             norm = (text or "").strip().lower()
             if norm in seen:
                 conflicts.append(f"选项「{seen[norm]}」与「{key}」表述重复")
             else:
                 seen[norm] = key
-
-        # 2. 语义包含（某选项是另一选项的子串）
-        for i in range(n):
-            ki, vi = items[i]
-            ni = (vi or "").strip().lower()
-            for j in range(i + 1, n):
-                kj, vj = items[j]
-                nj = (vj or "").strip().lower()
-                if not ni or not nj or ni == nj:
-                    continue
-                shorter, longer = (ni, nj) if len(ni) <= len(nj) else (nj, ni)
-                if len(shorter) >= 2 and shorter in longer:
-                    conflicts.append(
-                        f"选项「{ki}」与「{kj}」存在语义包含（{shorter} 是 {longer} 的子串）"
-                    )
-
-        # 3. 互斥矛盾（基础反义词对）
-        for i in range(n):
-            ki, vi = items[i]
-            for j in range(i + 1, n):
-                kj, vj = items[j]
-                if cls._is_contradictory(vi, vj):
-                    conflicts.append(f"选项「{ki}」与「{kj}」语义互斥矛盾")
-
         return len(conflicts) > 0, conflicts
 
     # ---------- 多维度校验辅助方法 ----------
@@ -423,7 +420,55 @@ class QuestionValidator:
         analysis = (question.analysis or "").strip()
         stem = (question.stem or "").strip()
         import re
-        markers = re.compile(r'(如图|图中|上图|下图|图\s*\d+|图所示|见上图|见下图|拓扑图|示意图)')
+        markers = re.compile(r'(上图|下图|如图|见图|图所示|见上图|见下图|(?<!分)配图)')
         if markers.search(analysis) and not markers.search(stem):
             return "解析引用了图信息，但题干未提供图内容（无图硬约束）"
         return ""
+
+    @staticmethod
+    def check_misconception_tag_exists(question: MCQuestion) -> str:
+        """误解标签 ID 存在性：若提供标签，须在误解标签库内（hard fail）。"""
+        tag = (question.misconception_tag or "").strip()
+        if not tag:
+            return ""
+        tag_id = TAG_BY_NAME.get(tag, tag if tag in TAG_BY_ID else "")
+        if not tag_id:
+            return f"误解标签「{tag}」不在误解标签库内"
+        return ""
+
+    @classmethod
+    def semantic_duplicate_detail(
+        cls, question: MCQuestion, question_pool, exclude_same_source: bool = False
+    ):
+        """语义重复明细：返回 (是否重复, 最大相似度, 最相似题目ID)。
+
+        exclude_same_source=True 时跳过与当前题同源（source/source_type 相同）的题目。
+        """
+        if not question_pool:
+            return False, 0.0, None
+        stem = (question.stem or "").strip()
+        if not stem:
+            return False, 0.0, None
+        own_source = (
+            getattr(question, "source", "") or getattr(question, "source_type", "") or ""
+        ).strip()
+        own_id = (getattr(question, "question_id", "") or "").strip()
+        max_score = 0.0
+        similar_to = None
+        for other in question_pool:
+            other_id = (getattr(other, "question_id", "") or getattr(other, "id", "") or "").strip()
+            if own_id and other_id and own_id == other_id:
+                continue  # 排除自身
+            if exclude_same_source and own_source:
+                other_source = (
+                    getattr(other, "source", "") or getattr(other, "source_type", "") or ""
+                ).strip()
+                if other_source and other_source == own_source:
+                    continue  # 排除同源
+            other_stem = (getattr(other, "stem", "") or "").strip()
+            score = cls._bigram_similarity(stem, other_stem)
+            if score > max_score:
+                max_score = score
+                similar_to = other_id or None
+        is_dup = max_score >= cls.SEMANTIC_DUP_THRESHOLD
+        return is_dup, round(max_score, 3), similar_to

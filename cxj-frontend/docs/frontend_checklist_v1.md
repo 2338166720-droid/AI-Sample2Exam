@@ -54,5 +54,5 @@ tests/test_week2_api.py
 tests/test_week4_experiment_tools.py
 ```
 
-本轮全仓库相关回归测试共 106 项通过。界面正式展示前仍需按 `frontend_e2e_demo.md` 做一次人工点击验收。
+合并 DyH 稳定性和测试后，全仓库回归测试共 166 项通过。界面正式展示前仍需按 `frontend_e2e_demo.md` 做一次人工点击验收。
 

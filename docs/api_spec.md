@@ -23,6 +23,8 @@ class QuestionAgent:
 - 统一前缀：/api/
 - 统一返回格式：BaseResponse
 - 自动生成 Swagger 文档：http://localhost:8000/docs
+- 请求 ID：响应头返回 `X-Request-ID`；前端可传入同名请求头用于全链路日志串联
+- 结果缓存：验证 / 校准请求支持可选字段 `use_cache`（默认 `true`，传 `false` 可单次关闭）
 
 ## 2. 统一返回格式
 
@@ -45,8 +47,6 @@ class QuestionAgent:
 | data | object | 返回数据，失败时可为 null |
 | msg | string | 状态说明，失败时为错误原因 |
 | confidence | float | 结果置信度，0-1，可选 |
-
-所有 HTTP 响应额外返回 `X-Request-ID`。请求可主动传入该头，后端会原样继承；未传时自动生成。请求失败时 `msg` 或前端错误信息应包含该 ID。
 
 ## 3. 接口清单
 
@@ -75,105 +75,38 @@ class QuestionAgent:
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | question_id | string | 题目 ID |
-| review_status | string | `valid` / `pending_review` / `invalid` |
-| confidence_level | string | `high` / `medium` / `low` |
-| combined_confidence | float | 综合置信度；≥0.8 为 valid，0.8 以下进入 pending_review |
+| review_status | string | `valid` / `pending_review` / `invalid`（第四周起统一） |
+| combined_confidence | float | 综合置信度（0~1，≥0.8 为 valid，0.6~0.8 为 pending_review） |
 | validation_report | object | 多维度验证报告（ValidationReport） |
 | difficulty_params | object/null | IRT 难度参数（验证失败时为 null） |
 | fail_reasons | string[] | 失败原因清单 |
-| warnings | string[] | 需要关注但不阻断的问题 |
-| notices | string[] | 已知基线提示，不计失败 |
 | pipeline_steps | string[] | 已执行步骤，如 ["validation", "calibration"] |
-| elapsed_time | float | 本次流水线耗时（秒） |
 
 流程：Schema 校验 → 业务规则校验 → 语义查重 → 难度校准 → 审核标记；验证失败的题目不进入校准，直接返回 `review_status=invalid`。
 
-## 3.2 第四周新增接口（导出、盲评与阶段实验）
+## 3.3 前端集成接口（CxJ）
 
-| 接口路径 | 方法 | 功能 |
+| 接口 | 方法 | 功能 |
 |---|---|---|
-| `/api/papers/{paper_id}/export` | GET | 实际生成并下载 DOCX 或 JSON 试卷 |
-| `/api/reviews/blind` | POST | 提交匿名整卷盲评 |
-| `/api/reviews/blind` | GET | 查询匿名盲评记录 |
-| `/api/reviews/blind/summary` | GET | 查询盲评均值和建议分布 |
-| `/api/metrics/stage4.csv` | GET | 导出第四周阶段实验表 |
-| `/api/metrics/experiment` | GET | 按邓誉华 `ExperimentMetrics` 口径输出批量实验指标 |
-| `/api/cache/prewarm` | POST | 预热验证与校准缓存 |
-| `/api/generated-questions` | GET | 分页筛选 300 题冻结生成题库 |
-| `/api/generated-questions/facets` | GET | 查询生成题库筛选项 |
-| `/api/generated-questions/{question_id}` | GET | 查询生成题详情 |
+| `/api/questions` | GET | 题目分页、筛选；默认 184 道可用题 |
+| `/api/generated-questions` | GET | 生成题库分页、筛选；支持 `is_placeholder` |
+| `/api/paper/compose-preview` | POST | 扩展约束组卷并持久化 |
+| `/api/papers/{paper_id}/export` | GET | 实际导出 DOCX / JSON |
+| `/api/reviews/blind` | POST | 匿名整卷盲评 |
+| `/api/reviews/blind/summary` | GET | 盲评均值和建议分布 |
+| `/api/metrics/dashboard` | GET | 运行指标面板 |
+| `/api/metrics/questions/summary` | GET | v3.3 生成题库指标 |
+| `/api/metrics/experiment` | GET | ExperimentMetrics 统一实验指标 |
+| `/api/metrics/stage4.csv` | GET | 阶段实验表 |
+| `/api/cache/prewarm` | POST | 预热演示题目缓存 |
 
-主题目列表读取：
+筛选规则：
 
-```text
-data/frozen/408/question_bank_v3/408_question_bank_v3.jsonl
-```
-
-生成题库页面和题目详情读取：
-
-```text
-data/frozen/408/question_bank_v3/408_question_bank_v3.csv
-```
-
-指标面板优先读取：
-
-```text
-data/frozen/408/question_bank_v3/408_generation_metrics_v3_summary.json
-```
-
-智能体校验以原始 300 题为唯一输入：
-
-```text
-data/frozen/408/question_bank_v3/408_question_bank_v3.jsonl
-```
-
-当前生成题题型为 `single_choice`。zip 中的 `408_question_bank_v3_dyh_mc_compatible.json` 是旧版 `multiple_choice` 兼容文件，已弃用，不得作为正式基线。
-
-第四周统一为 6 类失败原因：
-
-- `schema_error`：Schema、格式或题干可解性错误；
-- `answer_error`：答案、解析冲突或解析缺失；
-- `knowledge_mismatch`：知识点不在库内或误解标签仍是模板；
-- `semantic_duplicate`：语义重复；
-- `option_conflict`：选项冲突、歧义或干扰项偏离；
-- `code_run_error`：编程题运行错误。
-
-固定接口路径和请求模型不变，前端按 `fail_categories` 动态展示。
-
-题目列表和生成题库接口默认排除
-`source_type=kg_rag_deterministic_fallback`，因此演示口径为 184 题：
-
-- 种子题 100；
-- 非回退生成题 84。
-
-显式传入 `include_fallback=true` 时才返回完整 300 题。组卷和题目生成的候选池也默认排除 116 道确定性回退题。
-
-题目列表和生成题库接口支持：
-
-```text
-is_placeholder=true
-```
-
-用于只查询占位题。默认请求以及 `is_placeholder=false` 都会排除占位题；显式查询占位题时允许同时查看其回退来源。当前 116 道回退题全部标记为占位题，其中 9 道是优先修复候选，因此默认可见数量仍为 184。
-
-验证、校准和质量报告接口支持 `use_cache`，默认开启。缓存为进程内 LRU，最多 1000 条、TTL 1800 秒。
-
-`ValidationReport.notices` 不计入失败率或 `warnings`；`warning` 与 `hard fail` 才进入问题统计。
-
-文件下载接口直接返回文件流，不使用 `BaseResponse`；下载失败时返回 `404` 或 `422`。
-
-试卷导出参数：
-
-- `format`：`docx` 或 `json`；
-- `include_answers`：是否包含参考答案和解析；
-- `include_rubric`：是否在开放题答案中包含评分要点。
-
-盲评字段：
-
-- `paper_id`、`reviewer_alias`、`familiarity`；
-- `structure_similarity`、`clarity`、`difficulty_fit`、`item_quality`、`overall_acceptance`，均为 1—5 分；
-- `recommendation`：`accept`、`revise`、`reject`；
-- `comment`：可选匿名文字意见。
+- 默认排除 `kg_rag_deterministic_fallback`；
+- 默认排除 `is_placeholder=true`；
+- `include_fallback=true` 查看完整 300 题；
+- `is_placeholder=true` 单独筛选 116 道占位题；
+- 指标总量保持 300，默认可用题为 184。
 
 ## 4. 统一错误码规范
 

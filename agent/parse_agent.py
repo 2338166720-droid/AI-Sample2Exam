@@ -19,6 +19,8 @@ class ParseAgent(BaseAgent):
     """
 
     agent_name = "parse_agent"
+    # 未来接入真实 LLM 解析，按“单次超时 60s × 最多 3 次重试”预留兜底
+    DEFAULT_TIMEOUT = 200.0
 
     def _validate_request(self, request_data: Any) -> ParseExamRequest:
         """入参校验：字符串 / dict / 模型实例统一转为 ParseExamRequest。"""

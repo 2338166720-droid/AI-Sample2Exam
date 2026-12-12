@@ -7,8 +7,8 @@ from typing import Any
 
 
 QUESTION_TYPE_MAP = {
-    "single_choice": "multiple_choice",
-    "单选题": "multiple_choice",
+    "single_choice": "single_choice",
+    "单选题": "single_choice",
     "multiple_choice": "multiple_choice",
     "多选题": "multiple_choice",
     "true_false": "true_false",
@@ -136,9 +136,9 @@ def to_mc_question(record: dict[str, Any]) -> dict[str, Any]:
         raise ValueError(f"{_question_id(record)} 缺少知识点名称")
 
     source = (
-        record.get("source")
-        or record.get("source_type")
-        or ("sample2exam_seed" if record.get("id") else "ai_generated")
+        record.get("source_type")
+        or record.get("source")
+        or ("seed" if record.get("id") else "ai_generated")
     )
     analysis = _plain_text(
         record.get("analysis")

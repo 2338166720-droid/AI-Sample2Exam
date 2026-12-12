@@ -11,7 +11,7 @@ from typing import Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
@@ -25,7 +25,7 @@ from app.rag_service import rag_search
 from app.runtime_store import RuntimeStore
 from app.paper_export import build_docx, build_json, sanitize_filename
 from app.generated_question_bank import generated_question_bank
-from app.result_cache import result_cache
+from utils.cache import result_cache
 from core.api_models import (
     BaseResponse,
     BatchQualityReportRequest,
@@ -64,7 +64,7 @@ from core.week2_models import (
     ReviewRecord,
     UploadResult,
 )
-from utils.logger import logger
+from utils.logger import logger, new_request_id, request_context
 
 from agent.calibrate_agent import CalibrateAgent
 from agent.compose_agent import ComposeAgent
@@ -89,9 +89,10 @@ app.add_middleware(
 
 @app.middleware("http")
 async def attach_request_id(request: Request, call_next):
-    request_id = request.headers.get("X-Request-ID") or f"api-{uuid.uuid4().hex[:12]}"
+    request_id = request.headers.get("X-Request-ID") or new_request_id("api")
     request.state.request_id = request_id
-    response = await call_next(request)
+    with request_context(request_id):
+        response = await call_next(request)
     content_type = response.headers.get("content-type", "")
     if content_type.startswith("application/json") and response.status_code < 400:
         body = b"".join([chunk async for chunk in response.body_iterator])
@@ -115,6 +116,26 @@ async def attach_request_id(request: Request, call_next):
                 media_type="application/json",
                 headers=preserved_headers,
             )
+    response.headers["X-Request-ID"] = request_id
+    return response
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    request_id = (
+        request.headers.get("X-Request-ID")
+        or getattr(request.state, "request_id", "-")
+    )
+    logger.exception(f"[api] 未处理异常: {exc}")
+    response = JSONResponse(
+        status_code=200,
+        content={
+            "success": False,
+            "data": None,
+            "msg": f"服务内部错误：{exc}（request_id={request_id}）",
+            "confidence": None,
+        },
+    )
     response.headers["X-Request-ID"] = request_id
     return response
 
@@ -143,7 +164,7 @@ def detail_to_mc_question(record: dict) -> MCQuestion | None:
         return None
     return MCQuestion(
         question_id=detail.question_id,
-        question_type=QuestionType.MULTIPLE_CHOICE,
+        question_type=QuestionType.SINGLE_CHOICE,
         stem=detail.stem_text,
         options={option.label: option.text for option in detail.options},
         answer=detail.answer,
@@ -1089,34 +1110,18 @@ def generate_questions(req: GenerateQuestionRequest):
 
 @app.post("/api/question/validate", response_model=ValidateQuestionResponse, summary="自动验证题目质量")
 def validate_question(req: ValidateQuestionRequest):
-    cache_payload = req.model_dump(mode="json", exclude={"use_cache"})
-    cache_key = result_cache.make_key("question_validate", cache_payload)
-    cached = result_cache.get(cache_key) if req.use_cache else None
-    if cached is not None:
-        return ValidateQuestionResponse(**cached)
     resp = _validate_agent.run(req)
     if resp.success and resp.data:
         store.record_validation(
             req.question.question_id or "temp",
             resp.data.model_dump(mode="json"),
         )
-    response = agent_response(ValidateQuestionResponse, resp)
-    if req.use_cache:
-        result_cache.set(cache_key, response.model_dump(mode="json"))
-    return response
+    return agent_response(ValidateQuestionResponse, resp)
 
 
 @app.post("/api/question/calibrate", response_model=CalibrateDifficultyResponse, summary="IRT难度校准")
 def calibrate_difficulty(req: CalibrateDifficultyRequest):
-    cache_payload = req.model_dump(mode="json", exclude={"use_cache"})
-    cache_key = result_cache.make_key("question_calibrate", cache_payload)
-    cached = result_cache.get(cache_key) if req.use_cache else None
-    if cached is not None:
-        return CalibrateDifficultyResponse(**cached)
-    response = agent_response(CalibrateDifficultyResponse, _calibrate_agent.run(req))
-    if req.use_cache:
-        result_cache.set(cache_key, response.model_dump(mode="json"))
-    return response
+    return agent_response(CalibrateDifficultyResponse, _calibrate_agent.run(req))
 
 
 @app.post("/api/paper/compose", response_model=ComposePaperResponse, summary="按蓝图约束组卷")
@@ -1128,17 +1133,12 @@ def compose_paper(req: ComposePaperRequest):
 @app.post("/api/quality/report", response_model=BaseResponse, summary="单题质量报告")
 def quality_report(req: QualityReportRequest):
     try:
-        cache_payload = req.model_dump(mode="json", exclude={"use_cache"})
-        cache_key = result_cache.make_key("quality_report", cache_payload)
-        cached = result_cache.get(cache_key) if req.use_cache else None
-        if cached is not None:
-            return ok(cached, msg="质量评估完成（缓存命中）", confidence=cached["combined_confidence"])
         result = QualityPipeline.process_single_question(
-            req.question, question_pool=req.question_pool or []
+            req.question,
+            question_pool=req.question_pool or [],
+            use_cache=req.use_cache,
         )
         store.record_quality_report(result)
-        if req.use_cache:
-            result_cache.set(cache_key, result)
         return ok(result, msg="质量评估完成", confidence=result["combined_confidence"])
     except Exception as exc:
         logger.exception(f"[quality_report] 处理失败: {exc}")
@@ -1148,16 +1148,9 @@ def quality_report(req: QualityReportRequest):
 @app.post("/api/quality/report/batch", response_model=BaseResponse, summary="批量质量报告")
 def batch_quality_report(req: BatchQualityReportRequest):
     try:
-        cache_payload = req.model_dump(mode="json", exclude={"use_cache"})
-        cache_key = result_cache.make_key("quality_report_batch", cache_payload)
-        cached = result_cache.get(cache_key) if req.use_cache else None
-        if cached is not None:
-            return ok(cached, msg=f"批量评估完成 {len(cached)} 题（缓存命中）")
-        results = QualityPipeline.batch_process(req.questions)
+        results = QualityPipeline.batch_process(req.questions, use_cache=req.use_cache)
         for report in results:
             store.record_quality_report(report)
-        if req.use_cache:
-            result_cache.set(cache_key, results)
         return ok(results, msg=f"批量评估完成 {len(results)} 题")
     except Exception as exc:
         logger.exception(f"[batch_quality_report] 处理失败: {exc}")
@@ -1194,44 +1187,20 @@ def prewarm_cache(req: CachePrewarmRequest):
                 break
     details = details[: req.limit]
     for question in details:
-        validate_req = ValidateQuestionRequest(
+        _validate_agent.run(ValidateQuestionRequest(
             question=question,
             question_pool=[],
             use_cache=True,
-        )
-        validate_resp = _validate_agent.run(validate_req)
-        validate_payload = validate_req.model_dump(
-            mode="json",
-            exclude={"use_cache"},
-        )
-        result_cache.set(
-            result_cache.make_key("question_validate", validate_payload),
-            agent_response(
-                ValidateQuestionResponse,
-                validate_resp,
-            ).model_dump(mode="json"),
-        )
-        calibrate_req = CalibrateDifficultyRequest(
+        ))
+        _calibrate_agent.run(CalibrateDifficultyRequest(
             questions=[question],
             use_cache=True,
-        )
-        calibrate_resp = _calibrate_agent.run(calibrate_req)
-        calibrate_payload = calibrate_req.model_dump(
-            mode="json",
-            exclude={"use_cache"},
-        )
-        result_cache.set(
-            result_cache.make_key("question_calibrate", calibrate_payload),
-            agent_response(
-                CalibrateDifficultyResponse,
-                calibrate_resp,
-            ).model_dump(mode="json"),
-        )
+        ))
     return ok(
         {
             "question_count": len(details),
             "question_ids": [question.question_id for question in details],
-            "cache_size": len(result_cache),
+            "cache_size": result_cache.size(),
         },
         msg=f"缓存预热完成：{len(details)} 题",
         confidence=1.0,

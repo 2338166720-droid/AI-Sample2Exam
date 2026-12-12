@@ -6,7 +6,8 @@ from enum import Enum
 # ========== 通用枚举 ==========
 class QuestionType(str, Enum):
     """题型枚举"""
-    MULTIPLE_CHOICE = "multiple_choice"
+    MULTIPLE_CHOICE = "multiple_choice"  # 兼容旧数据
+    SINGLE_CHOICE = "single_choice"      # 新数据统一输出
     PROGRAMMING = "programming"
     TRUE_FALSE = "true_false"
     SHORT_ANSWER = "short_answer"
@@ -64,7 +65,18 @@ class MCQuestion(BaseModel):
     misconception_tag: Optional[str] = Field(default=None, description="对应误解标签（干扰项设计依据）")
     analysis: Optional[str] = Field(default=None, description="答案解析")
     source: Optional[str] = Field(default="ai_generated", description="题目来源")
-    is_placeholder: bool = Field(default=False, description="是否为占位题")
+    # ===== 第四周整改：统一契约字段（向后兼容，均有默认值） =====
+    primary_kp_id: str = Field(default="", description="主知识点 ID")
+    misconception_tag_id: Optional[str] = Field(default=None, description="误解标签 ID")
+    subject: str = Field(default="", description="学科")
+    year: Optional[int] = Field(default=None, description="年份")
+    question_number: Optional[int] = Field(default=None, description="题号")
+    generation_status: str = Field(default="candidate", description="生成状态")
+    validation_status: str = Field(default="pending", description="验证状态")
+    source_type: str = Field(default="ai_generated", description="来源类型")
+    generation_trace: Optional[dict] = Field(default=None, description="生成追溯")
+    # 第四周新增（可选）：占位题标记（HJY 回退题修复队列使用，前端默认过滤）
+    is_placeholder: bool = Field(default=False, description="是否为占位题（已知低质量，前端默认过滤）")
     placeholder_reason: Optional[str] = Field(default=None, description="占位原因")
 
     @field_validator("options")
@@ -93,8 +105,6 @@ class ValidationReport(BaseModel):
     semantic_duplicate: bool = Field(description="语义重复检测结果")
     knowledge_match: bool = Field(description="知识点匹配校验结果")
     fail_reasons: List[str] = Field(default_factory=list, description="失败原因清单")
-    warnings: List[str] = Field(default_factory=list, description="需要关注但不阻断的警告")
-    notices: List[str] = Field(default_factory=list, description="已解释的基线提示，不计入失败")
     confidence_score: float = Field(ge=0, le=1, description="整体置信度得分")
     validate_time: Optional[str] = Field(default=None, description="验证时间")
     # ===== 第三周新增：多维度校验量化输出（全部可选，向后兼容） =====
@@ -102,6 +112,17 @@ class ValidationReport(BaseModel):
     semantic_similarity_score: Optional[float] = Field(default=None, description="语义重复相似度（0~1）")
     option_conflicts: Optional[List[str]] = Field(default=None, description="选项冲突原因清单")
     fail_categories: Optional[Dict[str, int]] = Field(default=None, description="失败原因分类统计")
+    # ===== 第四周整改：警告级问题 + 失败明细 =====
+    warnings: List[str] = Field(default_factory=list, description="警告级问题（不判 invalid）")
+    # 第四周新增（可选）：已知基线提示（如回退占位题的 draft 标签），不计入 warnings
+    notices: List[str] = Field(
+        default_factory=list, description="已知基线提示（不判 invalid，不计入 warnings）"
+    )
+    fail_details: Optional[List[dict]] = Field(
+        default=None,
+        description="失败明细（question_id/fail_category/similar_to/similarity/matched_pattern/option_label/reason/suggested_action）",
+    )
+    validation_status: Optional[str] = Field(default=None, description="验证级状态（valid/invalid）")
 
 
 # ========== 4. 难度参数（校准Agent输出） ==========
@@ -113,7 +134,7 @@ class DifficultyParams(BaseModel):
     guess_prob: float = Field(ge=0, le=1, default=0.25, description="猜测概率c值")
     predict_accuracy: float = Field(ge=0, le=1, description="预测正确率")
     calibrate_method: str = Field(default="simulated_student_irt", description="校准方法")
-    calibration_status: str = Field(default="completed", description="校准状态")
+    calibration_status: Optional[str] = Field(default=None, description="校准状态（completed/failed）")
 
 
 # ========== 5. 成套试卷（组卷Agent输出） ==========

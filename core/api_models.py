@@ -43,7 +43,10 @@ class ValidateQuestionRequest(BaseModel):
     question: MCQuestion = Field(description="待验证题目")
     # 第三周新增：语义查重的对比题库（可选，向后兼容）
     question_pool: Optional[List[MCQuestion]] = Field(default=None, description="用于语义查重的已有题库")
-    use_cache: bool = Field(default=True, description="是否使用结果缓存")
+    # 第四周整改：验证模式
+    mode: str = Field(default="new_generation", description="验证模式：frozen_bank_audit / new_generation")
+    # 第四周稳定性：结果缓存开关（默认开启，不影响原有业务逻辑）
+    use_cache: bool = Field(default=True, description="是否启用结果缓存")
 
 
 class ValidateQuestionResponse(BaseResponse):
@@ -60,25 +63,29 @@ class ValidateCodeRequest(BaseModel):
     code: str = Field(description="待验证的 Python 代码")
     test_cases: List[TestCodeCase] = Field(description="测试用例列表（input/expected_output）")
     timeout: int = Field(default=3, ge=1, description="单组用例超时（秒）")
+    use_cache: bool = Field(default=True, description="是否启用结果缓存")
 
 
 # ========== 3.2 质量报告（第三周新增） ==========
 class QualityReportRequest(BaseModel):
     question: MCQuestion = Field(description="待评估题目")
     question_pool: Optional[List[MCQuestion]] = Field(default=None, description="语义查重对比题库")
-    use_cache: bool = Field(default=True, description="是否使用结果缓存")
+    use_cache: bool = Field(default=True, description="是否启用结果缓存")
 
 
 class BatchQualityReportRequest(BaseModel):
     questions: List[MCQuestion] = Field(description="待评估题目列表")
-    use_cache: bool = Field(default=True, description="是否使用结果缓存")
+    use_cache: bool = Field(default=True, description="是否启用结果缓存")
 
 
 # ========== 4. 难度校准接口 ==========
 class CalibrateDifficultyRequest(BaseModel):
     questions: List[MCQuestion] = Field(description="待校准题目列表")
     method: str = Field(default="simulated_student_irt", description="校准方法")
-    use_cache: bool = Field(default=True, description="是否使用结果缓存")
+    # 第四周新增（可选）：模拟作答随机种子，固定后实验可复现；缺省时保持原有随机行为
+    seed: Optional[int] = Field(default=None, description="模拟作答随机种子（可选）")
+    # 第四周稳定性：结果缓存开关（默认开启，不影响原有业务逻辑）
+    use_cache: bool = Field(default=True, description="是否启用结果缓存")
 
 
 class CalibrateDifficultyResponse(BaseResponse):

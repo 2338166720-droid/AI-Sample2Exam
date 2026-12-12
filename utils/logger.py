@@ -1,7 +1,55 @@
 ﻿import sys
 import os
+import contextvars
+import uuid
+from contextlib import contextmanager
 from loguru import logger
 from datetime import datetime
+
+# ========== 0. 请求 ID 全链路追踪 ==========
+# 使用 ContextVar 保存当前请求 ID，日志 patcher 自动注入到每条日志的 extra 中，
+# HTTP 中间件 / Agent.run / 批量脚本均可通过 request_context 设置。
+_request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar(
+    "request_id", default="-"
+)
+
+
+def new_request_id(prefix: str = "req") -> str:
+    """生成短请求 ID，例如 ``req-1a2b3c4d5e6f``。"""
+    return f"{prefix}-{uuid.uuid4().hex[:12]}"
+
+
+def get_request_id() -> str:
+    """获取当前上下文请求 ID（未设置时为 ``-``）。"""
+    return _request_id_var.get()
+
+
+def set_request_id(request_id: str | None = None) -> contextvars.Token:
+    """设置当前上下文请求 ID，返回可用于 reset 的 token。"""
+    return _request_id_var.set(request_id or new_request_id())
+
+
+def reset_request_id(token: contextvars.Token) -> None:
+    """恢复请求 ID 上下文。"""
+    _request_id_var.reset(token)
+
+
+@contextmanager
+def request_context(request_id: str | None = None):
+    """请求 ID 上下文管理器，退出时自动恢复。"""
+    token = set_request_id(request_id)
+    try:
+        yield get_request_id()
+    finally:
+        reset_request_id(token)
+
+
+def _inject_request_id(record) -> None:
+    """loguru patcher：为每条日志注入当前请求 ID。"""
+    record["extra"].setdefault("request_id", _request_id_var.get())
+
+
+logger.configure(patcher=_inject_request_id)
 
 # 日志存放目录
 LOG_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "logs")
@@ -14,6 +62,7 @@ logger.remove()
 console_format = (
     "<green>{time:YYYY-MM-DD HH:mm:ss}</green> | "
     "<level>{level: <8}</level> | "
+    "<magenta>{extra[request_id]}</magenta> | "
     "<cyan>{name}</cyan>:<cyan>{line}</cyan> | "
     "<level>{message}</level>"
 )
@@ -28,6 +77,7 @@ logger.add(
 file_format = (
     "{time:YYYY-MM-DD HH:mm:ss} | "
     "{level: <8} | "
+    "{extra[request_id]} | "
     "{name}:{line} | "
     "{message}"
 )
@@ -69,4 +119,12 @@ def log_llm_call(module: str, model: str, input_tokens: int, output_tokens: int,
         logger.info(msg)
 
 # ========== 4. 对外导出统一logger ==========
-__all__ = ["logger", "log_llm_call"]
+__all__ = [
+    "logger",
+    "log_llm_call",
+    "new_request_id",
+    "get_request_id",
+    "set_request_id",
+    "reset_request_id",
+    "request_context",
+]

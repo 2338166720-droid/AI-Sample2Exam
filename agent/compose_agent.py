@@ -19,6 +19,8 @@ class ComposeAgent(BaseAgent):
     """
 
     agent_name = "compose_agent"
+    # 约束组卷为纯内存计算，超时兜底防止异常大题目池卡死
+    DEFAULT_TIMEOUT = 30.0
 
     def _validate_request(self, request_data: Any) -> ComposePaperRequest:
         """入参校验：dict / 模型实例统一转为 ComposePaperRequest。"""

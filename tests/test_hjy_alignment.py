@@ -58,8 +58,8 @@ def test_answer_analysis_consistency_ok():
 def test_validate_agent_flags_option_ambiguity():
     q = make_mc(options={"A": "A", "B": "队列", "C": "链表", "D": "树"}, answer="B")
     report = ValidateAgent().run(ValidateQuestionRequest(question=q)).data
-    assert report.is_valid is False
-    assert report.fail_categories.get("option_conflict", 0) >= 1
+    assert report.is_valid is True  # 选项歧义为 warning，不判 invalid
+    assert any("歧义" in w for w in report.warnings)
 
 
 # ---------- 典型编程题测试用例回归（胡金燕测试用例集） ----------
@@ -215,13 +215,65 @@ def test_distractor_tag_relevance_detected():
     assert any("B" in issue for issue in issues)
 
 
-def test_validate_agent_records_templated_tag_as_notice():
+def test_validate_agent_flags_templated_tag():
     q = make_mc(misconception_tag="MIS-NET-024")
     report = ValidateAgent().run(ValidateQuestionRequest(question=q)).data
+    assert report.is_valid is True  # draft 标签为 warning，不判 invalid
+    assert any("通用模板" in w for w in report.warnings)
+
+
+def test_validate_agent_draft_tag_on_fallback_is_notice():
+    # 回退模板题/占位题的 draft 标签属于已知基线问题，冻结审计下降级为 notice
+    q = make_mc(
+            misconception_tag="MIS-NET-024",
+        source_type="kg_rag_deterministic_fallback",
+        source="kg_rag_deterministic_fallback",
+    )
+    report = ValidateAgent().run(
+        ValidateQuestionRequest(question=q, mode="frozen_bank_audit")
+    ).data
     assert report.is_valid is True
-    assert report.notices
-    assert not report.warnings
-    assert not report.fail_categories
+    assert report.warnings == []
+    assert any("通用模板" in n for n in report.notices)
+
+
+def test_validate_agent_draft_tag_on_real_generation_still_warns():
+    # 真实生成题即使 source_type 未标记占位，draft 标签仍为 warning
+    q = make_mc(
+            misconception_tag="MIS-NET-024",
+        source_type="ai_generated",
+        source="ai_generated",
+    )
+    report = ValidateAgent().run(
+        ValidateQuestionRequest(question=q, mode="frozen_bank_audit")
+    ).data
+    assert report.is_valid is True
+    assert any("通用模板" in w for w in report.warnings)
+    assert report.notices == []
+
+
+def test_validate_agent_explicit_placeholder_is_notice():
+    # 显式 is_placeholder=true 的题目同样降级为 notice
+    q = make_mc(
+            misconception_tag="MIS-NET-024",
+        source_type="ai_generated",
+        is_placeholder=True,
+    )
+    report = ValidateAgent().run(
+        ValidateQuestionRequest(question=q, mode="frozen_bank_audit")
+    ).data
+    assert report.warnings == []
+    assert any("通用模板" in n for n in report.notices)
+
+
+def test_draft_tag_hard_fail_switch(monkeypatch):
+    # HJY 复核完成后可通过开关把 draft 标签升级为 hard fail
+    monkeypatch.setattr(ValidateAgent, "DRAFT_TAG_AS_HARD_FAIL", True)
+    q = make_mc(misconception_tag="MIS-NET-024")
+    report = ValidateAgent().run(ValidateQuestionRequest(question=q)).data
+    assert report.is_valid is False
+    assert report.fail_categories.get("knowledge_mismatch", 0) >= 1
+    assert any("通用模板" in reason for reason in report.fail_reasons)
 
 
 # ---------- 题干可解性（STEM-001）与无图风险（MEDIA-001） ----------

@@ -1,6 +1,7 @@
-"""第三周步骤5：验证-校准链路串联 + 人工审核队列 单元测试。
+"""第四周步骤1：验证-校准-审核三级状态流转 单元测试。
 
-覆盖单题全流程、验证失败跳过校准、批量处理、低置信度标记 pending_review。
+覆盖单题全流程、验证失败标记 invalid 且跳过校准、批量处理、
+低置信度标记 pending_review、三级状态阈值分类。
 """
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ import sys
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from core.quality_pipeline import QualityPipeline
+from core.quality_pipeline import ConfidenceLevel, QualityPipeline, ReviewStatus
 from core.schemas import DifficultyLevel, MCQuestion
 
 
@@ -41,6 +42,7 @@ def test_single_question_pipeline_passes():
     assert result["difficulty_params"] is not None
     assert result["validation_report"]["is_valid"] is True
     assert result["pipeline_steps"] == ["validation", "calibration"]
+    assert result["elapsed_time"] >= 0.0
     assert 0.0 <= result["combined_confidence"] <= 1.0
 
 
@@ -50,6 +52,7 @@ def test_validation_failed_skips_calibration():
     )
 
     assert result["review_status"] == "invalid"
+    assert result["confidence_level"] == "low"
     assert result["difficulty_params"] is None  # 未进入校准
     assert result["pipeline_steps"] == ["validation"]
     assert result["fail_reasons"]
@@ -82,4 +85,19 @@ def test_low_calibration_confidence_marks_pending_review(monkeypatch):
     result = QualityPipeline.process_single_question(make_question())
     # 验证通过（1.0），校准置信度 0.0 → 综合 0.5 < 0.6 → pending_review
     assert result["review_status"] == "pending_review"
-    assert result["combined_confidence"] < QualityPipeline.REVIEW_CONFIDENCE_THRESHOLD
+    assert result["combined_confidence"] < QualityPipeline.REVIEW_PENDING_THRESHOLD
+
+
+def test_classify_three_levels():
+    # ≥0.8 → valid/high
+    status, level = QualityPipeline._classify(0.9)
+    assert status == ReviewStatus.VALID
+    assert level == ConfidenceLevel.HIGH
+    # 0.6~0.8 → pending_review/medium
+    status, level = QualityPipeline._classify(0.7)
+    assert status == ReviewStatus.PENDING_REVIEW
+    assert level == ConfidenceLevel.MEDIUM
+    # <0.6 → pending_review/low（验证通过时低置信入审核）
+    status, level = QualityPipeline._classify(0.5)
+    assert status == ReviewStatus.PENDING_REVIEW
+    assert level == ConfidenceLevel.LOW

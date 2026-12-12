@@ -1,0 +1,53 @@
+{
+  "version": "v1",
+  "panel": "题库质量指标面板",
+  "source_dataset": "data/frozen/408/question_bank_v3/408_question_bank_v3.jsonl",
+  "endpoint_suggestion": "/api/metrics/questions/summary",
+  "fields": [
+    {"field": "total_questions", "type": "integer", "description": "题目总数"},
+    {"field": "validation_pass_rate", "type": "number", "description": "自动校验通过率，取值 0-1"},
+    {"field": "generation_request_success_rate", "type": "number", "description": "生成请求成功率，取值 0-1"},
+    {"field": "knowledge_point_coverage", "type": "integer", "description": "覆盖知识点数量"},
+    {"field": "difficulty_distribution", "type": "object<string,integer>", "description": "难度分布"},
+    {"field": "subject_distribution", "type": "object<string,integer>", "description": "学科分布"},
+    {"field": "bloom_distribution", "type": "object<string,integer>", "description": "Bloom 层级分布"},
+    {"field": "answer_distribution", "type": "object<string,integer>", "description": "答案分布"},
+    {"field": "knowledge_point_counts", "type": "array<object>", "description": "每个知识点题量，元素包含 primary_kp_id 和 count"},
+    {"field": "avg_analysis_length", "type": "number", "description": "平均解析长度"},
+    {"field": "min_analysis_length", "type": "integer", "description": "最短解析长度"},
+    {"field": "max_analysis_length", "type": "integer", "description": "最长解析长度"}
+  ],
+  "sample_response": {
+    "total_questions": 300,
+    "validation_pass_rate": 1.0,
+    "generation_request_success_rate": 1.0,
+    "knowledge_point_coverage": 110,
+    "difficulty_distribution": {
+      "easy": 57,
+      "medium": 93,
+      "hard": 50,
+      "unlabeled": 100
+    },
+    "subject_distribution": {
+      "数据结构": 21,
+      "操作系统": 14,
+      "计算机组成原理": 21,
+      "计算机网络": 28
+    },
+    "bloom_distribution": {
+      "understand": 54,
+      "apply": 130,
+      "analyze": 16,
+      "unlabeled": 100
+    },
+    "answer_distribution": {
+      "A": 148,
+      "B": 68,
+      "C": 50,
+      "D": 34
+    },
+    "avg_analysis_length": 160.83,
+    "min_analysis_length": 34,
+    "max_analysis_length": 794
+  }
+}

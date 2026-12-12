@@ -84,3 +84,30 @@ def test_invalid_ability_level_raises():
         SimulatedStudent.batch_simulate(
             [DifficultyLevel.MEDIUM], ability_mix={"expert": 1.0}
         )
+
+
+def test_five_ability_levels():
+    levels = ["very_low", "low", "medium", "high", "very_high"]
+    rates = [SimulatedStudent(level).base_correct_rate for level in levels]
+    # 5 档正确率严格递增，区分度显著
+    assert rates == sorted(rates)
+    assert SimulatedStudent("very_low").base_correct_rate < 0.3
+    assert SimulatedStudent("very_high").base_correct_rate > 0.9
+
+
+def test_irt_2pl_answer_model():
+    student = SimulatedStudent("medium")
+    b = 0.0
+    p_high_a = student.correct_probability_irt(b, discrimination_a=2.0)
+    p_low_a = student.correct_probability_irt(b, discrimination_a=0.5)
+    # 高区分度放大能力差异，θ>0、b=0 时 P>0.5
+    assert p_high_a > 0.5
+    assert p_high_a > p_low_a
+    assert isinstance(student.answer_question_irt(0.0, 1.0), bool)
+
+
+def test_batch_simulate_fixed_seed_reproducible():
+    difficulties = [DifficultyLevel.EASY, DifficultyLevel.MEDIUM, DifficultyLevel.HARD]
+    m1 = SimulatedStudent.batch_simulate(difficulties, sample_per_question=100, seed=42)
+    m2 = SimulatedStudent.batch_simulate(difficulties, sample_per_question=100, seed=42)
+    assert m1 == m2
