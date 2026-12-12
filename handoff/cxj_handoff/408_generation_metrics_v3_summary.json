@@ -1,0 +1,487 @@
+{
+  "version": "v3",
+  "panel": "题库质量指标面板",
+  "source_dataset": "data/frozen/408/question_bank_v3/408_question_bank_v3.jsonl",
+  "total_questions": 300,
+  "validation_pass_rate": 1.0,
+  "generation_request_success_rate": 1.0,
+  "knowledge_point_coverage": 110,
+  "difficulty_distribution": {
+    "easy": 57,
+    "medium": 93,
+    "hard": 50,
+    "unlabeled": 100
+  },
+  "subject_distribution": {
+    "操作系统": 75,
+    "数据结构": 75,
+    "计算机组成原理": 75,
+    "计算机网络": 75
+  },
+  "bloom_distribution": {
+    "understand": 54,
+    "apply": 130,
+    "analyze": 16,
+    "unlabeled": 100
+  },
+  "answer_distribution": {
+    "A": 148,
+    "B": 68,
+    "C": 50,
+    "D": 34
+  },
+  "source_type_distribution": {
+    "kg_rag_deterministic_fallback": 116,
+    "kg_rag_generated": 84,
+    "seed": 100
+  },
+  "question_type_distribution": {
+    "single_choice": 200,
+    "单选题": 100
+  },
+  "avg_analysis_length": 160.83,
+  "min_analysis_length": 34,
+  "max_analysis_length": 794,
+  "knowledge_point_counts": [
+    {
+      "primary_kp_id": "KP-001",
+      "count": 10
+    },
+    {
+      "primary_kp_id": "KP-002",
+      "count": 3
+    },
+    {
+      "primary_kp_id": "KP-003",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-004",
+      "count": 1
+    },
+    {
+      "primary_kp_id": "KP-005",
+      "count": 1
+    },
+    {
+      "primary_kp_id": "KP-006",
+      "count": 9
+    },
+    {
+      "primary_kp_id": "KP-007",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-008",
+      "count": 1
+    },
+    {
+      "primary_kp_id": "KP-009",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-010",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-011",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-012",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-013",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-014",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-015",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-016",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-017",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-018",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-019",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-020",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-021",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-022",
+      "count": 1
+    },
+    {
+      "primary_kp_id": "KP-023",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-024",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-025",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-026",
+      "count": 10
+    },
+    {
+      "primary_kp_id": "KP-027",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-028",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-029",
+      "count": 9
+    },
+    {
+      "primary_kp_id": "KP-030",
+      "count": 1
+    },
+    {
+      "primary_kp_id": "KP-031",
+      "count": 9
+    },
+    {
+      "primary_kp_id": "KP-032",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-033",
+      "count": 1
+    },
+    {
+      "primary_kp_id": "KP-034",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-035",
+      "count": 3
+    },
+    {
+      "primary_kp_id": "KP-036",
+      "count": 9
+    },
+    {
+      "primary_kp_id": "KP-037",
+      "count": 1
+    },
+    {
+      "primary_kp_id": "KP-038",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-039",
+      "count": 1
+    },
+    {
+      "primary_kp_id": "KP-040",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-041",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-042",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-043",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-044",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-045",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-046",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-047",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-048",
+      "count": 1
+    },
+    {
+      "primary_kp_id": "KP-049",
+      "count": 1
+    },
+    {
+      "primary_kp_id": "KP-050",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-051",
+      "count": 3
+    },
+    {
+      "primary_kp_id": "KP-052",
+      "count": 3
+    },
+    {
+      "primary_kp_id": "KP-053",
+      "count": 3
+    },
+    {
+      "primary_kp_id": "KP-054",
+      "count": 10
+    },
+    {
+      "primary_kp_id": "KP-055",
+      "count": 3
+    },
+    {
+      "primary_kp_id": "KP-056",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-057",
+      "count": 3
+    },
+    {
+      "primary_kp_id": "KP-058",
+      "count": 3
+    },
+    {
+      "primary_kp_id": "KP-059",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-060",
+      "count": 3
+    },
+    {
+      "primary_kp_id": "KP-061",
+      "count": 3
+    },
+    {
+      "primary_kp_id": "KP-062",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-063",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-064",
+      "count": 1
+    },
+    {
+      "primary_kp_id": "KP-065",
+      "count": 1
+    },
+    {
+      "primary_kp_id": "KP-066",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-067",
+      "count": 1
+    },
+    {
+      "primary_kp_id": "KP-068",
+      "count": 9
+    },
+    {
+      "primary_kp_id": "KP-069",
+      "count": 3
+    },
+    {
+      "primary_kp_id": "KP-070",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-071",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-072",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-073",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-074",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-075",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-076",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-077",
+      "count": 3
+    },
+    {
+      "primary_kp_id": "KP-078",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-079",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-080",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-081",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-082",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-083",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-084",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-085",
+      "count": 3
+    },
+    {
+      "primary_kp_id": "KP-086",
+      "count": 1
+    },
+    {
+      "primary_kp_id": "KP-087",
+      "count": 11
+    },
+    {
+      "primary_kp_id": "KP-088",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-089",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-090",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-091",
+      "count": 1
+    },
+    {
+      "primary_kp_id": "KP-092",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-093",
+      "count": 9
+    },
+    {
+      "primary_kp_id": "KP-094",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-095",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-096",
+      "count": 1
+    },
+    {
+      "primary_kp_id": "KP-097",
+      "count": 1
+    },
+    {
+      "primary_kp_id": "KP-098",
+      "count": 9
+    },
+    {
+      "primary_kp_id": "KP-099",
+      "count": 1
+    },
+    {
+      "primary_kp_id": "KP-100",
+      "count": 8
+    },
+    {
+      "primary_kp_id": "KP-101",
+      "count": 1
+    },
+    {
+      "primary_kp_id": "KP-102",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-103",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-104",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-105",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-106",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-107",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-108",
+      "count": 2
+    },
+    {
+      "primary_kp_id": "KP-109",
+      "count": 1
+    },
+    {
+      "primary_kp_id": "KP-110",
+      "count": 1
+    }
+  ]
+}

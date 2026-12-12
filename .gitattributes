@@ -1,0 +1,3 @@
+# 数据基线文件按二进制处理，避免 Windows core.autocrlf 转换行尾，
+# 保证 summary 中的 source_dataset_sha256 与文件实际哈希一致。
+*.jsonl -text

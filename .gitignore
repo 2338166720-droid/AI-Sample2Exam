@@ -77,3 +77,8 @@ dyh_fix_package/
 dyh_handoff/
 docs/handoff/
 hjy_week4_handoff_v1.md
+
+# 本地交接包（hjy-data）
+handoff/
+_peer_handoff_review/
+_worktrees/
