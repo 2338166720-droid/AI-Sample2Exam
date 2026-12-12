@@ -80,3 +80,57 @@ def test_configure_and_clear():
     assert cache.size() == 1
     cache.clear()
     assert cache.size() == 0
+
+
+# ---------- 边界场景：容量下限、空键、单条 TTL、统计分母 ----------
+def test_capacity_minimum_is_one():
+    # maxsize 会被钳制到 1，写入第二项触发淘汰
+    cache = LRUCache(maxsize=0, ttl_seconds=60)
+    assert cache.maxsize == 1
+    cache.set("a", 1)
+    cache.set("b", 2)
+    assert cache.size() == 1
+    assert cache.contains("a") is False
+    assert cache.contains("b") is True
+    assert cache.stats()["evictions"] == 1
+
+
+def test_empty_key_and_none_value_ignored():
+    cache = LRUCache(maxsize=10, ttl_seconds=60)
+    cache.set("", 1)
+    cache.set("k", None)
+    assert cache.size() == 0
+    assert cache.get("") == (False, None)
+    assert cache.get("k") == (False, None)
+
+
+def test_delete_and_contains_expired():
+    cache = LRUCache(maxsize=10, ttl_seconds=60)
+    cache.set("k", "v")
+    assert cache.delete("k") is True
+    assert cache.delete("k") is False
+    assert cache.contains("k") is False
+
+    cache.set("short", "v", ttl_seconds=0)
+    assert cache.contains("short") is False
+    assert cache.stats()["expired"] >= 1
+
+
+def test_stats_hit_rate_boundaries():
+    cache = LRUCache(maxsize=10, ttl_seconds=60)
+    assert cache.stats()["hit_rate"] == 0.0  # 无请求时分母为 0
+    cache.set("k", 1)
+    cache.get("k")
+    assert cache.stats()["hit_rate"] == 1.0
+    cache.get("missing")
+    assert cache.stats()["hit_rate"] == 0.5
+    assert cache.stats()["misses"] == 1
+
+
+def test_single_entry_ttl_override_and_default_ttl():
+    cache = LRUCache(maxsize=10, ttl_seconds=9999)
+    cache.set("keep", "v", ttl_seconds=9999)
+    cache.set("drop", "v", ttl_seconds=0)
+    assert cache.get("keep") == (True, "v")
+    assert cache.get("drop") == (False, None)
+    assert cache.ttl == 9999

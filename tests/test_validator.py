@@ -12,7 +12,13 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from agent.validate_agent import ValidateAgent
 from core.api_models import ValidateQuestionRequest
-from core.schemas import MCQuestion
+from core.quality_pipeline import ConfidenceLevel, QualityPipeline, ReviewStatus
+from core.schemas import (
+    BaseResponse,
+    DifficultyParams,
+    MCQuestion,
+    ValidationReport,
+)
 from core.validator import QuestionValidator
 
 
@@ -177,3 +183,160 @@ def test_agent_option_conflict_in_categories():
     assert report.is_valid is False
     assert report.fail_categories["option_conflict"] == 1
     assert report.option_conflicts is not None
+
+
+# ---------- 7. 失败分类明细 + 异常/边界输入 ----------
+def test_agent_failure_categories_and_details_complete():
+    # 同时触发知识点不命中 + 缺少解析，验证多分类统计与明细字段完整
+    q = make_question(knowledge_point="默认知识点", analysis="")
+    report = ValidateAgent().run(ValidateQuestionRequest(question=q)).data
+    assert report.is_valid is False
+    assert report.validation_status == "invalid"
+    assert report.fail_categories["knowledge_mismatch"] >= 1
+    assert report.fail_categories["answer_error"] >= 1
+    assert report.fail_details
+    for detail in report.fail_details:
+        assert detail["question_id"] == "temp"
+        assert detail["fail_category"] in {
+            "schema_error",
+            "answer_error",
+            "option_conflict",
+            "knowledge_mismatch",
+            "semantic_duplicate",
+            "code_run_error",
+        }
+        assert detail["reason"]
+        assert detail["suggested_action"]
+
+
+def test_schema_validate_empty_and_malformed_input():
+    ok, msg = QuestionValidator.schema_validate({})
+    assert ok is False and msg
+    ok, msg = QuestionValidator.schema_validate(
+        {"stem": "合法的题干内容", "options": {}, "answer": "A"}
+    )
+    assert ok is False and msg
+    # 空知识点：业务校验返回明确原因，不抛异常
+    ok, issues = QuestionValidator.business_validate(make_question(knowledge_point=""))
+    assert ok is False
+    assert any("知识点" in issue for issue in issues)
+
+
+# ---------- 8. 三级审核状态：高 / 中 / 低置信度映射 ----------
+def _fake_report(
+    confidence: float, valid: bool = True, question_id: str = "Q1"
+) -> ValidationReport:
+    return ValidationReport(
+        question_id=question_id,
+        is_valid=valid,
+        schema_valid=valid,
+        answer_unique=valid,
+        semantic_duplicate=True,
+        knowledge_match=valid,
+        fail_reasons=[] if valid else ["知识点不命中"],
+        confidence_score=confidence,
+        fail_categories=None if valid else {"knowledge_mismatch": 1},
+        validation_status="valid" if valid else "invalid",
+    )
+
+
+def _fake_params(question_id: str = "Q1", discrimination: float = 1.6) -> DifficultyParams:
+    return DifficultyParams(
+        question_id=question_id,
+        difficulty_value=0.0,
+        discrimination=discrimination,
+        predict_accuracy=0.8,
+        calibrate_method="test",
+        calibration_status="completed",
+    )
+
+
+class _FakeValidateAgent:
+    def __init__(self, report: ValidationReport):
+        self.report = report
+
+    def run(self, request, **kwargs):
+        return BaseResponse(success=True, data=self.report)
+
+
+class _FakeCalibrateAgent:
+    def __init__(self, params: DifficultyParams):
+        self.params = params
+        self.called = False
+
+    def run(self, request, **kwargs):
+        self.called = True
+        return BaseResponse(success=True, data=[self.params])
+
+
+def test_quality_pipeline_classify_threshold_boundaries():
+    assert QualityPipeline._classify(1.0) == (ReviewStatus.VALID, ConfidenceLevel.HIGH)
+    assert QualityPipeline._classify(0.8) == (ReviewStatus.VALID, ConfidenceLevel.HIGH)
+    assert QualityPipeline._classify(0.7999) == (
+        ReviewStatus.PENDING_REVIEW,
+        ConfidenceLevel.MEDIUM,
+    )
+    assert QualityPipeline._classify(0.6) == (
+        ReviewStatus.PENDING_REVIEW,
+        ConfidenceLevel.MEDIUM,
+    )
+    assert QualityPipeline._classify(0.5999) == (
+        ReviewStatus.PENDING_REVIEW,
+        ConfidenceLevel.LOW,
+    )
+    assert QualityPipeline._classify(0.0) == (
+        ReviewStatus.PENDING_REVIEW,
+        ConfidenceLevel.LOW,
+    )
+
+
+def test_quality_pipeline_maps_high_confidence_to_valid(monkeypatch):
+    import core.quality_pipeline as pipeline_module
+
+    monkeypatch.setattr(pipeline_module, "_validate_agent", _FakeValidateAgent(_fake_report(0.9)))
+    monkeypatch.setattr(pipeline_module, "_calibrate_agent", _FakeCalibrateAgent(_fake_params(discrimination=1.8)))
+    result = QualityPipeline.process_single_question(make_question(), use_cache=False)
+    # combined = 0.5*0.9 + 0.5*(1.8/2) = 0.9
+    assert result["combined_confidence"] == 0.9
+    assert result["review_status"] == ReviewStatus.VALID.value
+    assert result["confidence_level"] == ConfidenceLevel.HIGH.value
+
+
+def test_quality_pipeline_maps_medium_confidence_to_pending(monkeypatch):
+    import core.quality_pipeline as pipeline_module
+
+    monkeypatch.setattr(pipeline_module, "_validate_agent", _FakeValidateAgent(_fake_report(0.8)))
+    monkeypatch.setattr(pipeline_module, "_calibrate_agent", _FakeCalibrateAgent(_fake_params(discrimination=0.8)))
+    result = QualityPipeline.process_single_question(make_question(), use_cache=False)
+    # combined = 0.5*0.8 + 0.5*0.4 = 0.6
+    assert result["combined_confidence"] == 0.6
+    assert result["review_status"] == ReviewStatus.PENDING_REVIEW.value
+    assert result["confidence_level"] == ConfidenceLevel.MEDIUM.value
+
+
+def test_quality_pipeline_maps_low_confidence_to_pending(monkeypatch):
+    import core.quality_pipeline as pipeline_module
+
+    monkeypatch.setattr(pipeline_module, "_validate_agent", _FakeValidateAgent(_fake_report(0.6)))
+    monkeypatch.setattr(pipeline_module, "_calibrate_agent", _FakeCalibrateAgent(_fake_params(discrimination=0.0)))
+    result = QualityPipeline.process_single_question(make_question(), use_cache=False)
+    # combined = 0.5*0.6 + 0.5*0 = 0.3
+    assert result["combined_confidence"] == 0.3
+    assert result["review_status"] == ReviewStatus.PENDING_REVIEW.value
+    assert result["confidence_level"] == ConfidenceLevel.LOW.value
+
+
+def test_quality_pipeline_invalid_skips_calibration(monkeypatch):
+    import core.quality_pipeline as pipeline_module
+
+    calibrate = _FakeCalibrateAgent(_fake_params())
+    monkeypatch.setattr(
+        pipeline_module, "_validate_agent", _FakeValidateAgent(_fake_report(0.2, valid=False))
+    )
+    monkeypatch.setattr(pipeline_module, "_calibrate_agent", calibrate)
+    result = QualityPipeline.process_single_question(make_question(), use_cache=False)
+    assert calibrate.called is False
+    assert result["review_status"] == ReviewStatus.INVALID.value
+    assert result["confidence_level"] == ConfidenceLevel.LOW.value
+    assert result["difficulty_params"] is None
+    assert result["pipeline_steps"] == ["validation"]

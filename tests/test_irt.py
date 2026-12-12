@@ -129,3 +129,56 @@ def test_calibrate_invalid_input_raises():
         IRTCalibrator.calibrate([], [])
     with pytest.raises(ValueError):
         IRTCalibrator.calibrate([[1, 0, 1]], ["q1", "q2"])  # 列数不一致
+
+
+# ---------- 边界场景：阈值边界、全对/全错、单题、空输入 ----------
+def test_difficulty_to_level_threshold_boundaries():
+    # 阈值使用严格小于/大于，边界值落回 medium
+    assert IRTCalibrator.difficulty_to_level(-0.5) == DifficultyLevel.MEDIUM
+    assert IRTCalibrator.difficulty_to_level(0.5) == DifficultyLevel.MEDIUM
+    assert IRTCalibrator.difficulty_to_level(-0.5001) == DifficultyLevel.EASY
+    assert IRTCalibrator.difficulty_to_level(0.5001) == DifficultyLevel.HARD
+
+
+def test_normalize_difficulty_clamps_out_of_range():
+    assert IRTCalibrator.normalize_difficulty(-10.0) == 0.0
+    assert IRTCalibrator.normalize_difficulty(10.0) == 1.0
+
+
+def test_calibrate_single_question_mixed_responses():
+    params = IRTCalibrator.calibrate_2pl([[1], [0], [1], [0]], ["q1"])
+    assert len(params) == 1
+    p = params[0]
+    assert p.question_id == "q1"
+    assert -3.0 <= p.difficulty_value <= 3.0
+    assert 0.0 <= p.discrimination <= 2.0
+    assert 0.25 == p.guess_prob
+    assert p.calibration_status == "completed"
+
+
+def test_calibrate_all_correct_and_all_wrong_columns():
+    # 两列全对、两列全错：不报错，降级为极端难度且区分度为 0
+    matrix = [[1, 1, 0, 0], [1, 1, 0, 0], [1, 1, 0, 0]]
+    params = IRTCalibrator.calibrate_2pl(
+        matrix, ["all_correct", "all_correct2", "all_wrong", "all_wrong2"]
+    )
+    assert len(params) == 4
+    assert params[0].difficulty_value == IRTCalibrator.DIFFICULTY_MIN
+    assert params[1].difficulty_value == IRTCalibrator.DIFFICULTY_MIN
+    assert params[2].difficulty_value == IRTCalibrator.DIFFICULTY_MAX
+    assert params[3].difficulty_value == IRTCalibrator.DIFFICULTY_MAX
+    assert all(p.discrimination == 0.0 for p in params)
+
+
+def test_calibrate_single_student_no_variance():
+    # 单个学生能力代理方差为 0，不应出现除零或 NaN
+    params = IRTCalibrator.calibrate_2pl([[1, 0]], ["q1", "q2"])
+    assert len(params) == 2
+    assert all(-3.0 <= p.difficulty_value <= 3.0 for p in params)
+    assert all(0.0 <= p.predict_accuracy <= 1.0 for p in params)
+
+
+def test_calibrate_agent_empty_questions_returns_empty():
+    resp = CalibrateAgent().run(CalibrateDifficultyRequest(questions=[]))
+    assert resp.success is True
+    assert resp.data == []
