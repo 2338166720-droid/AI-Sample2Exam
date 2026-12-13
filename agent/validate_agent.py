@@ -17,6 +17,7 @@ import os
 from agent.base import BaseAgent
 from core.api_models import ValidateCodeRequest, ValidateQuestionRequest
 from core.code_executor import CodeExecutor
+from core.knowledge_boundary import check_knowledge_boundary
 from core.schemas import MCQuestion, ValidationReport
 from core.validator import QuestionValidator
 from utils.cache import cache_enabled, make_cache_key, result_cache
@@ -159,6 +160,7 @@ class ValidateAgent(BaseAgent):
                 mode,
                 # 口径开关参与缓存键，避免标签升级后仍命中旧口径结果
                 self.DRAFT_TAG_AS_HARD_FAIL,
+                "knowledge_boundary_v1",
                 self._question_fingerprint(question),
                 self._pool_fingerprint(question_pool),
             )
@@ -237,6 +239,24 @@ class ValidateAgent(BaseAgent):
                     f"知识点「{question.knowledge_point}」不在知识库内"
                     f"（最佳匹配度 {knowledge_match_score}）",
                 )
+
+        # 4.1 相邻知识点边界（仅新生成题 hard fail；冻结题库审计保持原口径）
+        boundary = check_knowledge_boundary(question)
+        if boundary and mode == "new_generation":
+            add_failure(
+                self.CATEGORY_KNOWLEDGE,
+                f"知识点边界漂移：声明「{question.knowledge_point}」"
+                f"（{boundary['declared_kp_id']}），但题干/选项聚焦"
+                f"「{boundary['suggested_kp_name']}」"
+                f"（建议 {boundary['suggested_kp_id']}；命中 {', '.join(boundary['matched_terms'][:5])}）",
+                matched_pattern="knowledge_boundary",
+                suggested_action=(
+                    f"改挂 {boundary['suggested_kp_id']} 或重写为"
+                    f" {boundary['declared_kp_id']} 范围内的题目"
+                ),
+            )
+            knowledge_match = False
+            knowledge_match_score = 0.0
 
         # 5. 语义查重（排除自身；frozen 模式排除同源）→ hard fail
         is_duplicate, similarity, similar_to = QuestionValidator.semantic_duplicate_detail(

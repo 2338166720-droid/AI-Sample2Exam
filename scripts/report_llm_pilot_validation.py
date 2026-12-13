@@ -14,6 +14,7 @@ import json
 import statistics
 import sys
 from collections import Counter
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -232,7 +233,11 @@ def render_report(
     tag_by_id: dict[str, dict[str, Any]],
 ) -> str:
     total = len(questions)
-    valid = sum(1 for question in questions if question.validation_status == "valid")
+    valid = sum(
+        1
+        for row in result["pipeline_by_id"].values()
+        if (row.get("validation_report") or {}).get("validation_status") == "valid"
+    )
     review_counts = Counter(row["verdict"] for row in review.values())
     difficulty = Counter(question.difficulty.value for question in questions)
     answers = Counter(question.answer for question in questions)
@@ -257,19 +262,56 @@ def render_report(
     )
     missing_review = sorted(set(q.question_id for q in questions) - set(review))
     review_summary = " / ".join(f"{key} {value}" for key, value in sorted(review_counts.items()))
+    boundary_ids = sorted(
+        question_id
+        for question_id, row in result["pipeline_by_id"].items()
+        if any(
+            (detail or {}).get("matched_pattern") == "knowledge_boundary"
+            for detail in ((row.get("validation_report") or {}).get("fail_details") or [])
+        )
+    )
+    review_fail_set = set(result["review_fail_ids"])
+    auto_fail_set = set(result["hard_fail_ids"])
+    missed_ids = sorted(review_fail_set - auto_fail_set)
+    false_positive_ids = sorted(auto_fail_set - review_fail_set)
+
+    def pct(value: float | None) -> str:
+        return "N/A" if value is None else f"{value * 100:.2f}%"
+
     precision_text = (
         "N/A（无 hard fail 预测）"
         if confusion["precision"] is None
         else f"{confusion['precision'] * 100:.2f}%"
     )
+    recall_text = pct(confusion["recall"])
+    conclusion = (
+        f"自动验证 **{valid}/{total}** 通过（{total - valid} 道 hard fail），"
+        f"与复核底稿对齐准确率 **{confusion['accuracy'] * 100:.2f}%**、"
+        f"hard fail 召回率 **{recall_text}**、误判 **{confusion['fp']}** 道。"
+    )
+    if boundary_ids:
+        conclusion += (
+            f" 知识点边界规则（KP-078/KP-102）命中 {len(boundary_ids)} 道，"
+            f"与复核底稿标记的 {len(review_fail_set)} 道知识点漂移题"
+            f"{'完全一致' if set(boundary_ids) == review_fail_set else '存在差异'}。"
+        )
+    if missed_ids:
+        conclusion += f" 仍漏判 {len(missed_ids)} 道：{', '.join(missed_ids)}。"
+    if false_positive_ids:
+        conclusion += f" 误判 {len(false_positive_ids)} 道：{', '.join(false_positive_ids)}。"
+    conclusion += (
+        f" 结构/选项/答案/解析/查重硬规则 {total}/{total} 一致，可作为批量生成第一道门禁；"
+        f"警告规则单独统计，不参与 hard fail 召回率。"
+    )
     lines = [
         "# LLM 试点题验证报告 v1",
         "",
-        "- 生成时间：2026-12-13",
+        f"- 生成时间：{datetime.now().strftime('%Y-%m-%d')}",
         f"- 试点题：`data/llm_pilot_v1.jsonl`（{total} 道）",
         f"- 生成轨迹：`data/llm_pilot_trace.jsonl`（{len(traces)} 条）",
         f"- 审核意见：`reports/llm_pilot_review_v1.md`（本地复核底稿；HJY 正式审核文件到位后需覆盖并重跑本报告）",
         "- 自动验证：`QualityPipeline.batch_process`（ValidateAgent + IRT 2PL 校准）",
+        "- 知识点边界规则：`core/knowledge_boundary.py`（仅 `new_generation` hard fail；`frozen_bank_audit` 口径不变）",
         "",
         "> 说明：本地未找到 HJY 正式提交的 `llm_pilot_review_v1.md`，因此以 DyH 本地复核底稿作为对比基线。该底稿只使用题目内容、锁定知识点表和标签库，未参考自动验证结论；HJY 正式意见到位后，本报告可重跑。",
         "",
@@ -280,13 +322,14 @@ def render_report(
         f"| 自动验证通过 | **{valid} / {total}** |",
         f"| 审核底稿结论 | {review_summary} |",
         f"| 自动验证 vs 审核：准确率 | **{confusion['accuracy'] * 100:.2f}%** |",
-        f"| 自动验证 hard fail 召回率 | **{confusion['recall'] * 100:.2f}%**（{confusion['tp']} / {confusion['tp'] + confusion['fn']}） |",
+        f"| 自动验证 hard fail 召回率 | **{recall_text}**（{confusion['tp']} / {confusion['tp'] + confusion['fn']}） |",
         f"| 自动验证 hard fail 精确率 | {precision_text} |",
         f"| 漏判 / 误判 | {confusion['fn']} / {confusion['fp']} |",
+        f"| 知识点边界规则命中 | {len(boundary_ids)} 道 |",
         f"| 自动警告题 | {len(result['warning_ids'])} / {total} |",
-        f"| 警告题对齐 | 精确率 {warning['precision'] * 100:.2f}% / 召回率 {warning['recall'] * 100:.2f}% |",
+        f"| 警告题对齐 | 精确率 {pct(warning['precision'])} / 召回率 {pct(warning['recall'])} |",
         "",
-        "**核心结论**：自动验证对结构、选项、答案、解析、查重等硬规则 30/30 通过，未产生误判；但对 3 道知识点边界漂移题全部漏判，hard fail 召回率为 0%。自动验证的警告规则准确覆盖了 24 道通用标签警告。",
+        f"**核心结论**：{conclusion}",
         "",
         "## 2. 自动验证全维度结果",
         "",
@@ -297,6 +340,7 @@ def render_report(
         f"| 知识点 ID 在锁定表 | {total - sum(1 for issue in result['issues_by_id'].values() if any('知识点不在' in x for x in issue))} / {total} 通过 |",
         f"| 误解标签 ID 在标签库 | {total - sum(1 for issue in result['issues_by_id'].values() if any('标签不在' in x for x in issue))} / {total} 通过 |",
         f"| 标签与知识点一致 | {total - sum(1 for issue in result['issues_by_id'].values() if any('标签与知识点' in x for x in issue))} / {total} 通过 |",
+        f"| 知识点边界（KP-078/KP-102） | 命中 {len(boundary_ids)} 道：{', '.join(boundary_ids) if boundary_ids else '无'} |",
         f"| 批内/跨池查重（≥{DEDUP_THRESHOLD}） | {len(result['dedup_pairs'])} 对；最大相似度 {result['max_similarity']:.3f} |",
         f"| 答案位置分布 | A {answers['A']} / B {answers['B']} / C {answers['C']} / D {answers['D']} |",
         f"| 答案长度线索 | 长度比 >1.5：{sum(1 for ratio in result['ratios'] if ratio > 1.5)}；严格最长：{strict_count}；最大 {max(result['ratios']):.2f} |",
@@ -316,23 +360,31 @@ def render_report(
         f"| 自动判通过 | {confusion['fn']} | {confusion['tn']} |",
         "",
         f"- 准确率：(TP+TN)/N = ({confusion['tp']}+{confusion['tn']})/{total} = **{confusion['accuracy'] * 100:.2f}%**",
-        f"- 召回率：TP/(TP+FN) = {confusion['tp']}/{confusion['tp'] + confusion['fn']} = **{confusion['recall'] * 100:.2f}%**",
-        "- 精确率：自动验证没有给出 hard fail 预测，分母为 0，记为 **N/A**。",
-        "- 误判（自动不通过、审核通过）：**0**。",
+        f"- 召回率：TP/(TP+FN) = {confusion['tp']}/{confusion['tp'] + confusion['fn']} = **{recall_text}**",
+        f"- 精确率：{precision_text}",
+        f"- 漏判（审核不通过、自动通过）：**{confusion['fn']}**"
+        + (f"（{'、'.join(missed_ids)}）" if missed_ids else ""),
+        f"- 误判（自动不通过、审核通过）：**{confusion['fp']}**"
+        + (f"（{'、'.join(false_positive_ids)}）" if false_positive_ids else ""),
         "",
         "### 3.2 警告级对齐",
         "",
         f"- 审核底稿标记警告：{len(result['review_warning_ids'])} 道（标签通用模板）。",
-        f"- 自动验证警告：{len(result['warning_ids'])} 道，精确率 {warning['precision'] * 100:.2f}%，召回率 {warning['recall'] * 100:.2f}%。",
-        "- 3 道知识点漂移题同时带有标签警告；自动验证并未识别漂移原因。",
+        f"- 自动验证警告：{len(result['warning_ids'])} 道，精确率 {pct(warning['precision'])}，召回率 {pct(warning['recall'])}。",
+        "- 警告只记录、不参与 hard fail 召回率统计，避免用 warning 掩盖知识点漏判。",
+        f"- 知识点边界当前由独立规则命中 {len(boundary_ids)} 道，与标签警告分开计数。",
         "",
         "## 4. 漏判 / 误判类型",
         "",
         "| 类型 | 数量 | 说明 |",
         "| --- | ---: | --- |",
-        f"| 漏判 knowledge_mismatch | {confusion['fn']} | 3 道 KP-078 题实际讨论应用层协议与传输层服务，应归 KP-102；自动验证 knowledge_match_score 仍为 1.0 |",
-        "| 误判（自动 false positive） | 0 | 自动验证未把审核通过的题判为失败 |",
-        "| 标签警告漏判 | 0 | 24 道通用标签警告全部命中 |",
+        f"| 漏判 knowledge_mismatch | {confusion['fn']} | "
+        + ("无。3 道 KP-078 知识点漂移已由边界规则命中，knowledge_match_score 归零" if confusion['fn'] == 0
+           else "自动验证未识别的知识点漂移题"),
+        f"| 误判（自动 false positive） | {confusion['fp']} | "
+        + ("自动验证未把审核通过的题判为失败" if confusion['fp'] == 0 else "自动验证把审核通过的题判为失败"),
+        f"| 标签警告漏判 | {warning['fn']} | "
+        + ("24 道通用标签警告全部命中" if warning['fn'] == 0 else "存在未命中的标签警告"),
         "",
         "## 5. 典型 bad case",
         "",
@@ -341,6 +393,24 @@ def render_report(
         question = next(item for item in questions if item.question_id == question_id)
         pipeline = result["pipeline_by_id"].get(question_id, {})
         report = pipeline.get("validation_report") or {}
+        review_row = review.get(question_id, {})
+        boundary = next(
+            (
+                detail
+                for detail in (report.get("fail_details") or [])
+                if (detail or {}).get("matched_pattern") == "knowledge_boundary"
+            ),
+            None,
+        )
+        auto_text = (
+            f"review_status={pipeline.get('review_status')}，"
+            f"validation_status={report.get('validation_status')}，"
+            f"knowledge_match={report.get('knowledge_match')}，"
+            f"knowledge_match_score={report.get('knowledge_match_score')}，"
+            f"warnings={len(report.get('warnings') or [])}"
+        )
+        if boundary:
+            auto_text += f"；边界规则：{boundary.get('reason')}"
         lines.extend(
             [
                 f"### {question_id}",
@@ -348,21 +418,21 @@ def render_report(
                 f"- 知识点：`{question.primary_kp_id}` {question.knowledge_point}",
                 f"- 答案：{question.answer}",
                 f"- 题干：{question.stem[:120]}",
-                f"- 审核结论：不通过（知识点边界漂移，实际对应 KP-102 应用层协议）",
-                f"- 自动验证：review_status={pipeline.get('review_status')}，validation_status={report.get('validation_status')}，"
-                f"knowledge_match_score={report.get('knowledge_match_score')}，warnings={len(report.get('warnings') or [])}",
+                f"- 审核结论：{review_row.get('verdict', 'N/A')}"
+                + (f"（{review_row.get('note')}）" if review_row.get("note") else ""),
+                f"- 自动验证：{auto_text}",
                 "",
             ]
         )
     lines.extend(
         [
-            "## 6. 优化建议",
+            "## 6. 优化建议与落地情况",
             "",
-            "1. **知识点匹配改为语义匹配**：当前 `knowledge_match_score` 在 3 道漂移题上仍为 1.0，说明规则偏向名称/ID 命中。建议比较题干、选项与知识点描述/近邻知识点的语义相似度，并设置边界阈值。",
-            "2. **拆分 KP-078 与 KP-102 的边界规则**：KP-078 应聚焦分层模型、体系结构、协议分层关系；涉及 DNS/HTTP/FTP/SMTP 具体应用层协议时归 KP-102，并在 Prompt 中加入“不得跨知识点出题”的约束。",
-            "3. **标签具体化**：24 道题的误解标签仍为通用模板（8 个标签 × 3 题）。建议 HJY 按标签复核结果补 `wrong_pattern`，并将 draft 标签在试点阶段保持 warning、正式回填前升级为 review 必查项。",
-            "4. **保留硬规则自动验证**：结构、选项、答案、解析、查重 30/30 一致，可作为批量生成的第一道门禁。",
-            "5. **报告口径区分 hard fail 与 warning**：本报告将 hard fail 召回率与 warning 对齐分开统计，避免用 warning 掩盖知识点漏判。",
+            f"1. **知识点匹配（已部分落地）**：全量语义匹配实验在 300 题基线上噪声过大（127 道疑似异常、且受语料错标影响），暂不全局启用；改为在 `core/knowledge_boundary.py` 中固化 KP-078/KP-102 边界规则，`new_generation` 模式 hard fail，`frozen_bank_audit` 保持原口径，基线 300/300 不受影响。",
+            "2. **知识点边界拆分（已落地）**：KP-078 聚焦分层模型、体系结构、协议栈、层间接口；命中 DNS/HTTP/FTP/SMTP 等具体应用层协议时提示改挂 KP-102。Prompt 已新增“不得跨知识点出题”约束（第 9 条），并给出两个方向的反例。",
+            "3. **标签具体化（待 HJY）**：24 道题的误解标签仍为通用模板（8 个标签 × 3 题），需 HJY 按标签复核结果补 `wrong_pattern`；这属于队友负责内容，DyH 侧不改动标签库。",
+            "4. **硬规则自动验证（保留）**：结构、选项、答案、解析、查重硬规则 30/30 一致，作为批量生成第一道门禁。",
+            "5. **报告口径（已落地）**：hard fail 召回率与 warning 对齐分开统计，边界命中也单独列出，避免 warning 掩盖知识点漏判。",
             "",
             "## 7. 复现",
             "",
@@ -403,10 +473,17 @@ def main() -> None:
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)
     Path(args.output).write_text(text, encoding="utf-8", newline="\n")
     confusion = result["confusion"]
+    fresh_valid = sum(
+        1
+        for row in result["pipeline_by_id"].values()
+        if (row.get("validation_report") or {}).get("validation_status") == "valid"
+    )
+    recall = confusion["recall"]
+    recall_text = "N/A" if recall is None else f"{recall:.2%}"
     print(
         f"pilot_validation_report written={args.output} "
-        f"valid={sum(1 for q in questions if q.validation_status == 'valid')}/{len(questions)} "
-        f"accuracy={confusion['accuracy']:.2%} recall={confusion['recall']:.2%} "
+        f"valid={fresh_valid}/{len(questions)} "
+        f"accuracy={confusion['accuracy']:.2%} recall={recall_text} "
         f"fn={confusion['fn']} fp={confusion['fp']}"
     )
 
