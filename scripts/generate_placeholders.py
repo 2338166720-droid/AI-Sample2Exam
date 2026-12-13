@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import importlib.util
 import json
 import sys
@@ -48,6 +49,28 @@ TAG_PATH = ROOT_DIR / "data" / "frozen" / "408" / "misconception_tags" / "miscon
 DEDUP_THRESHOLD = QuestionValidator.SEMANTIC_DUP_THRESHOLD
 LABELS = "ABCD"
 TARGET_COUNT = 116
+FINAL_ID_PREFIX = "GEN-408-PH-"
+PROMPT_HARDENED_MARK = "四个选项内容必须互不相同"
+
+
+def final_question_id(question_id: str) -> str:
+    """占位题统一使用 GEN-408-PH- 前缀，避免与 LLM 试点题混淆。"""
+    if question_id.startswith("GEN-408-PILOT-"):
+        return FINAL_ID_PREFIX + question_id[len("GEN-408-PILOT-"):]
+    if question_id.startswith("GEN-408-PH") and not question_id.startswith(FINAL_ID_PREFIX):
+        return FINAL_ID_PREFIX + question_id[len("GEN-408-PH"):]
+    return question_id
+
+
+def prompt_version_of(trace: dict) -> str:
+    system = str((trace.get("prompt") or {}).get("system") or "")
+    if not system:
+        return "offline"
+    if "唯一最长" in system:
+        return "v1.3"
+    if "长度应尽量接近" in system:
+        return "v1.2"
+    return "v1.1" if PROMPT_HARDENED_MARK in system else "v1"
 
 
 def load_jsonl(path: Path) -> List[dict]:
@@ -540,6 +563,152 @@ def dedup_and_balance(
 
 
 # ---------- 全链路验证 + 校准 ----------
+def option_length_ratio(question: MCQuestion) -> float:
+    """正确选项长度 / 干扰项平均长度。>1 表示正确项偏长。"""
+    correct = len(question.options.get(question.answer, ""))
+    others = [
+        len(text) for key, text in question.options.items() if key != question.answer
+    ]
+    mean = sum(others) / len(others) if others else 1
+    return correct / mean if mean else 1.0
+
+
+def strict_length_bias(question: MCQuestion) -> bool:
+    """正确项是否构成明显的长度线索：严格最长且领先 ≥6 字或长度比 ≥1.3。"""
+    correct = len(question.options.get(question.answer, ""))
+    others = [
+        len(text) for key, text in question.options.items() if key != question.answer
+    ]
+    if not others:
+        return False
+    longest_other = max(others)
+    if correct <= longest_other:
+        return False
+    return correct - longest_other >= 6 or option_length_ratio(question) >= 1.3
+
+
+def balance_option_lengths(
+    agent: QuestionAgent,
+    fallback: List[dict],
+    usable_pool: List[MCQuestion],
+    results: Dict[int, Dict[str, Any]],
+    tag_by_id: Dict[str, dict],
+    threshold: float = 1.5,
+    strict: bool = False,
+) -> None:
+    """对正确项明显偏长的题定向重生成，降低答案长度线索（不改答案位置）。
+
+    strict=True 时只处理“严格最长且领先明显”的题，并要求替换题不再构成该线索。
+    """
+    target_questions = {
+        index: results[index]["question"] for index in sorted(results)
+    }
+    if strict:
+        targets = [
+            (option_length_ratio(question), index)
+            for index, question in target_questions.items()
+            if strict_length_bias(question)
+        ]
+    else:
+        targets = [
+            (option_length_ratio(question), index)
+            for index, question in target_questions.items()
+            if option_length_ratio(question) > threshold
+        ]
+    if not targets:
+        return
+    targets.sort(reverse=True)
+    logger.info(
+        f"[placeholder] 答案长度偏置修复：{len(targets)} 道（阈值 {threshold}）"
+    )
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    def _fix(index: int, old_ratio: float):
+        source = fallback[index]
+        current = results[index]["question"]
+        rejections: List[str] = []
+        for attempt in range(2):
+            replacement, trace = agent.generate_single(
+                kp_name(source),
+                difficulty_enum(source),
+                answer_target=current.answer,
+                request_id=f"placeholder-length-{index}-{attempt}",
+            )
+            if replacement is None:
+                rejections.append(f"#{attempt} LLM 未返回可解析题目")
+                continue
+            if replacement.validation_status == "invalid":
+                rejections.append(f"#{attempt} 验证未通过")
+                continue
+            if replacement.misconception_tag_id not in tag_by_id:
+                rejections.append(f"#{attempt} 误解标签未绑定")
+                continue
+            repl_grams = tri_grams(replacement)
+            best = max(
+                [dice(repl_grams, tri_grams(q)) for q in usable_pool]
+                + [
+                    dice(repl_grams, tri_grams(results[other]["question"]))
+                    for other in results
+                    if other != index
+                ]
+                + [0.0]
+            )
+            if best >= DEDUP_THRESHOLD:
+                rejections.append(f"#{attempt} 查重 {best:.3f} ≥ {DEDUP_THRESHOLD}")
+                continue
+            new_ratio = option_length_ratio(replacement)
+            if strict:
+                if (
+                    new_ratio > threshold
+                    or strict_length_bias(replacement)
+                    or new_ratio > old_ratio + 0.02
+                ):
+                    rejections.append(
+                        f"#{attempt} 长度比 {old_ratio:.2f}→{new_ratio:.2f}，"
+                        f"仍构成正确答案长度线索"
+                    )
+                    continue
+            elif new_ratio > threshold or new_ratio >= old_ratio - 0.05:
+                rejections.append(
+                    f"#{attempt} 长度比 {old_ratio:.2f}→{new_ratio:.2f} 未改善"
+                )
+                continue
+            trace["dedup"] = {
+                "max_similarity": round(best, 3),
+                "threshold": DEDUP_THRESHOLD,
+                "regenerated": True,
+            }
+            trace["option_length"] = {
+                "before": round(old_ratio, 3),
+                "after": round(new_ratio, 3),
+                "strict": strict,
+            }
+            return index, {
+                "question": replacement,
+                "trace": trace,
+                "source": source,
+                "mode": "llm_length_retry",
+            }
+        logger.info(
+            f"[placeholder] 第 {index} 题长度修复未替换（保留原题）："
+            + "；".join(rejections)
+        )
+        return index, None
+
+    with ThreadPoolExecutor(max_workers=agent.workers) as executor:
+        futures = [
+            executor.submit(_fix, index, ratio) for ratio, index in targets
+        ]
+        for future in as_completed(futures):
+            try:
+                index, row = future.result()
+            except Exception as exc:
+                logger.warning(f"[placeholder] 长度修复异常：{exc}")
+                continue
+            if row is not None:
+                results[index] = row
+
+
 def run_pipeline(questions: List[MCQuestion]) -> List[dict]:
     from core import quality_pipeline as pipeline_module
 
@@ -652,6 +821,24 @@ def render_report(
     )
     if tag_stats["unbound_ids"]:
         lines.append(f"- 未绑定题目：{', '.join(tag_stats['unbound_ids'][:10])}")
+    ratios = [option_length_ratio(question) for question in questions]
+    strict_count = sum(1 for question in questions if strict_length_bias(question))
+    longest_count = 0
+    for question in questions:
+        lengths = [len(text) for text in question.options.values()]
+        if len(question.options.get(question.answer, "")) >= max(lengths or [0]):
+            longest_count += 1
+    lines.extend(
+        [
+            "",
+            "## 答案长度线索（脚本自动统计）",
+            "",
+            f"- 正确项长度比 > 1.5：{sum(1 for ratio in ratios if ratio > 1.5)} 道",
+            f"- 正确项严格最长（领先 ≥6 字或长度比 ≥1.3）：{strict_count} 道",
+            f"- 正确项最长或并列最长：{longest_count} 道（并列不构成可用长度线索）",
+            f"- 最大长度比：{max(ratios) if ratios else 0.0:.2f}",
+        ]
+    )
     lines.extend(
         [
             "",
@@ -679,6 +866,11 @@ def main() -> None:
     parser.add_argument("--trace", default="data/placeholder_gen_trace.jsonl")
     parser.add_argument("--report", default="reports/placeholder_validation_report.md")
     parser.add_argument("--fails", default="data/placeholder_fail_samples.jsonl")
+    parser.add_argument(
+        "--mapping",
+        default="data/placeholder_replacement_mapping.csv",
+        help="回填映射：旧回退题 ID → 新占位题 ID（供 HJY 逐条替换）",
+    )
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--limit", type=int, default=None, help="仅调试用，正式交付必须为 116")
     parser.add_argument("--dry-run", action="store_true", help="用假 LLM 验证脚本链路，不访问网络")
@@ -696,6 +888,16 @@ def main() -> None:
         "--repair-only-ids",
         action="store_true",
         help="配合 --repair-ids 使用：只重生成指定题号，跳过离线/无标签题",
+    )
+    parser.add_argument(
+        "--fix-option-length",
+        action="store_true",
+        help="对正确选项明显偏长的题定向重生成（阈值 1.5，降低答案长度线索）",
+    )
+    parser.add_argument(
+        "--fix-answer-longest",
+        action="store_true",
+        help="对正确项严格最长且领先明显的题定向重生成（消除答案长度线索）",
     )
     args = parser.parse_args()
 
@@ -752,6 +954,14 @@ def main() -> None:
         only_extra=args.repair_only_ids,
     )
     dedup_and_balance(agent, fallback, usable_pool, results)
+    if args.fix_option_length:
+        balance_option_lengths(
+            agent, fallback, usable_pool, results, tag_by_id, threshold=1.5
+        )
+    if args.fix_answer_longest:
+        balance_option_lengths(
+            agent, fallback, usable_pool, results, tag_by_id, threshold=1.5, strict=True
+        )
 
     missing = [index for index in range(len(fallback)) if index not in results]
     if missing:
@@ -761,14 +971,19 @@ def main() -> None:
         question = results[index]["question"]
         question.is_placeholder = True
         question.placeholder_reason = "llm_regenerated_candidate_pending_review"
+        trace = results[index]["trace"]
+        question.question_id = final_question_id(question.question_id)
+        version = prompt_version_of(trace)
+        trace["prompt_version"] = version
+        generation_trace = dict(question.generation_trace or {})
+        generation_trace["prompt_version"] = version
+        question.generation_trace = generation_trace
         results[index]["source"] = fallback[index]
-        results[index]["trace"]["source_question_id"] = (
-            fallback[index].get("question_id") or ""
-        )
-        results[index]["trace"]["regenerated_from"] = fallback[index].get("question_id")
-        results[index]["trace"]["generation_mode"] = results[index]["mode"]
-        results[index]["trace"]["tag_binding"] = tag_binding(fallback[index], tag_by_id)
-        results[index]["trace"]["final_question_id"] = question.question_id
+        trace["source_question_id"] = fallback[index].get("question_id") or ""
+        trace["regenerated_from"] = fallback[index].get("question_id")
+        trace["generation_mode"] = results[index]["mode"]
+        trace["tag_binding"] = tag_binding(fallback[index], tag_by_id)
+        trace["final_question_id"] = question.question_id
 
     questions = [results[index]["question"] for index in sorted(results)]
     pipeline_results = run_pipeline(questions)
@@ -796,6 +1011,39 @@ def main() -> None:
     with trace_path.open("w", encoding="utf-8") as handle:
         for index in sorted(results):
             handle.write(json.dumps(results[index]["trace"], ensure_ascii=False) + "\n")
+
+    # 回填映射（旧回退题 ID → 新占位题 ID），供 HJY 逐条替换，禁止按题号直接覆盖
+    mapping_path = Path(args.mapping)
+    mapping_path.parent.mkdir(parents=True, exist_ok=True)
+    with mapping_path.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(
+            [
+                "source_question_id",
+                "final_question_id",
+                "knowledge_point",
+                "primary_kp_id",
+                "difficulty",
+                "answer",
+                "generation_mode",
+                "review_status",
+            ]
+        )
+        for index in sorted(results):
+            row = results[index]
+            question = row["question"]
+            writer.writerow(
+                [
+                    row["trace"].get("source_question_id") or "",
+                    question.question_id,
+                    question.knowledge_point,
+                    question.primary_kp_id or "",
+                    question.difficulty.value,
+                    question.answer,
+                    row["mode"],
+                    (row["trace"].get("pipeline") or {}).get("review_status") or "",
+                ]
+            )
 
     # 指标与报告（完全由脚本生成）
     reports: List[ValidationReport] = []

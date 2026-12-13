@@ -50,7 +50,9 @@ SYSTEM_PROMPT = (
     "不得使用『核心条件与边界』『按规则逐步核对』等模板套话；"
     "4) 不得依赖图片，题干与解析不得出现 上图/下图/如图/配图 等引用；"
     "5) 不得直接复用检索参考题的题干；"
-    "6) 正确答案放在指定位置。"
+    "6) 正确答案放在指定位置；"
+    "7) 四个选项的文本长度应尽量接近，正确选项不得明显长于其他选项；"
+    "8) 不得用选项长度暗示答案：正确选项不得成为四个选项中唯一最长的一项（允许并列）。"
     "只输出 JSON 对象，不要输出 Markdown 代码块或额外解释。"
 )
 
@@ -386,6 +388,7 @@ class QuestionAgent(BaseAgent):
         difficulty: DifficultyLevel,
         answer_target: str = "A",
         request_id: Optional[str] = None,
+        question_index: Optional[int] = None,
     ) -> Tuple[Optional[MCQuestion], Dict[str, Any]]:
         """单题定向重生成（供批量脚本做答案均衡 / 查重重试）。
 
@@ -406,9 +409,14 @@ class QuestionAgent(BaseAgent):
         kp = self._resolve_kp(knowledge_point)
         tag = self._resolve_tag(req, str(kp.get("id") or kp.get("kp_id") or ""))
         target = answer_target if answer_target in {"A", "B", "C", "D"} else "A"
+        index = (
+            int(question_index)
+            if question_index is not None
+            else "ABCD".index(target)
+        )
         rid = request_id or new_request_id(self.agent_name)
         with request_context(rid):
-            return self._generate_one(req, kp, tag, "ABCD".index(target), rid)
+            return self._generate_one(req, kp, tag, index, rid)
 
     # ---------- 主流程 ----------
     def _execute(self, req: GenerateQuestionRequest) -> List[MCQuestion]:
