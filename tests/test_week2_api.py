@@ -10,10 +10,28 @@ os.environ["A2E_RUNTIME_DB"] = str(TEST_DB)
 
 from fastapi.testclient import TestClient
 
+import app.main as main_module
 from app.main import app
 
 
 client = TestClient(app)
+
+
+class _FakeLLM:
+    """API 测试用假 LLM：避免真实网络请求，返回结构合规的单选题。"""
+
+    def call(self, prompt, system_prompt="", model=None, temperature=None, json_mode=False):
+        content = (
+            '{"stem": "设某算法的时间复杂度为 O(n log n)，当 n 增大时其增长量级为（ ）。",'
+            '"options": [{"label":"A","text":"O(n log n)"},{"label":"B","text":"O(n)"},'
+            '{"label":"C","text":"O(log n)"},{"label":"D","text":"O(n²)"}],'
+            '"answer":"A",'
+            '"analysis":"A 项正确：最高阶项为 n log n；B 项错误：漏掉 log 因子；'
+            'C 项错误：少乘 n；D 项错误：把算法误判为平方级。",'
+            '"difficulty":3,"misconception_tag_id":"MIS-DS-001",'
+            '"misconception_tag":"时间复杂度分析复杂度误判"}'
+        )
+        return {"success": True, "content": content, "input_tokens": 10, "output_tokens": 20, "msg": "ok"}
 
 
 def test_health_and_dataset_counts():
@@ -243,7 +261,9 @@ def test_blueprints_and_rag_search():
     assert rag["data"]["results"][0]["primary_kp_id"] == "KP-006"
 
 
-def test_frozen_contract_generate_returns_mcquestion():
+def test_frozen_contract_generate_returns_mcquestion(monkeypatch):
+    # 出题 Agent 已接入真实 LLM：用假客户端隔离网络，保持契约测试可复现
+    monkeypatch.setattr(main_module._question_agent, "_llm_client", _FakeLLM())
     response = client.post(
         "/api/question/generate",
         json={

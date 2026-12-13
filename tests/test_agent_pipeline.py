@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
 
@@ -33,6 +34,43 @@ from core.schemas import (
     MCQuestion,
     QuestionType,
 )
+
+class FakeLLM:
+    """出题 Agent 冒烟测试用假客户端，避免真实网络请求。"""
+
+    def call(self, prompt, system_prompt="", model=None, temperature=None, json_mode=False):
+        kp_name = "队列"
+        for line in str(prompt).splitlines():
+            if line.startswith("目标知识点="):
+                kp_name = line.split("=", 1)[1].split("（")[0] or kp_name
+                break
+        content = json.dumps(
+            {
+                "stem": f"关于{kp_name}，下列说法正确的是（ ）。",
+                "options": [
+                    {"label": "A", "text": f"{kp_name}的定义与基本操作符合教材描述"},
+                    {"label": "B", "text": f"{kp_name}不允许任何元素访问"},
+                    {"label": "C", "text": f"{kp_name}只能存储整数"},
+                    {"label": "D", "text": f"{kp_name}与数组完全等价"},
+                ],
+                "answer": "A",
+                "analysis": (
+                    f"A 正确：{kp_name}的教材定义为该表述；"
+                    f"B 错误：{kp_name}支持元素访问；"
+                    f"C 错误：{kp_name}可存储任意类型；"
+                    f"D 错误：{kp_name}与数组不等价。"
+                ),
+                "difficulty": 3,
+            },
+            ensure_ascii=False,
+        )
+        return {
+            "success": True,
+            "content": content,
+            "input_tokens": 10,
+            "output_tokens": 20,
+            "msg": "ok",
+        }
 
 
 def build_blueprint(**overrides) -> ExamBlueprint:
@@ -112,7 +150,7 @@ def test_pipeline_normal_questions_all_pass():
     blueprint = build_blueprint()
     req = BlueprintAdapter.blueprint_to_generate_req(blueprint, count=3)
 
-    gen_resp = QuestionAgent().run(req)
+    gen_resp = QuestionAgent(llm_client=FakeLLM()).run(req)
     assert gen_resp.success is True
     questions = gen_resp.data
     assert len(questions) == 3
@@ -169,7 +207,7 @@ def test_base_agent_catches_exception():
 def test_full_loop_calibrate_and_compose():
     blueprint = build_blueprint()
     req = BlueprintAdapter.blueprint_to_generate_req(blueprint, count=4)
-    questions = QuestionAgent().run(req).data
+    questions = QuestionAgent(llm_client=FakeLLM()).run(req).data
     assert len(questions) == 4
 
     calib_resp = CalibrateAgent().run(

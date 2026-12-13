@@ -52,7 +52,9 @@ class LLMClient:
             self._client = OpenAI(
                 api_key=self.api_key,
                 base_url=self.base_url,
-                timeout=self.timeout
+                timeout=self.timeout,
+                # 关闭 SDK 内置重试，避免与下方 LLMClient 重试层叠加导致单次调用耗时成倍放大
+                max_retries=0,
             )
         return self._client
 
