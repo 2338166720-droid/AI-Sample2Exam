@@ -302,3 +302,59 @@ def test_dashboard_and_stage4_metrics_endpoints():
     assert "indicator_id,indicator,value,target,status,source" in text
     assert "DATA-01,冻结题库总量,300" in text
     assert "DATA-03,知识点覆盖,110" in text
+
+
+def test_paper_compose_endpoint_returns_exam_paper():
+    def question(index: int, kp: str, difficulty: str) -> dict:
+        return {
+            "question_id": f"API-COMPOSE-{index}",
+            "question_type": "single_choice",
+            "stem": f"第 {index} 题：关于{kp}的说法，正确的是？",
+            "options": {
+                "A": f"{kp} 选项 A",
+                "B": f"{kp} 选项 B",
+                "C": f"{kp} 选项 C",
+                "D": f"{kp} 选项 D",
+            },
+            "answer": "A",
+            "knowledge_point": kp,
+            "difficulty": difficulty,
+            "analysis": "A 正确，B/C/D 错误。",
+        }
+
+    pool = [
+        question(index, kp, difficulty)
+        for index, (kp, difficulty) in enumerate(
+            [
+                ("队列的定义与操作", "easy"),
+                ("队列的定义与操作", "medium"),
+                ("栈的定义与操作", "medium"),
+                ("栈的定义与操作", "hard"),
+            ],
+            start=1,
+        )
+    ]
+    payload = {
+        "question_pool": pool,
+        "blueprint": {
+            "exam_title": "API 组卷测试卷",
+            "total_score": 8,
+            "total_question_count": 4,
+            "question_type_ratio": {"single_choice": 1.0},
+            "knowledge_scope": ["队列的定义与操作", "栈的定义与操作"],
+            "difficulty_distribution": {"easy": 0.25, "medium": 0.5, "hard": 0.25},
+        },
+        "seed": 2024,
+        "paper_id": "PAPER-API-COMPOSE",
+    }
+    response = client.post("/api/paper/compose", json=payload)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["success"] is True
+    data = body["data"]
+    assert data["paper_id"] == "PAPER-API-COMPOSE"
+    assert data["paper_title"] == "API 组卷测试卷"
+    assert data["total_questions"] == 4
+    assert data["total_score"] == 8
+    assert len(data["questions"]) == 4
+    assert data["coverage_rate"] == 1.0

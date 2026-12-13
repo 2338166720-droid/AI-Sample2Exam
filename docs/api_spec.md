@@ -84,6 +84,32 @@ class QuestionAgent:
 
 流程：Schema 校验 → 业务规则校验 → 语义查重 → 难度校准 → 审核标记；验证失败的题目不进入校准，直接返回 `review_status=invalid`。
 
+## 3.2 组卷接口（第四周步骤 D）
+
+- 请求 `POST /api/paper/compose`：`ComposePaperRequest`
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| question_pool | MCQuestion[] | 是 | 候选题目池 |
+| blueprint | ExamBlueprint | 是 | 试卷蓝图（题型比例、难度分布、知识点范围、题量、总分） |
+| seed | int/null | 否 | 随机选题种子；固定后组卷结果可复现 |
+| paper_id | string/null | 否 | 试卷 ID；缺省自动生成 |
+
+- 返回 `BaseResponse`，`data` 为 `ExamPaper`：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| paper_id | string | 试卷 ID |
+| paper_title | string | 试卷标题（取蓝图 `exam_title`） |
+| total_score | int | 试卷总分 |
+| total_questions | int | 实际题量 |
+| average_difficulty | float | 整卷平均难度（easy 0.3 / medium 0.6 / hard 0.9 加权） |
+| questions | MCQuestion[] | 题目列表，按难度、知识点排序 |
+| knowledge_coverage | string[] | 覆盖知识点清单 |
+| coverage_rate | float | 相对蓝图知识点范围的覆盖率 |
+
+选题策略：题型配额 → 知识点范围 → 逐难度配额（同难度内轮转知识点）→ 同难度交换补齐覆盖。题目池不足或难度配额不可满足时，返回实际选中的题量并在日志中记录缺口，不返回半成品错误。
+
 ## 4. 统一错误码规范
 
 表格
