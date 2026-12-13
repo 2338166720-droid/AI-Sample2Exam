@@ -1,14 +1,16 @@
 from __future__ import annotations
 
+import csv
 import json
 import sys
 import uuid
+from io import StringIO
 from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, File, Form, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
@@ -40,11 +42,13 @@ from core.quality_pipeline import QualityPipeline
 from core.metrics import ExperimentMetrics
 from core.schemas import MCQuestion, QuestionType, ValidationReport
 from core.week2_models import (
+    BlindReviewSummaryData,
     ComposeParameters,
     ExportRequest,
     ExportReservation,
     GenerationConstraints,
     GenerationResult,
+    MetricsDashboardData,
     QuestionPageData,
     RagSearchData,
     ReviewCreateRequest,
@@ -689,6 +693,99 @@ def experiment_metrics():
 )
 def generated_question_summary():
     return ok(dump_model(question_metrics.summary()))
+
+
+@app.get(
+    "/api/metrics/dashboard",
+    response_model=BaseResponse,
+    summary="实验指标面板（兼容前端 dashboard 接口）",
+)
+def metrics_dashboard():
+    decisions = store.latest_decisions()
+    _, _, stats = question_bank.list_questions(
+        page=1,
+        page_size=1,
+        decisions=decisions,
+        include_fallback=True,
+    )
+    summary = question_metrics.summary()
+    data = MetricsDashboardData(
+        question_total=len(question_bank.records),
+        seed_question_total=len(question_bank.seed_by_id),
+        misconception_tag_total=len(question_bank.misconception_by_id),
+        blueprint_total=len(blueprint_service.blueprints),
+        pending_review_total=len(question_bank.records) - len(decisions),
+        reviewed_total=len(decisions),
+        approval_rate=None,
+        validation_run_total=0,
+        validation_pass_rate=summary.validation_pass_rate,
+        generation_job_total=0,
+        composed_paper_total=0,
+        image_gap_total=stats.get("image_gap_total", 0),
+        quality_report_total=0,
+        quality_status_distribution={},
+        mean_combined_confidence=None,
+        fail_category_distribution={},
+        warning_count=summary.warning_count,
+        notice_count=summary.notice_count,
+        placeholder_count=summary.placeholder_count,
+        export_total=0,
+        blind_review_total=0,
+        blind_review_summary=BlindReviewSummaryData(total=0),
+        latest_paper=None,
+    )
+    return ok(dump_model(data))
+
+
+@app.get("/api/metrics/stage4.csv", summary="导出第四周阶段实验表")
+def export_stage4_metrics():
+    summary = question_metrics.summary()
+    _, _, stats = question_bank.list_questions(
+        page=1,
+        page_size=1,
+        decisions=store.latest_decisions(),
+        include_fallback=True,
+    )
+
+    def status_at_least(value, target):
+        if value is None:
+            return "pending"
+        return "pass" if float(value) >= target else "review"
+
+    rows = [
+        ("DATA-01", "冻结题库总量", len(question_bank.records), "", "recorded", "question_bank"),
+        ("DATA-02", "生成题数量", summary.generated_questions, ">= 200", "pass" if summary.generated_questions >= 200 else "review", "v3 metrics"),
+        ("DATA-03", "知识点覆盖", summary.knowledge_point_coverage, "110", "pass" if summary.knowledge_point_coverage >= 110 else "review", "v3 metrics"),
+        ("QUAL-01", "自动验证通过率", summary.validation_pass_rate, ">= 0.90", status_at_least(summary.validation_pass_rate, 0.90), "quality pipeline"),
+        ("QUAL-02", "生成请求成功率", summary.generation_request_success_rate, ">= 0.95", status_at_least(summary.generation_request_success_rate, 0.95), "v3 metrics"),
+        ("QUAL-03", "教师题目批准率", None, ">= 0.80", "pending", "review records"),
+        ("QUAL-04", "含图题资源缺口", stats.get("image_gap_total", 0), "= 0", "pass" if stats.get("image_gap_total", 0) == 0 else "review", "question bank"),
+        ("PAPER-01", "已生成试卷数", 0, ">= 1", "pending", "composed papers"),
+        ("PAPER-02", "最近试卷知识点覆盖", None, ">= 0.80", "pending", "latest paper"),
+        ("PAPER-03", "实际导出次数", 0, ">= 1", "pending", "export artifacts"),
+        ("HUMAN-01", "盲评样本数", 0, ">= 3", "pending", "blind reviews"),
+        ("HUMAN-02", "整卷接受度均值", None, ">= 4.0", "pending", "blind reviews"),
+        ("HUMAN-03", "题意清晰度均值", None, ">= 4.0", "pending", "blind reviews"),
+        ("HUMAN-04", "难度适配均值", None, ">= 4.0", "pending", "blind reviews"),
+        ("HUMAN-05", "题目质量均值", None, ">= 4.0", "pending", "blind reviews"),
+        ("HUMAN-06", "结构相似度均值", None, ">= 4.0", "pending", "blind reviews"),
+        ("HUMAN-07", "建议直接接受比例", None, ">= 0.70", "pending", "blind reviews"),
+    ]
+    buffer = StringIO()
+    writer = csv.writer(buffer, lineterminator="\n")
+    writer.writerow(["indicator_id", "indicator", "value", "target", "status", "source"])
+    for row in rows:
+        value = "" if row[2] is None else row[2]
+        writer.writerow((*row[:2], value, *row[3:]))
+    return Response(
+        content="﻿" + buffer.getvalue(),
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": (
+                'attachment; filename="stage4-experiment-results.csv"'
+            )
+        },
+    )
 
 
 WEB_DIR = ROOT_DIR / "frontend" / "web"

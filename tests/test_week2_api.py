@@ -283,3 +283,22 @@ def test_frontend_is_served():
     response = client.get("/app/")
     assert response.status_code == 200
     assert "408 智能测评工作台" in response.text
+
+
+def test_dashboard_and_stage4_metrics_endpoints():
+    dashboard = client.get("/api/metrics/dashboard")
+    assert dashboard.status_code == 200
+    data = dashboard.json()["data"]
+    assert data["question_total"] == 300
+    assert data["seed_question_total"] == 100
+    assert data["placeholder_count"] == 116
+    assert data["validation_pass_rate"] == 1.0
+    assert data["blind_review_summary"]["total"] == 0
+
+    stage4 = client.get("/api/metrics/stage4.csv")
+    assert stage4.status_code == 200
+    assert "text/csv" in stage4.headers["content-type"]
+    text = stage4.text.lstrip("﻿")
+    assert "indicator_id,indicator,value,target,status,source" in text
+    assert "DATA-01,冻结题库总量,300" in text
+    assert "DATA-03,知识点覆盖,110" in text
