@@ -595,7 +595,10 @@ def calibrate_difficulty(req: CalibrateDifficultyRequest):
 
 @app.post("/api/paper/compose", response_model=ComposePaperResponse, summary="按蓝图约束组卷")
 def compose_paper(req: ComposePaperRequest):
-    return agent_response(ComposePaperResponse, _compose_agent.run(req))
+    response = agent_response(ComposePaperResponse, _compose_agent.run(req))
+    if response.success and response.data is not None:
+        store.save_composed_paper(response.data.model_dump(mode="json"))
+    return response
 
 
 # ========== 第三周新增：质量报告接口（验证 + 校准 + 审核标记） ==========
@@ -607,6 +610,7 @@ def quality_report(req: QualityReportRequest):
             question_pool=req.question_pool or [],
             use_cache=req.use_cache,
         )
+        store.save_quality_reports([result])
         return ok(result, msg="质量评估完成", confidence=result["combined_confidence"])
     except Exception as exc:
         logger.exception(f"[quality_report] 处理失败: {exc}")
@@ -617,6 +621,7 @@ def quality_report(req: QualityReportRequest):
 def batch_quality_report(req: BatchQualityReportRequest):
     try:
         results = QualityPipeline.batch_process(req.questions, use_cache=req.use_cache)
+        store.save_quality_reports(results)
         return ok(results, msg=f"批量评估完成 {len(results)} 题")
     except Exception as exc:
         logger.exception(f"[batch_quality_report] 处理失败: {exc}")
@@ -709,6 +714,12 @@ def metrics_dashboard():
         include_fallback=True,
     )
     summary = question_metrics.summary()
+    quality_stats = store.quality_report_stats()
+    paper_stats = store.composed_paper_stats()
+    approved_total = sum(1 for decision in decisions.values() if decision == "approve")
+    approval_rate = (
+        round(approved_total / len(decisions), 4) if decisions else None
+    )
     data = MetricsDashboardData(
         question_total=len(question_bank.records),
         seed_question_total=len(question_bank.seed_by_id),
@@ -716,23 +727,23 @@ def metrics_dashboard():
         blueprint_total=len(blueprint_service.blueprints),
         pending_review_total=len(question_bank.records) - len(decisions),
         reviewed_total=len(decisions),
-        approval_rate=None,
-        validation_run_total=0,
+        approval_rate=approval_rate,
+        validation_run_total=quality_stats["total"],
         validation_pass_rate=summary.validation_pass_rate,
-        generation_job_total=0,
-        composed_paper_total=0,
+        generation_job_total=store.count_rows("generation_jobs"),
+        composed_paper_total=paper_stats["total"],
         image_gap_total=stats.get("image_gap_total", 0),
-        quality_report_total=0,
-        quality_status_distribution={},
-        mean_combined_confidence=None,
-        fail_category_distribution={},
+        quality_report_total=quality_stats["total"],
+        quality_status_distribution=quality_stats["status_distribution"],
+        mean_combined_confidence=quality_stats["mean_confidence"],
+        fail_category_distribution=quality_stats["fail_categories"],
         warning_count=summary.warning_count,
         notice_count=summary.notice_count,
         placeholder_count=summary.placeholder_count,
-        export_total=0,
+        export_total=store.count_rows("export_reservations"),
         blind_review_total=0,
         blind_review_summary=BlindReviewSummaryData(total=0),
-        latest_paper=None,
+        latest_paper=paper_stats["latest"],
     )
     return ok(dump_model(data))
 

@@ -358,3 +358,35 @@ def test_paper_compose_endpoint_returns_exam_paper():
     assert data["total_score"] == 8
     assert len(data["questions"]) == 4
     assert data["coverage_rate"] == 1.0
+
+    dashboard = client.get("/api/metrics/dashboard").json()["data"]
+    assert dashboard["composed_paper_total"] >= 1
+    assert dashboard["latest_paper"]["paper_id"] == "PAPER-API-COMPOSE"
+    assert dashboard["latest_paper"]["total_questions"] == 4
+
+
+def test_quality_report_persists_to_dashboard_metrics():
+    question = {
+        "question_id": "API-QUALITY-001",
+        "question_type": "single_choice",
+        "stem": "以下哪种数据结构是先进先出？",
+        "options": {"A": "栈", "B": "队列", "C": "链表", "D": "树"},
+        "answer": "B",
+        "knowledge_point": "队列的定义与操作",
+        "difficulty": "medium",
+        "analysis": "队列先进先出；栈后进先出。",
+    }
+    before = client.get("/api/metrics/dashboard").json()["data"]
+    response = client.post(
+        "/api/quality/report", json={"question": question, "use_cache": False}
+    )
+    assert response.status_code == 200
+    assert response.json()["success"] is True
+
+    after = client.get("/api/metrics/dashboard").json()["data"]
+    assert after["quality_report_total"] == before["quality_report_total"] + 1
+    assert after["validation_run_total"] == after["quality_report_total"]
+    assert after["quality_status_distribution"].get("valid", 0) + after[
+        "quality_status_distribution"
+    ].get("pending_review", 0) >= 1
+    assert after["mean_combined_confidence"] is not None

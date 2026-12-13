@@ -12,11 +12,12 @@
 - 所有调用必须接入 utils.logger 日志组件
 
 #### 示例规范
-`python
+```python
 class QuestionAgent:
     def run(self, req: GenerateQuestionRequest) -> GenerateQuestionResponse:
         # 业务逻辑
         pass
+```
 ### 1.2 对外 HTTP 接口（前端对接）
 
 - 基于 FastAPI 实现，RESTful 风格
@@ -30,16 +31,14 @@ class QuestionAgent:
 
 所有接口响应结构一致：
 
-`
+```json
 {
     "success": true,
     "data": {},
     "msg": "ok",
     "confidence": 0.92
 }
-`
-
-表格
+```
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
@@ -50,18 +49,68 @@ class QuestionAgent:
 
 ## 3. 接口清单
 
-表格
+### 3.0 基础与 Agent 接口
 
-| 接口路径 | 方法 | 功能 | 对应 Agent |
+| 接口路径 | 方法 | 功能 | 对应 Agent / 模块 |
 | --- | --- | --- | --- |
-| /health | GET | 服务健康检查 | - |
-| /api/exam/parse | POST | 解析样例卷，生成试卷蓝图 | 解析 Agent |
-| /api/question/generate | POST | 按约束批量生成题目 | 出题 Agent |
-| /api/question/validate | POST | 多维度自动验证题目 | 验证 Agent |
-| /api/question/calibrate | POST | IRT 难度参数校准 | 校准 Agent |
-| /api/paper/compose | POST | 按蓝图约束组卷 | 组卷 Agent |
-| /api/quality/report | POST | 单题质量报告（验证+校准+审核标记） | 质量流水线 |
-| /api/quality/report/batch | POST | 批量质量报告 | 质量流水线 |
+| `/health` | GET | 服务健康检查 | - |
+| `/api/exam/parse` | POST | 解析样例卷，生成试卷蓝图 | 解析 Agent |
+| `/api/exams/upload` | POST | 上传样例卷文件（解析预留） | 文件服务 |
+| `/api/question/generate` | POST | 按约束批量生成题目 | 出题 Agent |
+| `/api/question/validate` | POST | 多维度自动验证题目 | 验证 Agent |
+| `/api/question/calibrate` | POST | IRT 难度参数校准 | 校准 Agent |
+| `/api/paper/compose` | POST | 按蓝图约束组卷，返回 `ExamPaper` | 组卷 Agent |
+| `/api/quality/report` | POST | 单题质量报告（验证+校准+审核标记） | 质量流水线 |
+| `/api/quality/report/batch` | POST | 批量质量报告 | 质量流水线 |
+
+### 3.0.1 题库与蓝图接口
+
+| 接口路径 | 方法 | 功能 |
+| --- | --- | --- |
+| `/api/questions` | GET | 题目分页筛选（默认 184，`include_fallback=true` 返回 300） |
+| `/api/questions/facets` | GET | 科目 / 年份 / 知识点 / 误解标签筛选项 |
+| `/api/questions/{question_id}` | GET | 题目详情 |
+| `/api/generated-questions` | GET | 第四周冻结生成题库视图（默认 184） |
+| `/api/generated-questions/facets` | GET | 生成题库筛选项 |
+| `/api/generated-questions/{question_id}` | GET | 生成题库题目详情 |
+| `/api/blueprints` | GET | 官方试卷蓝图列表（支持 scope / subject / year 过滤） |
+| `/api/blueprints/{blueprint_id}` | GET | 单个官方蓝图 |
+| `/api/rag/search` | GET | 种子题 RAG 检索 |
+
+### 3.0.2 审核、生成任务与导出
+
+| 接口路径 | 方法 | 功能 |
+| --- | --- | --- |
+| `/api/reviews/pending` | GET | 待审核题目 |
+| `/api/questions/{question_id}/review` | POST | 提交人工审核决定（approve / reject / return） |
+| `/api/questions/{question_id}/review-history` | GET | 审核历史 |
+| `/api/generation/request` | POST | 创建生成任务（冻结题库检索演示） |
+| `/api/generation/{job_id}` | GET | 查询生成任务 |
+| `/api/paper/compose-preview` | POST | 按前端 `ComposeParameters` 生成本地预览卷 |
+| `/api/papers/export` | POST | 试卷导出（PDF 预留，DOCX / JSON 可用） |
+
+### 3.0.3 指标接口
+
+| 接口路径 | 方法 | 功能 |
+| --- | --- | --- |
+| `/api/metrics/dashboard` | GET | 指标面板：题库、质量报告、审核、组卷、导出 |
+| `/api/metrics/experiment` | GET | 按 `ExperimentMetrics` 口径输出批量实验指标 |
+| `/api/metrics/questions/summary` | GET | 300 题生成题库质量指标 |
+| `/api/metrics/stage4.csv` | GET | 第四周阶段实验表（CSV） |
+
+`/api/metrics/dashboard` 关键字段：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `question_total` / `seed_question_total` / `placeholder_count` | int | 300 基线 / 100 种子 / 116 占位 |
+| `validation_run_total` / `quality_report_total` | int | 已执行质量报告数（持久化于 SQLite） |
+| `quality_status_distribution` | dict | `valid` / `pending_review` / `invalid` 计数 |
+| `mean_combined_confidence` | float? | 综合置信度均值 |
+| `fail_category_distribution` | dict | 失败分类累计 |
+| `reviewed_total` / `approval_rate` | int / float? | 已审核数 / 通过率 |
+| `composed_paper_total` / `latest_paper` | int / dict? | 组卷数 / 最近一张试卷 |
+| `generation_job_total` / `export_total` | int | 生成任务数 / 导出预留数 |
+| `blind_review_total` / `blind_review_summary` | int / dict? | 盲评数据（暂无时保持 0） |
 
 ## 3.1 质量报告接口（第三周新增）
 

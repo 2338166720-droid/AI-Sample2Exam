@@ -74,6 +74,28 @@ class RuntimeStore:
                     status TEXT NOT NULL,
                     created_at TEXT NOT NULL
                 );
+
+                CREATE TABLE IF NOT EXISTS quality_reports (
+                    report_id TEXT PRIMARY KEY,
+                    question_id TEXT NOT NULL,
+                    review_status TEXT NOT NULL,
+                    validation_status TEXT,
+                    combined_confidence REAL,
+                    fail_categories_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_quality_report_created
+                    ON quality_reports(created_at);
+
+                CREATE TABLE IF NOT EXISTS composed_papers (
+                    paper_id TEXT PRIMARY KEY,
+                    paper_title TEXT NOT NULL,
+                    total_questions INTEGER NOT NULL,
+                    total_score INTEGER NOT NULL,
+                    coverage_rate REAL,
+                    created_at TEXT NOT NULL
+                );
                 """
             )
 
@@ -241,3 +263,133 @@ class RuntimeStore:
                     now_iso(),
                 ),
             )
+
+    # ---------- 质量报告 / 组卷指标（第四周步骤 6） ----------
+    def save_quality_reports(self, results: list[dict[str, Any]]) -> int:
+        """持久化质量流水线结果，供指标面板统计。"""
+        if not results:
+            return 0
+        created_at = now_iso()
+        rows = []
+        for result in results:
+            validation = result.get("validation_report") or {}
+            rows.append(
+                (
+                    f"qr-{uuid.uuid4().hex}",
+                    str(result.get("question_id") or validation.get("question_id") or ""),
+                    str(result.get("review_status") or ""),
+                    validation.get("validation_status"),
+                    _as_float(result.get("combined_confidence")),
+                    json.dumps(
+                        validation.get("fail_categories") or {}, ensure_ascii=False
+                    ),
+                    created_at,
+                )
+            )
+        with self._connect() as connection:
+            connection.executemany(
+                """
+                INSERT INTO quality_reports(
+                    report_id, question_id, review_status, validation_status,
+                    combined_confidence, fail_categories_json, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                rows,
+            )
+        return len(rows)
+
+    def quality_report_stats(self) -> dict[str, Any]:
+        with self._connect() as connection:
+            total = connection.execute(
+                "SELECT COUNT(*) AS n FROM quality_reports"
+            ).fetchone()["n"]
+            mean_row = connection.execute(
+                "SELECT AVG(combined_confidence) AS mean FROM quality_reports"
+            ).fetchone()
+            status_rows = connection.execute(
+                """
+                SELECT review_status, COUNT(*) AS n
+                FROM quality_reports
+                GROUP BY review_status
+                """
+            ).fetchall()
+            fail_rows = connection.execute(
+                "SELECT fail_categories_json FROM quality_reports"
+            ).fetchall()
+        fail_categories: dict[str, int] = {}
+        for row in fail_rows:
+            try:
+                payload = json.loads(row["fail_categories_json"] or "{}")
+            except (TypeError, ValueError):
+                continue
+            for key, value in payload.items():
+                fail_categories[key] = fail_categories.get(key, 0) + int(value or 0)
+        return {
+            "total": int(total or 0),
+            "mean_confidence": (
+                round(float(mean_row["mean"]), 4)
+                if mean_row and mean_row["mean"] is not None
+                else None
+            ),
+            "status_distribution": {
+                row["review_status"]: int(row["n"]) for row in status_rows
+            },
+            "fail_categories": fail_categories,
+        }
+
+    def save_composed_paper(self, paper: dict[str, Any]) -> None:
+        paper_id = str(paper.get("paper_id") or "")
+        if not paper_id:
+            return
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT OR REPLACE INTO composed_papers(
+                    paper_id, paper_title, total_questions, total_score,
+                    coverage_rate, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    paper_id,
+                    str(paper.get("paper_title") or ""),
+                    int(paper.get("total_questions") or 0),
+                    int(paper.get("total_score") or 0),
+                    _as_float(paper.get("coverage_rate")),
+                    now_iso(),
+                ),
+            )
+
+    def composed_paper_stats(self) -> dict[str, Any]:
+        with self._connect() as connection:
+            total = connection.execute(
+                "SELECT COUNT(*) AS n FROM composed_papers"
+            ).fetchone()["n"]
+            latest = connection.execute(
+                """
+                SELECT paper_id, paper_title, total_questions, total_score,
+                       coverage_rate, created_at
+                FROM composed_papers
+                ORDER BY created_at DESC
+                LIMIT 1
+                """
+            ).fetchone()
+        return {
+            "total": int(total or 0),
+            "latest": dict(latest) if latest else None,
+        }
+
+    def count_rows(self, table: str) -> int:
+        """通用计数（仅接受白名单表名，避免 SQL 注入）。"""
+        allowed = {"generation_jobs", "export_reservations", "review_records"}
+        if table not in allowed:
+            raise ValueError(f"不允许统计的表：{table}")
+        with self._connect() as connection:
+            row = connection.execute(f"SELECT COUNT(*) AS n FROM {table}").fetchone()
+        return int(row["n"] or 0)
+
+
+def _as_float(value: Any) -> float | None:
+    try:
+        return float(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
