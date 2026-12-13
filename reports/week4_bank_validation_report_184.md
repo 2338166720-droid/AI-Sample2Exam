@@ -1,13 +1,13 @@
 # 第四周全量题库验证报告
 
-- 生成时间：2026-12-12 22:02:55
+- 生成时间：2026-12-12 23:45:26
 - 题库文件：`data/frozen/408/question_bank_v3/408_question_bank_v3.jsonl`（184 题）
 - 验证模式：`frozen_bank_audit`（冻结题库审计，整库作为语义查重对比池）
 - 校准配置：IRT 2PL，分块 50 题，模拟学生 200 人/块，seed=42（可复现）
 - 来源分布：seed 100、kg_rag_generated 84
 - 题型分布：single_choice 184
 - 已标记占位题：0 题（is_placeholder=true，前端默认过滤）
-- 全量耗时：15.61s
+- 全量耗时：50.68s
 
 > 说明：难度分布按题库 difficulty_level（1–5 映射 easy/medium/hard）统计；100 道种子题在接口/前端仍按 `unlabeled` 展示。区分度统计仅覆盖验证通过且校准成功的题目。
 
