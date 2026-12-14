@@ -1,8 +1,9 @@
 # MVP LLM 生成链路 Runbook v1
 
-- 生成时间：2026-12-14 22:21:34
-- 缓存题：12 道（`data\frozen\408\mvp\demo_llm_generation_cache_v1.jsonl`）
-- 缓存来源：`pilot_20261213`
+- 生成时间：2026-12-15
+- 缓存题：15 道（`data\frozen\408\mvp\demo_llm_generation_cache_v1.jsonl`）
+- 缓存来源：`pilot_20261213`（live 端点不可用时的已验证兜底）
+- 生成脚本：`scripts/generate_mvp_cache.py`
 - 主链路：`POST /api/generation/request`（MVP 不使用 `/api/question/generate`）
 
 ## 1. 三级兜底
@@ -50,7 +51,11 @@ def generate_with_fallback(constraints):
 ## 4. 运行与复现
 
 ```bash
-venv/Scripts/python.exe scripts/run_mvp_llm_smoke_and_cache.py
+# P3 缓存题、trace 与失败样例
+venv/Scripts/python.exe scripts/generate_mvp_cache.py --mode fallback
+
+# 端点恢复后可尝试 live 生成（失败少于 10 道自动回退历史试点题）
+venv/Scripts/python.exe scripts/generate_mvp_cache.py --mode auto
 ```
 
 ## 5. 已知限制
