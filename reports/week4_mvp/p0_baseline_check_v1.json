@@ -1,0 +1,498 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "section": "P0 文件与契约路径",
+      "name": "冻结题库文件存在",
+      "status": "PASS",
+      "expected": true,
+      "actual": true,
+      "detail": "data/frozen/408/v3.3_unified_baseline_release/408_question_bank_v3.jsonl"
+    },
+    {
+      "section": "P0 文件与契约路径",
+      "name": "占位题清单存在",
+      "status": "PASS",
+      "expected": true,
+      "actual": true,
+      "detail": "data/frozen/408/question_bank_v3/placeholder_question_ids_v1.csv"
+    },
+    {
+      "section": "P0 文件与契约路径",
+      "name": "MVP 60 题文件存在",
+      "status": "PASS",
+      "expected": true,
+      "actual": true,
+      "detail": "docs/integration/hjy-week4/mvp/mvp_question_subset_v1.jsonl"
+    },
+    {
+      "section": "P0 文件与契约路径",
+      "name": "接口契约文件存在",
+      "status": "PASS",
+      "expected": true,
+      "actual": true,
+      "detail": "docs/integration/hjy-week4/mvp/mvp_contract_hjy_to_dyh_cxj_v1.md"
+    },
+    {
+      "section": "P0 文件与契约路径",
+      "name": "P0 基准确认文档存在",
+      "status": "PASS",
+      "expected": true,
+      "actual": true,
+      "detail": "docs/integration/hjy-week4/mvp/mvp_baseline_decision_v1.md"
+    },
+    {
+      "section": "P0 题库口径",
+      "name": "总题量",
+      "status": "PASS",
+      "expected": 300,
+      "actual": 300,
+      "detail": ""
+    },
+    {
+      "section": "P0 题库口径",
+      "name": "占位题数量",
+      "status": "PASS",
+      "expected": 116,
+      "actual": 116,
+      "detail": ""
+    },
+    {
+      "section": "P0 题库口径",
+      "name": "可用题数量",
+      "status": "PASS",
+      "expected": 184,
+      "actual": 184,
+      "detail": ""
+    },
+    {
+      "section": "P0 题库口径",
+      "name": "可用题来源构成",
+      "status": "PASS",
+      "expected": {
+        "seed": 100,
+        "kg_rag_generated": 84
+      },
+      "actual": {
+        "kg_rag_generated": 84,
+        "seed": 100
+      },
+      "detail": ""
+    },
+    {
+      "section": "P0 题库口径",
+      "name": "占位题来源构成",
+      "status": "PASS",
+      "expected": {
+        "kg_rag_deterministic_fallback": 116
+      },
+      "actual": {
+        "kg_rag_deterministic_fallback": 116
+      },
+      "detail": ""
+    },
+    {
+      "section": "P0 题库口径",
+      "name": "可用题 question_id 唯一",
+      "status": "PASS",
+      "expected": 184,
+      "actual": 184,
+      "detail": ""
+    },
+    {
+      "section": "P0 题库口径",
+      "name": "可用题 validation_status=passed",
+      "status": "PASS",
+      "expected": 184,
+      "actual": 184,
+      "detail": ""
+    },
+    {
+      "section": "P0 题库口径",
+      "name": "可用题选项数为 4",
+      "status": "PASS",
+      "expected": 184,
+      "actual": 184,
+      "detail": ""
+    },
+    {
+      "section": "P0 题库口径",
+      "name": "可用题答案为 A/B/C/D",
+      "status": "PASS",
+      "expected": 184,
+      "actual": 184,
+      "detail": ""
+    },
+    {
+      "section": "P0 题库口径",
+      "name": "可用题 question_id 非空",
+      "status": "PASS",
+      "expected": 184,
+      "actual": 184,
+      "detail": ""
+    },
+    {
+      "section": "P0 题库口径",
+      "name": "可用题 题干 非空",
+      "status": "PASS",
+      "expected": 184,
+      "actual": 184,
+      "detail": ""
+    },
+    {
+      "section": "P0 题库口径",
+      "name": "可用题 解析 非空",
+      "status": "PASS",
+      "expected": 184,
+      "actual": 184,
+      "detail": ""
+    },
+    {
+      "section": "P0 题库口径",
+      "name": "可用题 primary_kp_id 非空",
+      "status": "PASS",
+      "expected": 184,
+      "actual": 184,
+      "detail": ""
+    },
+    {
+      "section": "P0 题库口径",
+      "name": "可用题 primary_kp_name 非空",
+      "status": "PASS",
+      "expected": 184,
+      "actual": 184,
+      "detail": ""
+    },
+    {
+      "section": "P0 题库口径",
+      "name": "可用题 difficulty_level 非空",
+      "status": "PASS",
+      "expected": 184,
+      "actual": 184,
+      "detail": ""
+    },
+    {
+      "section": "P0 题库口径",
+      "name": "可用题 bloom_level 非空",
+      "status": "PASS",
+      "expected": 184,
+      "actual": 184,
+      "detail": ""
+    },
+    {
+      "section": "P1 MVP 60 题契约",
+      "name": "MVP 题量",
+      "status": "PASS",
+      "expected": 60,
+      "actual": 60,
+      "detail": ""
+    },
+    {
+      "section": "P1 MVP 60 题契约",
+      "name": "MVP question_id 唯一",
+      "status": "PASS",
+      "expected": 60,
+      "actual": 60,
+      "detail": ""
+    },
+    {
+      "section": "P1 MVP 60 题契约",
+      "name": "MVP 学科分布",
+      "status": "PASS",
+      "expected": {
+        "数据结构": 15,
+        "计算机组成原理": 15,
+        "操作系统": 15,
+        "计算机网络": 15
+      },
+      "actual": {
+        "操作系统": 15,
+        "数据结构": 15,
+        "计算机组成原理": 15,
+        "计算机网络": 15
+      },
+      "detail": ""
+    },
+    {
+      "section": "P1 MVP 60 题契约",
+      "name": "MVP 难度分布",
+      "status": "PASS",
+      "expected": {
+        "easy": 16,
+        "medium": 32,
+        "hard": 12
+      },
+      "actual": {
+        "easy": 16,
+        "hard": 12,
+        "medium": 32
+      },
+      "detail": ""
+    },
+    {
+      "section": "P1 MVP 60 题契约",
+      "name": "MVP Bloom 分布",
+      "status": "PASS",
+      "expected": {
+        "remember": 2,
+        "understand": 23,
+        "apply": 25,
+        "analyze": 10
+      },
+      "actual": {
+        "analyze": 10,
+        "apply": 25,
+        "remember": 2,
+        "understand": 23
+      },
+      "detail": ""
+    },
+    {
+      "section": "P1 MVP 60 题契约",
+      "name": "MVP 来源分布",
+      "status": "PASS",
+      "expected": {
+        "seed": 51,
+        "kg_rag_generated": 9
+      },
+      "actual": {
+        "kg_rag_generated": 9,
+        "seed": 51
+      },
+      "detail": ""
+    },
+    {
+      "section": "P1 MVP 60 题契约",
+      "name": "MVP 占位题数量",
+      "status": "PASS",
+      "expected": 0,
+      "actual": 0,
+      "detail": ""
+    },
+    {
+      "section": "P1 MVP 60 题契约",
+      "name": "MVP validation_status=passed",
+      "status": "PASS",
+      "expected": 60,
+      "actual": 60,
+      "detail": ""
+    },
+    {
+      "section": "P1 MVP 60 题契约",
+      "name": "MVP source_type 仅 seed/kg_rag_generated",
+      "status": "PASS",
+      "expected": 60,
+      "actual": 60,
+      "detail": ""
+    },
+    {
+      "section": "P1 MVP 60 题契约",
+      "name": "MVP options 为四元素数组",
+      "status": "PASS",
+      "expected": 60,
+      "actual": 60,
+      "detail": ""
+    },
+    {
+      "section": "P1 MVP 60 题契约",
+      "name": "MVP 答案为 A/B/C/D",
+      "status": "PASS",
+      "expected": 60,
+      "actual": 60,
+      "detail": ""
+    },
+    {
+      "section": "P1 MVP 60 题契约",
+      "name": "MVP id == question_id",
+      "status": "PASS",
+      "expected": 60,
+      "actual": 60,
+      "detail": ""
+    },
+    {
+      "section": "P1 MVP 60 题契约",
+      "name": "MVP stem_text == stem",
+      "status": "PASS",
+      "expected": 60,
+      "actual": 60,
+      "detail": ""
+    },
+    {
+      "section": "P1 MVP 60 题契约",
+      "name": "MVP explanation_text == analysis",
+      "status": "PASS",
+      "expected": 60,
+      "actual": 60,
+      "detail": ""
+    },
+    {
+      "section": "P1 MVP 60 题契约",
+      "name": "MVP stem_text 非空",
+      "status": "PASS",
+      "expected": 60,
+      "actual": 60,
+      "detail": ""
+    },
+    {
+      "section": "P1 MVP 60 题契约",
+      "name": "MVP explanation_text 非空",
+      "status": "PASS",
+      "expected": 60,
+      "actual": 60,
+      "detail": ""
+    },
+    {
+      "section": "P1 MVP 60 题契约",
+      "name": "MVP primary_kp_id 非空",
+      "status": "PASS",
+      "expected": 60,
+      "actual": 60,
+      "detail": ""
+    },
+    {
+      "section": "P1 MVP 60 题契约",
+      "name": "MVP primary_kp_name 非空",
+      "status": "PASS",
+      "expected": 60,
+      "actual": 60,
+      "detail": ""
+    },
+    {
+      "section": "P1 MVP 60 题契约",
+      "name": "MVP difficulty_level 非空",
+      "status": "PASS",
+      "expected": 60,
+      "actual": 60,
+      "detail": ""
+    },
+    {
+      "section": "P1 MVP 60 题契约",
+      "name": "MVP bloom_level 非空",
+      "status": "PASS",
+      "expected": 60,
+      "actual": 60,
+      "detail": ""
+    },
+    {
+      "section": "P1 MVP 60 题契约",
+      "name": "MVP 题目全部来自可用题库",
+      "status": "PASS",
+      "expected": 60,
+      "actual": 60,
+      "detail": ""
+    },
+    {
+      "section": "P1 MVP 60 题契约",
+      "name": "MVP 题目均不在占位清单",
+      "status": "PASS",
+      "expected": 0,
+      "actual": 0,
+      "detail": ""
+    },
+    {
+      "section": "运行时过滤行为",
+      "name": "默认列表可用题数",
+      "status": "PASS",
+      "expected": 184,
+      "actual": 184,
+      "detail": ""
+    },
+    {
+      "section": "运行时过滤行为",
+      "name": "mvp_only=true 题数",
+      "status": "PASS",
+      "expected": 60,
+      "actual": 60,
+      "detail": ""
+    },
+    {
+      "section": "运行时过滤行为",
+      "name": "显式占位题审计数",
+      "status": "PASS",
+      "expected": 116,
+      "actual": 116,
+      "detail": ""
+    },
+    {
+      "section": "运行时过滤行为",
+      "name": "mvp_only 结果不含占位题",
+      "status": "PASS",
+      "expected": 0,
+      "actual": 0,
+      "detail": ""
+    },
+    {
+      "section": "运行时过滤行为",
+      "name": "mvp_only 结果不含回退题",
+      "status": "PASS",
+      "expected": 0,
+      "actual": 0,
+      "detail": ""
+    },
+    {
+      "section": "运行时过滤行为",
+      "name": "facets(mvp_only) 学科分布",
+      "status": "PASS",
+      "expected": {
+        "数据结构": 15,
+        "计算机组成原理": 15,
+        "操作系统": 15,
+        "计算机网络": 15
+      },
+      "actual": {
+        "操作系统": 15,
+        "数据结构": 15,
+        "计算机组成原理": 15,
+        "计算机网络": 15
+      },
+      "detail": ""
+    },
+    {
+      "section": "运行时过滤行为",
+      "name": "facets(mvp_only) 难度分布",
+      "status": "PASS",
+      "expected": {
+        "easy": 16,
+        "medium": 32,
+        "hard": 12
+      },
+      "actual": {
+        "easy": 16,
+        "hard": 12,
+        "medium": 32
+      },
+      "detail": ""
+    },
+    {
+      "section": "运行时过滤行为",
+      "name": "facets(mvp_only) Bloom 分布",
+      "status": "PASS",
+      "expected": {
+        "remember": 2,
+        "understand": 23,
+        "apply": 25,
+        "analyze": 10
+      },
+      "actual": {
+        "analyze": 10,
+        "apply": 25,
+        "remember": 2,
+        "understand": 23
+      },
+      "detail": ""
+    },
+    {
+      "section": "集成分支对齐",
+      "name": "当前开发分支",
+      "status": "PASS",
+      "expected": "feature/mvp-wednesday",
+      "actual": "feature/mvp-wednesday",
+      "detail": ""
+    }
+  ],
+  "notes": [
+    "可用题中 84 道仅提供 stem 别名、84 道仅提供 analysis 别名；运行时会归一化为 stem_text/explanation_text。",
+    "统一集成分支为 feature/mvp-wednesday；DyH 个人分支为 feature/dyh-mvp-wednesday。",
+    "本地 AI-Sample2Exam-feature-mvp-wednesday 仅为只读参考快照，未修改、未提交。"
+  ]
+}

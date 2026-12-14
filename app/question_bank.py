@@ -32,6 +32,7 @@ GENERATION_TRACE_FILE = (
 PLACEHOLDER_FILE = (
     FROZEN_DIR / "question_bank_v3" / "placeholder_question_ids_v1.csv"
 )
+# MVP 冻结题集（60 道，HJY P1 契约）
 MVP_SUBSET_FILE = (
     ROOT_DIR
     / "docs"
@@ -144,6 +145,7 @@ class FrozenQuestionBank:
         }
         self.by_id = {row["id"]: row for row in self.records}
         self.kp_by_id = {row["kp_id"]: row for row in self.knowledge_points}
+        # MVP 冻结题集：文件缺失时 mvp_ids 为空，mvp_only 查询返回空列表
         self.mvp_ids = (
             {row["question_id"] for row in read_jsonl(MVP_SUBSET_FILE)}
             if MVP_SUBSET_FILE.exists()
