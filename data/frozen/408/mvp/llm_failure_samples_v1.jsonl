@@ -1,1 +1,0 @@
-{"stage": "P3_cache_generation", "slot_index": -1, "question_id": null, "knowledge_point": "LIVE_LLM", "primary_kp_id": null, "difficulty": null, "attempt": null, "source": "pilot_20261213", "error": "按 --mode fallback 使用 12/13 已验证试点题生成 15 道缓存题；live 端点状态见 reports/week4_mvp/llm_smoke_test_v1.md", "validation": null, "elapsed_seconds": null, "raw_response": null}
