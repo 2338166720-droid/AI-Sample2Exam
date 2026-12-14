@@ -92,6 +92,8 @@ class QuestionFacets(BaseModel):
     years: Dict[str, int]
     review_statuses: Dict[str, int]
     validation_statuses: Dict[str, int] = Field(default_factory=dict)
+    difficulty_levels: Dict[str, int] = Field(default_factory=dict)
+    bloom_levels: Dict[str, int] = Field(default_factory=dict)
     knowledge_points: List[KnowledgePointView]
     misconception_tags: List[MisconceptionTagView] = Field(default_factory=list)
 

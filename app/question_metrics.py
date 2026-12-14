@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 from collections import Counter
 from pathlib import Path
 from statistics import mean
@@ -14,6 +15,7 @@ METRICS_DIR = ROOT_DIR / "data" / "frozen" / "408" / "question_bank_v3"
 QUESTION_CSV = METRICS_DIR / "408_question_bank_v3.csv"
 METRICS_CSV = METRICS_DIR / "408_generation_metrics_v3.csv"
 SUMMARY_JSON = METRICS_DIR / "408_generation_metrics_v3_summary.json"
+VALIDATION_REPORT = ROOT_DIR / "reports" / "week4_bank_validation_report.md"
 
 
 class GeneratedQuestionMetrics:
@@ -25,6 +27,28 @@ class GeneratedQuestionMetrics:
             if SUMMARY_JSON.exists()
             else {}
         )
+        self.validation_report_text = (
+            VALIDATION_REPORT.read_text(encoding="utf-8")
+            if VALIDATION_REPORT.exists()
+            else ""
+        )
+
+    def _validation_report_counts(self) -> tuple[int, int]:
+        """读取脚本生成的 300 题验证报告中的 warning / notice 计数。"""
+        notice_match = re.search(
+            r"\|\s*draft_tag\s*\|\s*(\d+)\s*\|",
+            self.validation_report_text,
+        )
+        warning_match = re.search(
+            r"## 警告分布.*?无警告（(\d+) 条）",
+            self.validation_report_text,
+            flags=re.S,
+        )
+        notice_count = int(notice_match.group(1)) if notice_match else 0
+        warning_count = 0
+        if warning_match:
+            warning_count = int(warning_match.group(1))
+        return warning_count, notice_count
 
     @staticmethod
     def _ordered(counter: Counter, keys: list[str]) -> dict[str, int]:
@@ -32,6 +56,7 @@ class GeneratedQuestionMetrics:
 
     def summary(self) -> QuestionBankMetricsData:
         total = len(self.rows)
+        report_warning_count, report_notice_count = self._validation_report_counts()
         validation_passed = sum(
             row.get("validation_status") == "passed" for row in self.rows
         )
@@ -162,8 +187,14 @@ class GeneratedQuestionMetrics:
             source_type_distribution=dict(sources),
             question_type_distribution=dict(question_types),
             knowledge_point_counts=knowledge_counts,
-            warning_count=int(structured.get("warning_count", 0)),
-            notice_count=int(structured.get("notice_count", 0)),
+            warning_count=max(
+                int(structured.get("warning_count", 0)),
+                report_warning_count,
+            ),
+            notice_count=max(
+                int(structured.get("notice_count", 0)),
+                report_notice_count,
+            ),
             placeholder_count=int(structured.get("placeholder_count", 0)),
         )
 
