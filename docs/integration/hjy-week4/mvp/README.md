@@ -14,6 +14,7 @@
 | `mvp_question_subset_v1.jsonl` | 60 道 MVP 题集 |
 | `mvp_input_examples_v1.json` | 三组固定 demo 输入 |
 | `mvp_data_check_report_v1.md` | MVP 题集自检报告 |
+| `mvp_p2_p3_handoff_v1.md` | P2/P3 交接与任务说明 |
 
 ## 统一口径
 
