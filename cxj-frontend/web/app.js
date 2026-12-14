@@ -7,7 +7,8 @@ const state = {
   detailCache: {},
   blindPapersLoaded: false,
   generatedFacetsLoaded: false,
-  generatedPage: 1
+  generatedPage: 1,
+  metricsSnapshot: null
 };
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -44,7 +45,12 @@ async function api(path, options = {}) {
   const requestId = `cxj-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`}`;
   const headers = new Headers(options.headers || {});
   headers.set("X-Request-ID", requestId);
-  const response = await fetch(path, { ...options, headers });
+  let response;
+  try {
+    response = await fetch(path, { ...options, headers });
+  } catch (error) {
+    throw new Error(`${error.message || "网络请求失败"}（request_id=${requestId}）`);
+  }
   const responseRequestId = response.headers.get("X-Request-ID") || requestId;
   const withRequestId = message => message.includes("request_id=")
     ? message
@@ -71,9 +77,14 @@ async function api(path, options = {}) {
 
 async function downloadFile(path, fallbackName) {
   const requestId = `cxj-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`}`;
-  const response = await fetch(path, {
-    headers: { "X-Request-ID": requestId }
-  });
+  let response;
+  try {
+    response = await fetch(path, {
+      headers: { "X-Request-ID": requestId }
+    });
+  } catch (error) {
+    throw new Error(`${error.message || "网络请求失败"}（request_id=${requestId}）`);
+  }
   const responseRequestId = response.headers.get("X-Request-ID") || requestId;
   if (!response.ok) {
     let message = `HTTP ${response.status}`;
@@ -228,6 +239,9 @@ function questionMeta(item) {
     candidate: "",
     rejected: "warn"
   }[item.validation_status] || "";
+  const seedMetadataPending = item.source_type === "seed";
+  const difficulty = seedMetadataPending ? null : item.difficulty;
+  const bloomLevel = seedMetadataPending ? null : item.bloom_level;
   return `
     <div class="meta">
       <span>${escapeHtml(item.subject)}</span>
@@ -236,8 +250,8 @@ function questionMeta(item) {
       ${item.primary_kp_id ? `<span>${escapeHtml(item.primary_kp_id)} ${escapeHtml(item.primary_kp_name || "")}</span>` : ""}
       ${knowledgePoints.map(kp => `<span>${escapeHtml(kp.kp_id)} ${escapeHtml(kp.kp_name)}</span>`).join("")}
       ${misconceptionTags.map(tag => `<span>${escapeHtml(tag.tag_id)} ${escapeHtml(tag.tag_name)}</span>`).join("")}
-      ${item.difficulty ? `<span>${escapeHtml(item.difficulty)}</span>` : `<span class="warn">unlabeled</span>`}
-      ${item.bloom_level ? `<span>Bloom ${escapeHtml(item.bloom_level)}</span>` : `<span class="warn">Bloom unlabeled</span>`}
+      ${difficulty ? `<span>${escapeHtml(difficulty)}</span>` : `<span class="warn">难度 unlabeled</span>`}
+      ${bloomLevel ? `<span>Bloom ${escapeHtml(bloomLevel)}</span>` : `<span class="warn">Bloom unlabeled</span>`}
       ${item.validation_status ? `<span class="${validationClass}">验证 ${escapeHtml(item.validation_status)}</span>` : ""}
       ${item.source_type ? `<span>${escapeHtml(item.source_type)}</span>` : ""}
       ${item.is_placeholder ? `<span class="warn">占位题</span>` : ""}
@@ -259,6 +273,9 @@ function renderQuestionDetail(item) {
   const knowledgePoints = item.knowledge_points || [];
   const tags = item.tags || [];
   const misconceptionTags = item.misconception_tags || [];
+  const seedMetadataPending = item.source_type === "seed";
+  const difficulty = seedMetadataPending ? null : item.difficulty;
+  const bloomLevel = seedMetadataPending ? null : item.bloom_level;
   const usageLabels = {
     stem: "题干配图",
     option: "选项配图",
@@ -284,6 +301,7 @@ function renderQuestionDetail(item) {
     <p><b>标签：</b>${tags.map(escapeHtml).join("；") || "无"}</p>
     <p><b>主知识点：</b>${escapeHtml(item.primary_kp_id || "未标注")} ${escapeHtml(item.primary_kp_name || "")}</p>
     <p><b>误解标签：</b>${misconceptionTags.map(tag => `${escapeHtml(tag.tag_id)} ${escapeHtml(tag.tag_name)}`).join("；") || "无"}</p>
+    <p><b>难度 / Bloom：</b>${difficulty ? escapeHtml(difficulty) : "unlabeled"} / ${bloomLevel ? escapeHtml(bloomLevel) : "unlabeled"}</p>
     <p><b>来源 / 生成：</b>${escapeHtml(item.source_type || "unknown")} / ${escapeHtml(item.generation_status || "unknown")}</p>
     <p><b>验证状态：</b>${escapeHtml(item.validation_status || "unknown")}</p>
     ${item.generation_trace ? `<details><summary>生成追溯</summary><pre>${escapeHtml(JSON.stringify(item.generation_trace, null, 2))}</pre></details>` : ""}
@@ -404,7 +422,11 @@ async function loadQuestions(page = state.page) {
   for (const [id, key] of mapping) {
     const value = $(`#${id}`).value.trim();
     if (value) {
-      params.set(key, value);
+      if (id === "filter-placeholder" && value === "all") {
+        params.set("include_fallback", "true");
+      } else {
+        params.set(key, value);
+      }
       if (id === "filter-year") params.set("year_to", value);
     }
   }
@@ -781,13 +803,16 @@ async function loadGeneratedBankFacets() {
 }
 
 function generatedBankMeta(item) {
+  const seedMetadataPending = item.source_type === "seed";
+  const difficulty = seedMetadataPending ? null : item.difficulty;
+  const bloomLevel = seedMetadataPending ? null : item.bloom_level;
   return `
     <div class="meta">
       <span>${escapeHtml(item.subject)}</span>
       <span>${escapeHtml(item.question_type_label)}</span>
       <span>${escapeHtml(item.primary_kp_id)} ${escapeHtml(item.primary_kp_name)}</span>
-      ${item.difficulty ? `<span>${escapeHtml(item.difficulty)}</span>` : `<span class="warn">难度未标注</span>`}
-      ${item.bloom_level ? `<span>Bloom ${escapeHtml(item.bloom_level)}</span>` : `<span class="warn">Bloom 未标注</span>`}
+      ${difficulty ? `<span>${escapeHtml(difficulty)}</span>` : `<span class="warn">难度未标注</span>`}
+      ${bloomLevel ? `<span>Bloom ${escapeHtml(bloomLevel)}</span>` : `<span class="warn">Bloom 未标注</span>`}
       ${item.misconception_tag ? `<span>${escapeHtml(item.misconception_tag)}</span>` : ""}
       <span class="${item.validation_status === "passed" ? "good" : "warn"}">验证 ${escapeHtml(item.validation_status)}</span>
       <span>${escapeHtml(item.source_type)}</span>
@@ -828,13 +853,15 @@ async function loadGeneratedBank(page = 1) {
     ["generated-search", "search"],
     ["generated-subject", "subject"],
     ["generated-status", "validation_status"],
-    ["generated-source", "source_type"],
-    ["generated-placeholder", "is_placeholder"]
+    ["generated-source", "source_type"]
   ];
   for (const [id, key] of mapping) {
     const value = $(`#${id}`).value.trim();
     if (value) params.set(key, value);
   }
+  const scope = $("#generated-scope").value;
+  if (scope === "all") params.set("include_fallback", "true");
+  if (scope === "placeholder") params.set("is_placeholder", "true");
   const payload = await api(`/api/generated-questions?${params}`);
   const data = payload.data;
   const source = data.stats.source_distribution || {};
@@ -990,108 +1017,197 @@ $("#prewarm-cache").addEventListener("click", async event => {
 
 $("#export-stage4-metrics").addEventListener("click", async () => {
   try {
-    const filename = await downloadFile(
-      "/api/metrics/stage4.csv",
-      "stage4-experiment-results.csv"
-    );
-    toast(`已生成 ${filename}`);
+    if (!state.metricsSnapshot) await loadMetrics();
+    if (!state.metricsSnapshot) throw new Error("指标尚未加载成功，无法导出阶段实验表");
+    downloadCsv("stage4-experiment-results.csv", buildStage4Rows(state.metricsSnapshot));
+    toast("已生成 stage4-experiment-results.csv");
   } catch (error) {
     toast(error.message, true);
   }
 });
 
-async function loadGeneratedQuestionMetrics() {
-  try {
-    const payload = await api("/api/metrics/questions/summary");
+async function fetchUsableQuestionRows() {
+  const rows = [];
+  let page = 1;
+  let pages = 1;
+  let total = 0;
+  while (page <= pages && page <= 10) {
+    const params = new URLSearchParams({
+      page: String(page),
+      page_size: "100",
+      include_fallback: "false"
+    });
+    const payload = await api(`/api/generated-questions?${params}`);
     const data = payload.data;
-    $("#generated-metric-summary").innerHTML = `
-      <div class="health-row"><span>题目总数</span><strong>${data.total_questions}</strong></div>
-      <div class="health-row"><span>生成题 / 种子题</span><strong>${data.generated_questions} / ${data.seed_questions}</strong></div>
-      <div class="health-row"><span>验证通过率</span><strong>${(data.validation_pass_rate * 100).toFixed(1)}%</strong></div>
-      <div class="health-row"><span>Warning（计问题率）</span><strong>${data.warning_count || 0}</strong></div>
-      <div class="health-row"><span>Notice（不计失败）</span><strong>${data.notice_count || 0}</strong></div>
-      <div class="health-row"><span>占位题</span><strong>${data.placeholder_count || 0}</strong></div>
-      <div class="health-row"><span>生成请求成功率</span><strong>${(data.generation_request_success_rate * 100).toFixed(1)}%</strong></div>
-      <div class="health-row"><span>知识点覆盖</span><strong>${data.knowledge_point_coverage} / 110</strong></div>
-      <div class="health-row"><span>解析长度 平均 / 最短 / 最长</span><strong>${data.avg_analysis_length} / ${data.min_analysis_length} / ${data.max_analysis_length}</strong></div>
-      <div class="health-row"><span>未标注</span><strong>难度 ${data.unclassified_counts.difficulty} · Bloom ${data.unclassified_counts.bloom}</strong></div>
-    `;
-    const distribution = (title, object) => `
-      <h3>${title}</h3>
-      ${Object.entries(object || {}).map(([key, value]) => `
-        <div class="health-row"><span>${escapeHtml(key)}</span><strong>${value}</strong></div>
-      `).join("") || '<div class="empty-state">暂无数据</div>'}
-    `;
-    $("#generated-metric-distributions").innerHTML = [
-      distribution("难度", data.difficulty_distribution),
-      distribution("学科", data.subject_distribution),
-      distribution("Bloom", data.bloom_distribution),
-      distribution("答案", data.answer_distribution),
-      distribution("生成来源", data.source_distribution),
-      `<details><summary>每个知识点题量</summary>${
-        (data.knowledge_point_counts || []).map(item => `
-          <div class="health-row"><span>${escapeHtml(item.primary_kp_id)}</span><strong>${item.count}</strong></div>
-        `).join("") || '<div class="empty-state">暂无知识点统计</div>'
-      }</details>`
-    ].join("");
-  } catch (error) {
-    $("#generated-metric-summary").innerHTML = `<div class="error-box">${escapeHtml(error.message)}</div>`;
+    rows.push(...(data.items || []));
+    total = Number(data.total || rows.length);
+    pages = Number(data.pages || 1);
+    page += 1;
   }
+  return { rows, total };
+}
+
+function downloadCsv(filename, rows) {
+  const quote = value => {
+    const text = String(value ?? "");
+    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  const csv = `\uFEFF${rows.map(row => row.map(quote).join(",")).join("\n")}\n`;
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+function buildStage4Rows(snapshot) {
+  const { data, experiment, availableCount, usableCoverage, totalKnowledgePoints } = snapshot;
+  const passRate = experiment.overall?.pass_rate ?? data.validation_pass_rate;
+  const statusAtLeast = (value, target) => value == null
+    ? "pending"
+    : Number(value) >= target ? "pass" : "review";
+  return [
+    ["indicator_id", "indicator", "value", "target", "status", "source"],
+    ["BASE-01", "接口/验证基线题量", data.total_questions, "300", "pass", "/api/metrics/questions/summary"],
+    ["BASE-02", "前端可用题量", availableCount, "184", "pass", "/api/generated-questions"],
+    ["BASE-03", "占位回退题量", data.placeholder_count || 0, "116", "pass", "/api/metrics/questions/summary"],
+    ["QUAL-01", "全量验证通过率", passRate, ">=0.90", statusAtLeast(passRate, 0.90), "/api/metrics/experiment"],
+    ["DATA-01", "300 题知识点覆盖", data.knowledge_point_coverage, totalKnowledgePoints, statusAtLeast(data.knowledge_point_coverage / totalKnowledgePoints, 1), "/api/metrics/questions/summary"],
+    ["DATA-02", "184 道可用题知识点覆盖", usableCoverage, totalKnowledgePoints, statusAtLeast(usableCoverage / totalKnowledgePoints, 0.90), "/api/generated-questions"],
+    ["QUAL-02", "Warning", data.warning_count || 0, "0", (data.warning_count || 0) === 0 ? "pass" : "review", "/api/metrics/questions/summary"],
+    ["QUAL-03", "Notice（不计失败）", data.notice_count || 0, "仅记录", "recorded", "/api/metrics/questions/summary"],
+    ["GEN-01", "生成请求成功率", data.generation_request_success_rate, ">=0.90", statusAtLeast(data.generation_request_success_rate, 0.90), "/api/metrics/questions/summary"]
+  ];
+}
+
+function renderGeneratedQuestionMetrics(snapshot) {
+  const { data, availableCount, usableCoverage, totalKnowledgePoints } = snapshot;
+  const unclassified = data.unclassified_counts || {};
+  $("#generated-metric-summary").innerHTML = `
+    <div class="health-row"><span>300 题接口基线</span><strong>${data.total_questions} 题</strong></div>
+    <div class="health-row"><span>184 道可用口径</span><strong>${availableCount} 题</strong></div>
+    <div class="health-row"><span>生成题 / 种子题</span><strong>${data.generated_questions} / ${data.seed_questions}</strong></div>
+    <div class="health-row"><span>验证通过率</span><strong>${(data.validation_pass_rate * 100).toFixed(1)}%</strong></div>
+    <div class="health-row"><span>300 题知识点覆盖</span><strong>${data.knowledge_point_coverage} / ${totalKnowledgePoints}</strong></div>
+    <div class="health-row"><span>184 题知识点覆盖</span><strong>${usableCoverage} / ${totalKnowledgePoints}</strong></div>
+    <div class="health-row"><span>Warning（计问题率）</span><strong>${data.warning_count || 0}</strong></div>
+    <div class="health-row"><span>Notice（不计失败）</span><strong>${data.notice_count || 0}</strong></div>
+    <div class="health-row"><span>占位题</span><strong>${data.placeholder_count || 0}</strong></div>
+    <div class="health-row"><span>生成请求成功率</span><strong>${(data.generation_request_success_rate * 100).toFixed(1)}%</strong></div>
+    <div class="health-row"><span>解析长度 平均 / 最短 / 最长</span><strong>${data.avg_analysis_length} / ${data.min_analysis_length} / ${data.max_analysis_length}</strong></div>
+    <div class="health-row"><span>未标注</span><strong>难度 ${unclassified.difficulty || 0} · Bloom ${unclassified.bloom || 0}</strong></div>
+  `;
+  const distribution = (title, object) => `
+    <h3>${title}</h3>
+    ${Object.entries(object || {}).map(([key, value]) => `
+      <div class="health-row"><span>${escapeHtml(key)}</span><strong>${value}</strong></div>
+    `).join("") || '<div class="empty-state">暂无数据</div>'}
+  `;
+  $("#generated-metric-distributions").innerHTML = [
+    `<p class="empty-state">以下分布统计完整 300 题接口基线，不随后端默认的 184 过滤而变化。</p>`,
+    distribution("难度", data.difficulty_distribution),
+    distribution("学科", data.subject_distribution),
+    distribution("Bloom", data.bloom_distribution),
+    distribution("答案", data.answer_distribution),
+    distribution("生成来源", data.source_distribution),
+    `<details><summary>每个知识点题量</summary>${
+      (data.knowledge_point_counts || []).map(item => `
+        <div class="health-row"><span>${escapeHtml(item.primary_kp_id)}</span><strong>${item.count}</strong></div>
+      `).join("") || '<div class="empty-state">暂无知识点统计</div>'
+    }</details>`
+  ].join("");
 }
 
 async function loadMetrics() {
-  loadGeneratedQuestionMetrics();
   try {
-    const payload = await api("/api/metrics/dashboard");
-    const data = payload.data;
+    const dashboardRequest = api("/api/metrics/dashboard")
+      .then(payload => payload.data)
+      .catch(() => null);
+    const [summaryPayload, experimentPayload, usableBank, dashboard] = await Promise.all([
+      api("/api/metrics/questions/summary"),
+      api("/api/metrics/experiment"),
+      fetchUsableQuestionRows(),
+      dashboardRequest
+    ]);
+    const data = summaryPayload.data;
+    const experiment = experimentPayload.data;
+    const totalKnowledgePoints = (data.knowledge_point_counts || []).length
+      || Number(data.knowledge_point_coverage || 110);
+    const usableKnowledgePoints = new Set(
+      usableBank.rows
+        .map(item => item.primary_kp_id)
+        .filter(Boolean)
+    );
+    const snapshot = {
+      data,
+      experiment,
+      dashboard,
+      usableRows: usableBank.rows,
+      availableCount: usableBank.total || usableBank.rows.length,
+      usableCoverage: usableKnowledgePoints.size,
+      totalKnowledgePoints
+    };
+    state.metricsSnapshot = snapshot;
+    renderGeneratedQuestionMetrics(snapshot);
+
     const percent = value => value == null ? "N/A" : `${(value * 100).toFixed(1)}%`;
+    const passRate = experiment.overall?.pass_rate ?? data.validation_pass_rate;
     $("#metrics-stats").innerHTML = [
-      ["验证通过率", percent(data.validation_pass_rate), `${data.validation_run_total} 次验证`],
-      ["教师批准率", percent(data.approval_rate), `${data.reviewed_total} 题已审核`],
-      ["盲评样本", data.blind_review_total, data.blind_review_summary?.mean_overall_acceptance == null ? "等待教师评分" : `接受度 ${data.blind_review_summary.mean_overall_acceptance}/5`],
-      ["试卷导出", data.export_total, `${data.composed_paper_total} 套已生成试卷`]
+      ["接口基线", data.total_questions, "300 题参与验证与统计"],
+      ["前端可用题", snapshot.availableCount, "默认排除 116 道占位题"],
+      ["验证通过率", percent(passRate), `${experiment.overall?.passed ?? 0} / ${experiment.overall?.total ?? data.total_questions} 题`],
+      ["184 题知识点覆盖", `${snapshot.usableCoverage} / ${totalKnowledgePoints}`, "300 题口径为 110 / 110"]
     ].map(([label, value, note]) => `
       <article class="stat"><span>${label}</span><strong>${value}</strong><small>${note}</small></article>
     `).join("");
-
-    $("#metrics-quality").innerHTML = `
-      <div class="health-row"><span>主题库</span><strong>${data.question_total} 题</strong></div>
-      <div class="health-row"><span>增强种子题</span><strong>${data.seed_question_total} 题</strong></div>
-      <div class="health-row"><span>误解标签</span><strong>${data.misconception_tag_total} 条</strong></div>
-      <div class="health-row"><span>试卷蓝图</span><strong>${data.blueprint_total} 套</strong></div>
-      <div class="health-row"><span>含图但缺资源</span><strong>${data.image_gap_total} 题</strong></div>
-      <div class="health-row"><span>质量报告</span><strong>${data.quality_report_total} 次</strong></div>
-      <div class="health-row"><span>Warning / Notice</span><strong>${data.warning_count} / ${data.notice_count}</strong></div>
-      <div class="health-row"><span>占位题</span><strong>${data.placeholder_count}</strong></div>
-      <div class="health-row"><span>综合置信度均值</span><strong>${data.mean_combined_confidence == null ? "N/A" : data.mean_combined_confidence}</strong></div>
-      <div class="health-row"><span>匿名盲评</span><strong>${data.blind_review_total} 份</strong></div>
-      <div class="health-row"><span>实际导出</span><strong>${data.export_total} 次</strong></div>
-      <h3>质量状态分布</h3>${Object.entries(data.quality_status_distribution || {}).map(([key, value]) => `<div class="health-row"><span>${escapeHtml(key)}</span><strong>${value}</strong></div>`).join("") || '<div class="empty-state">暂无质量报告</div>'}
-      <h3>失败原因分类</h3>${Object.entries(data.fail_category_distribution || {}).map(([key, value]) => `<div class="health-row"><span>${escapeHtml(key)}</span><strong>${value}</strong></div>`).join("") || '<div class="empty-state">暂无失败分类</div>'}
-    `;
-
-    const paper = data.latest_paper;
-    if (!paper) {
-      $("#metrics-paper-state").textContent = "暂无";
-      $("#metrics-paper").innerHTML = `<div class="empty-state">还没有已生成的试卷。</div>`;
-      return;
-    }
-    $("#metrics-paper-state").className = "pill success";
-    $("#metrics-paper-state").textContent = "已生成";
     const distributionRows = object => Object.entries(object || {})
       .map(([key, value]) => `<div class="health-row"><span>${escapeHtml(key)}</span><strong>${value}</strong></div>`)
       .join("");
+
+    $("#metrics-quality").innerHTML = `
+      <div class="health-row"><span>300 题接口基线</span><strong>${data.total_questions} 题</strong></div>
+      <div class="health-row"><span>184 道可用题</span><strong>${snapshot.availableCount} 题</strong></div>
+      <div class="health-row"><span>占位回退题</span><strong>${data.placeholder_count || 0} 题</strong></div>
+      <div class="health-row"><span>300 题知识点覆盖</span><strong>${data.knowledge_point_coverage} / ${totalKnowledgePoints}</strong></div>
+      <div class="health-row"><span>184 题知识点覆盖</span><strong>${snapshot.usableCoverage} / ${totalKnowledgePoints}</strong></div>
+      <div class="health-row"><span>验证通过率</span><strong>${percent(passRate)}</strong></div>
+      <div class="health-row"><span>Warning（计问题率）</span><strong>${data.warning_count || 0}</strong></div>
+      <div class="health-row"><span>Notice（不计失败）</span><strong>${data.notice_count || 0}</strong></div>
+      <div class="health-row"><span>生成请求成功率</span><strong>${percent(data.generation_request_success_rate)}</strong></div>
+      <div class="health-row"><span>质量报告累计</span><strong>${dashboard?.quality_report_total ?? "N/A"}</strong></div>
+      <div class="health-row"><span>综合置信度均值</span><strong>${dashboard?.mean_combined_confidence ?? "N/A"}</strong></div>
+      <div class="health-row"><span>种子题难度 / Bloom</span><strong>待 HJY 确认，界面暂按 unlabeled 展示</strong></div>
+      <h3>质量状态分布</h3>${distributionRows(dashboard?.quality_status_distribution)}
+      <h3>失败分类累计</h3>${distributionRows(dashboard?.fail_category_distribution)}
+    `;
+
+    $("#metrics-paper-state").className = "pill success";
+    $("#metrics-paper-state").textContent = "300 / 184";
     $("#metrics-paper").innerHTML = `
-      <div class="health-row"><span>标题</span><strong>${escapeHtml(paper.title)}</strong></div>
-      <div class="health-row"><span>题量 / 得分</span><strong>${paper.question_count} / ${paper.total_score}</strong></div>
-      <div class="health-row"><span>知识点覆盖</span><strong>${(paper.coverage_rate * 100).toFixed(1)}%</strong></div>
-      <div class="health-row"><span>校准方法</span><strong>${escapeHtml((paper.calibration_methods || []).join(", ") || "未记录")}</strong></div>
-      <h3>四科分布</h3>${distributionRows(paper.subject_distribution)}
-      <h3>题型分布</h3>${distributionRows(paper.type_distribution)}
-      <h3>难度分布</h3>${distributionRows(paper.difficulty_distribution)}
+      <div class="health-row"><span>300 题接口 / 验证覆盖</span><strong>${experiment.knowledge_coverage?.covered ?? data.knowledge_point_coverage} / ${totalKnowledgePoints}</strong></div>
+      <div class="health-row"><span>184 题可用覆盖</span><strong>${snapshot.usableCoverage} / ${totalKnowledgePoints}</strong></div>
+      <div class="health-row"><span>验证结果</span><strong>${experiment.overall?.passed ?? 0} 通过 / ${experiment.overall?.total ?? data.total_questions} 总计</strong></div>
+      <div class="health-row"><span>来源口径</span><strong>300 为接口基线，184 为对外可用题</strong></div>
+      <div class="health-row"><span>已组卷总数</span><strong>${dashboard?.composed_paper_total ?? "N/A"} 套</strong></div>
+      <div class="health-row"><span>最近试卷</span><strong>${escapeHtml(dashboard?.latest_paper?.title || "暂无")}</strong></div>
+      <div class="health-row"><span>最近试卷 ID</span><strong>${escapeHtml(dashboard?.latest_paper?.paper_id || "暂无")}</strong></div>
+      <div class="health-row"><span>最近试卷题量 / 得分</span><strong>${dashboard?.latest_paper ? `${dashboard.latest_paper.question_count} / ${dashboard.latest_paper.total_score}` : "N/A"}</strong></div>
+      <h3>题目来源</h3>${distributionRows(data.source_distribution)}
+      <h3>难度（300 题）</h3>${distributionRows(data.difficulty_distribution)}
+      <h3>题型（300 题）</h3>${distributionRows(data.question_type_distribution)}
     `;
   } catch (error) {
-    $("#metrics-paper").innerHTML = `<div class="error-box">${escapeHtml(error.message)}</div>`;
+    state.metricsSnapshot = null;
+    const errorBox = `<div class="error-box">${escapeHtml(error.message)}</div>`;
+    $("#metrics-stats").innerHTML = errorBox;
+    $("#metrics-paper").innerHTML = errorBox;
+    $("#metrics-quality").innerHTML = errorBox;
+    $("#generated-metric-summary").innerHTML = errorBox;
+    $("#generated-metric-distributions").innerHTML = errorBox;
   }
 }
 

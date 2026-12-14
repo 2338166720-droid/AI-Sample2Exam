@@ -1,6 +1,6 @@
 # 第四周系统集成与验收说明
 
-更新时间：2026-12-09
+更新时间：2026-12-13
 
 ## 本周目标
 
@@ -34,7 +34,8 @@
 ### 3. 实际试卷导出
 
 - 页面：`#compose`
-- 生成接口：`POST /api/paper/compose-preview`
+- 交互式生成接口：`POST /api/paper/compose-preview`
+- 严格契约接口：`POST /api/paper/compose`，支持可选 `seed` / `paper_id`，响应 `data` 严格为 `ExamPaper`
 - 下载接口：
 
 ```text
@@ -45,6 +46,7 @@ GET /api/papers/{paper_id}/export?format=json&include_answers=true
 - Word 文件为标准 OOXML 文档，包含标题、题量、总分、建议时长、题干、选项、配图位置和可选答案解析。
 - JSON 文件包含试卷参数、约束报告、完整题目和可选答案。
 - 每次下载写入 `export_artifacts`，并计入指标面板与阶段实验表。
+- 组卷页保留 `constraint_report`、`irt_difficulty_distribution`、实际/请求题量等预览扩展字段；这些字段不加入严格 `ExamPaper`。
 
 ### 4. 匿名整卷盲评
 
@@ -60,9 +62,9 @@ GET /api/papers/{paper_id}/export?format=json&include_answers=true
 ### 5. 阶段实验表
 
 - 页面按钮：`#metrics` 中的“导出阶段实验表”
-- 下载接口：`GET /api/metrics/stage4.csv`
-- 当前包含：题库规模、知识点覆盖、验证通过率、教师批准率、图片缺口、试卷覆盖、导出次数和盲评均值。
-- 少于 3 份盲评时，人工评分指标标记为 `pending`，只作为流程验证，不作统计结论。
+- 数据接口：`GET /api/metrics/questions/summary`、`GET /api/metrics/experiment`、`GET /api/generated-questions`
+- CSV 由前端基于上述稳定接口生成，不再依赖根应用未保证提供的 `/api/metrics/stage4.csv`。
+- 当前包含：300 题接口基线、184 题可用口径、占位题数量、验证通过率、两套知识点覆盖、Warning、Notice 和生成请求成功率。
 
 ## 前端交互调整
 
