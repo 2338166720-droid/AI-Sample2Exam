@@ -256,6 +256,68 @@ def test_compose_preview_and_export_reservation():
     assert exported["data"]["status"] == "reserved"
 
 
+def test_compose_contract_supports_seed_and_paper_id():
+    question_pool = [
+        {
+            "question_id": f"contract-{index}",
+            "question_type": "single_choice",
+            "stem": f"组卷契约测试题 {index}",
+            "options": {"A": "选项A", "B": "选项B", "C": "选项C", "D": "选项D"},
+            "answer": "A",
+            "knowledge_point": f"知识点{index}",
+            "difficulty": difficulty,
+            "bloom_level": "understand",
+            "analysis": "用于验证严格 ExamPaper 响应。",
+            "source": "contract-test",
+            "primary_kp_id": f"KP-{index:03d}",
+            "source_type": "seed",
+            "validation_status": "passed",
+        }
+        for index, difficulty in enumerate(
+            ["easy", "easy", "medium", "medium", "hard", "hard"],
+            start=1,
+        )
+    ]
+    body = {
+        "question_pool": question_pool,
+        "blueprint": {
+            "exam_title": "严格 ExamPaper 组卷测试",
+            "total_score": 8,
+            "total_question_count": 4,
+            "question_type_ratio": {"single_choice": 1.0},
+            "knowledge_scope": [f"知识点{index}" for index in range(1, 7)],
+            "difficulty_distribution": {
+                "easy": 0.25,
+                "medium": 0.5,
+                "hard": 0.25,
+            },
+            "bloom_distribution": {},
+        },
+        "seed": 2027,
+        "paper_id": "paper-contract-fixed",
+    }
+    first = client.post("/api/paper/compose", json=body).json()
+    second = client.post("/api/paper/compose", json=body).json()
+    assert first["success"] is True
+    assert second["success"] is True
+    assert first["data"]["paper_id"] == "paper-contract-fixed"
+    assert first["data"]["total_questions"] == 4
+    assert set(first["data"]) == {
+        "paper_id",
+        "paper_title",
+        "total_score",
+        "total_questions",
+        "average_difficulty",
+        "questions",
+        "knowledge_coverage",
+        "coverage_rate",
+        "generate_time",
+    }
+    assert [item["question_id"] for item in first["data"]["questions"]] == [
+        item["question_id"] for item in second["data"]["questions"]
+    ]
+
+
 def _compose_export_test_paper(count: int = 5):
     return client.post(
         "/api/paper/compose-preview",
@@ -413,7 +475,7 @@ def test_generated_question_metrics_contract():
     assert data["question_type_distribution"] == {"single_choice": 300}
     assert len(data["knowledge_point_counts"]) == 110
     assert data["warning_count"] == 0
-    assert data["notice_count"] == 0
+    assert data["notice_count"] == 100
     assert data["placeholder_count"] == 116
 
 

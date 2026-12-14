@@ -96,6 +96,8 @@ class CalibrateDifficultyResponse(BaseResponse):
 class ComposePaperRequest(BaseModel):
     question_pool: List[MCQuestion] = Field(description="题目池")
     blueprint: ExamBlueprint = Field(description="试卷蓝图约束")
+    seed: Optional[int] = Field(default=None, description="选题随机种子，固定后可复现")
+    paper_id: Optional[str] = Field(default=None, description="指定试卷 ID；缺省自动生成")
 
 
 class ComposePaperResponse(BaseResponse):

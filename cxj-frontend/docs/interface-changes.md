@@ -7,7 +7,7 @@
 | `/api/papers/personalized-preview` | POST | 按薄弱知识点权重生成个性化练习卷 |
 | `/api/papers` | GET | 查询已生成试卷 |
 | `/api/papers/{paper_id}` | GET | 查询试卷参数、题目与约束结果 |
-| `/api/metrics/dashboard` | GET | 汇总验证、审核、组卷和资源指标 |
+| `/api/metrics/dashboard` | GET | 后端兼容接口；当前指标页改用 `summary + experiment`，不依赖此路由 |
 | `/api/metrics/questions/summary` | GET | 300 道生成题库质量与分布 |
 | `/api/quality/report` | POST | 单题验证 + IRT 校准 + 审核状态标记 |
 | `/api/quality/report/batch` | POST | 批量质量报告 |

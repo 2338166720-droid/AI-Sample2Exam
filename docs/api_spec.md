@@ -59,7 +59,7 @@ class QuestionAgent:
 | /api/question/generate | POST | 按约束批量生成题目 | 出题 Agent |
 | /api/question/validate | POST | 多维度自动验证题目 | 验证 Agent |
 | /api/question/calibrate | POST | IRT 难度参数校准 | 校准 Agent |
-| /api/paper/compose | POST | 按蓝图约束组卷 | 组卷 Agent |
+| /api/paper/compose | POST | 按蓝图约束组卷，返回严格 `ExamPaper` | 组卷 Agent |
 | /api/quality/report | POST | 单题质量报告（验证+校准+审核标记） | 质量流水线 |
 | /api/quality/report/batch | POST | 批量质量报告 | 质量流水线 |
 
@@ -83,6 +83,31 @@ class QuestionAgent:
 | pipeline_steps | string[] | 已执行步骤，如 ["validation", "calibration"] |
 
 流程：Schema 校验 → 业务规则校验 → 语义查重 → 难度校准 → 审核标记；验证失败的题目不进入校准，直接返回 `review_status=invalid`。
+
+## 3.2 严格组卷接口
+
+`POST /api/paper/compose`
+
+请求字段：
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `question_pool` | `MCQuestion[]` | 是 | 候选题目池，占位题会被排除 |
+| `blueprint` | `ExamBlueprint` | 是 | 题型、难度、知识点范围和题量约束 |
+| `seed` | `int?` | 否 | 固定后选题顺序可复现 |
+| `paper_id` | `string?` | 否 | 指定试卷 ID；缺省自动生成 |
+
+返回 `BaseResponse.data` 严格为 `ExamPaper`：
+
+```text
+paper_id / paper_title / total_score / total_questions /
+average_difficulty / questions / knowledge_coverage /
+coverage_rate / generate_time
+```
+
+交互式组卷页仍使用 `/api/paper/compose-preview`，因为它还需要
+`selected_items`、`constraint_report`、`irt_difficulty_distribution` 和
+实际/请求题量等展示字段；这些扩展字段不加入严格 `ExamPaper`。
 
 ## 3.3 前端集成接口（CxJ）
 

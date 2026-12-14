@@ -1,6 +1,6 @@
 # 邓誉华第四周接口对接锁定说明
 
-- 对接日期：2026-12-09
+- 对接日期：2026-12-09；最近更新：2026-12-13
 - 对应交付：`dyh-week4-to-cxj.md`
 - 原则：固定接口路径和请求结构不变，只同步枚举、字段和统计口径。
 
@@ -66,6 +66,9 @@ GET /api/metrics/experiment
 - 失败状态识别为 `invalid`；
 - 展示 `confidence_level` 和 `elapsed_time`；
 - 指标页可读取新增分布字段；
+- 指标页使用 `/api/metrics/questions/summary` 与 `/api/metrics/experiment`，不依赖根应用未保证提供的 `/api/metrics/dashboard`；
+- 阶段实验表由前端基于上述接口生成，不依赖 `/api/metrics/stage4.csv`；
+- 指标面板同时展示 300 题接口基线和 184 题可用口径，可用知识点覆盖为 90 / 110；
 - 主题目列表已切换到胡金燕 300 题正式基线。
 
 ## 6. 稳定性与缓存
@@ -76,5 +79,5 @@ GET /api/metrics/experiment
 - 指标页提供“预热缓存”按钮；
 - 当前基线 `warning=0`、`notice=100`，Notice 不计失败率；
 - 116 道回退题全部作为占位题默认过滤；
-- v3.3 已补齐 100 道种子题的难度和 Bloom，前端直接使用最新题库字段。
+- v3.3 已补齐 100 道种子题的难度和 Bloom，但当前按 DyH v3 交接口径暂显示 `unlabeled`，等待 HJY 确认后启用。
 

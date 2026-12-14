@@ -1,16 +1,18 @@
 # 第四周阶段实验表说明
 
-更新时间：2026-12-09
+更新时间：2026-12-13
 
 ## 获取方式
 
-启动系统后执行：
+根应用当前不保证提供旧的 CSV 路由。前端指标页会并行读取：
 
 ```text
-GET http://127.0.0.1:8000/api/metrics/stage4.csv
+GET /api/metrics/questions/summary
+GET /api/metrics/experiment
+GET /api/generated-questions?page=1&page_size=100&include_fallback=false
 ```
 
-也可以在“指标面板”点击“导出阶段实验表”。
+然后在浏览器内生成 `stage4-experiment-results.csv`。在“指标面板”点击“导出阶段实验表”即可下载，不依赖 `GET /api/metrics/stage4.csv`。
 
 2026-12-09 的初始快照保存在 `stage4-experiment-results_v1.csv`。当前实际导出和盲评样本仍为 0，因此对应指标保留为 `pending`，不填模拟值。
 
