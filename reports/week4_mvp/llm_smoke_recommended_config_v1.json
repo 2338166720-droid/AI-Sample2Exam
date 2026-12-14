@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-15 00:16:59",
+  "generated_at": "2026-12-15 01:08:57",
   "workers": 4,
-  "timeout": 241,
-  "max_retry": 2,
-  "basis": "live 端点超时；采用 12/13 历史试点成功样本 max=160.28s，按 max×1.5 向上取整；历史 30 道试点按 2/4 并发验证，推荐 4 路"
+  "timeout": 131,
+  "max_retry": 1,
+  "basis": "本次 live 成功样本 max=87.18s，按 max×1.5 且不低于 120s 计算"
 }

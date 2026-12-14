@@ -311,10 +311,11 @@ def make_live_trace(
     elapsed: float,
     valid: bool,
     issues: list[str],
+    attempt: int = 1,
 ) -> dict[str, Any]:
     return {
         "question_index": slot["slot_index"],
-        "request_id": f"mvp-cache-{slot['slot_index'] + 1:02d}",
+        "request_id": f"mvp-cache-{slot['slot_index'] + 1:02d}-a{attempt}",
         "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "knowledge_point": slot["kp"]["kp_name"],
         "primary_kp_id": slot["kp"]["kp_id"],
@@ -341,12 +342,14 @@ def make_live_trace(
         "mvp_kp_name": slot["kp"]["kp_name"],
         "mvp_difficulty": slot["difficulty"],
         "workers": 4,
-        "attempt": 1,
+        "attempt": attempt,
         "wall_seconds": round(elapsed, 3),
     }
 
 
-def run_live_one(slot: dict[str, Any], question_id: str) -> dict[str, Any]:
+def run_live_one(
+    slot: dict[str, Any], question_id: str, attempt: int = 1
+) -> dict[str, Any]:
     prompt = (
         build_prompt(slot)
         if build_prompt
@@ -375,10 +378,11 @@ def run_live_one(slot: dict[str, Any], question_id: str) -> dict[str, Any]:
     else:
         issues = [str(response.get("msg") or "LLM 调用失败")]
     valid = record is not None and not issues
-    trace = make_live_trace(slot, question_id, prompt, response, elapsed, valid, issues)
+    trace = make_live_trace(slot, question_id, prompt, response, elapsed, valid, issues, attempt)
     return {
         "slot": slot,
         "question_id": question_id,
+        "attempt": attempt,
         "record": record,
         "valid": valid,
         "trace": trace,
@@ -398,37 +402,50 @@ def run_live(
     llm_client.max_retry = max(1, max_retry)
     llm_client._client = None
     llm_client._get_client()
-    results: list[dict[str, Any]] = []
-    with ThreadPoolExecutor(max_workers=max(1, workers)) as executor:
-        futures = {
-            executor.submit(run_live_one, slot, f"GEN-408-MVP-{slot['slot_index'] + 1:03d}"): slot
-            for slot in slots
-        }
-        for future in as_completed(futures):
-            results.append(future.result())
-    results.sort(key=lambda item: item["slot"]["slot_index"])
-    cache_rows: list[dict[str, Any]] = []
+    pending = list(slots)
+    best: dict[int, dict[str, Any]] = {}
     traces: list[dict[str, Any]] = []
     failures: list[dict[str, Any]] = []
-    for item in results:
-        traces.append(item["trace"])
-        if item["valid"]:
-            cache_rows.append(item["record"])
-        else:
-            failures.append(
-                {
-                    "stage": "P3_cache_generation_live",
-                    "question_id": item["question_id"],
-                    "primary_kp_id": item["slot"]["kp"]["kp_id"],
-                    "knowledge_point": item["slot"]["kp"]["kp_name"],
-                    "difficulty": item["slot"]["difficulty"],
-                    "attempt": 1,
-                    "error": "; ".join(item["issues"]),
-                    "validation": item["trace"].get("validation"),
-                    "elapsed_seconds": item["trace"].get("elapsed_seconds"),
-                    "raw_response": item["trace"].get("raw_response"),
-                }
-            )
+    for attempt in range(1, 4):
+        if not pending or len(best) >= target_count:
+            break
+        results: list[dict[str, Any]] = []
+        with ThreadPoolExecutor(max_workers=max(1, workers)) as executor:
+            futures = {
+                executor.submit(
+                    run_live_one,
+                    slot,
+                    f"GEN-408-MVP-{slot['slot_index'] + 1:03d}",
+                    attempt,
+                ): slot
+                for slot in pending
+            }
+            for future in as_completed(futures):
+                results.append(future.result())
+        results.sort(key=lambda item: item["slot"]["slot_index"])
+        failed_slots: list[dict[str, Any]] = []
+        for item in results:
+            traces.append(item["trace"])
+            if item["valid"]:
+                best.setdefault(item["slot"]["slot_index"], item)
+            else:
+                failed_slots.append(item["slot"])
+                failures.append(
+                    {
+                        "stage": "P3_cache_generation_live",
+                        "question_id": item["question_id"],
+                        "primary_kp_id": item["slot"]["kp"]["kp_id"],
+                        "knowledge_point": item["slot"]["kp"]["kp_name"],
+                        "difficulty": item["slot"]["difficulty"],
+                        "attempt": attempt,
+                        "error": "; ".join(item["issues"]),
+                        "validation": item["trace"].get("validation"),
+                        "elapsed_seconds": item["trace"].get("elapsed_seconds"),
+                        "raw_response": item["trace"].get("raw_response"),
+                    }
+                )
+        pending = failed_slots
+    cache_rows = [best[index]["record"] for index in sorted(best)]
     return cache_rows, traces, failures
 
 
@@ -481,8 +498,8 @@ def validate_cache(
         for field in ("prompt", "raw_response", "tokens", "elapsed_seconds", "validation"):
             if trace.get(field) in (None, "", {}, []):
                 issues.append(f"{qid} trace 缺 {field}")
-    if len(trace_rows) != len(cache_rows):
-        issues.append(f"trace 数 {len(trace_rows)} != 缓存题数 {len(cache_rows)}")
+    if len(trace_rows) < len(cache_rows):
+        issues.append(f"trace 数 {len(trace_rows)} < 缓存题数 {len(cache_rows)}")
     return issues
 
 
