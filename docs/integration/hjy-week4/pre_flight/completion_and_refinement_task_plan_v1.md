@@ -127,7 +127,7 @@ docs/integration/hjy-week4/mvp/mvp_data_frozen_v1.md
 DDL：2026-12-15 18:00  
 负责人：DyH
 
-1. 将 `/api/question/generate` 接成真实链路。
+1. 将 `/api/generation/request` 接成真实链路。
 2. 链路顺序：
 
 ```text

@@ -63,6 +63,41 @@ class QuestionAgent:
 | /api/quality/report | POST | 单题质量报告（验证+校准+审核标记） | 质量流水线 |
 | /api/quality/report/batch | POST | 批量质量报告 | 质量流水线 |
 
+## 3.2 第四周 MVP 主链路接口
+
+第四周 MVP 以下列接口为主链路；其中 `/api/question/generate` 是旧接口，当前 MVP 不使用。
+
+| 接口路径 | 方法 | 功能 | 说明 |
+|---|---|---|---|
+| `/api/questions` | GET | 题目分页查询 | 默认过滤占位题 |
+| `/api/questions/facets` | GET | 题目筛选项与统计 | 供前端筛选 |
+| `/api/generation/request` | POST | 按约束检索/生成题目 | MVP 主生成链路 |
+| `/api/paper/compose-preview` | POST | 扩展约束组卷预览 | MVP 组卷链路 |
+| `/api/papers/personalized-preview` | POST | 按薄弱知识点出个性化练习卷 | 个性化演示 |
+| `/api/papers/{paper_id}/export` | GET | 导出 DOCX / JSON | MVP 导出链路 |
+
+`POST /api/generation/request` 使用 `GenerationConstraints`，MVP 关键字段：
+
+```json
+{
+  "subject": null,
+  "question_types": ["单选题"],
+  "knowledge_points": ["KP-001"],
+  "difficulty": "medium",
+  "year_from": 2009,
+  "year_to": 2025,
+  "count": 5,
+  "include_fallback": false
+}
+```
+
+`/api/question/generate` 仍保留为旧契约：
+
+1. 它当前只接受 `QuestionType.MULTIPLE_CHOICE`。
+2. 返回的是 `MCQuestion.options` 字典结构。
+3. MVP 数据与前端展示链路使用 `QuestionDetail.options` 数组结构。
+4. 两套结构不要混用。
+
 ## 3.1 质量报告接口（第三周新增）
 
 质量报告 = 多维度验证 + IRT 难度校准 + 审核标记，串联为一次调用。

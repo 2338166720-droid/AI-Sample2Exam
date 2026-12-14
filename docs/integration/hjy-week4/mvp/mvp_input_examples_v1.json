@@ -1,0 +1,78 @@
+{
+  "dataset_version": "mvp_v1",
+  "generated_at": "2026-12-14",
+  "examples": [
+    {
+      "scenario": "teacher_generate_by_knowledge_points",
+      "description": "教师按指定知识点检索/生成 5 道单选题",
+      "endpoint": "POST /api/generation/request",
+      "payload": {
+        "subject": null,
+        "question_types": ["单选题"],
+        "knowledge_points": ["KP-001"],
+        "difficulty": "medium",
+        "misconception_tag_ids": [],
+        "year_from": 2009,
+        "year_to": 2025,
+        "count": 5,
+        "include_blind_test": false,
+        "include_fallback": false,
+        "seed": 42
+      }
+    },
+    {
+      "scenario": "student_personalized_practice",
+      "description": "学生按薄弱知识点生成个性化练习卷",
+      "endpoint": "POST /api/papers/personalized-preview",
+      "payload": {
+        "student_id": "demo-student",
+        "paper_title": "408 薄弱知识点个性化练习",
+        "question_count": 10,
+        "total_score": 20,
+        "time_limit": 30,
+        "weak_knowledge_weights": {
+          "KP-026": 1.0,
+          "KP-025": 0.8
+        },
+        "subject": "数据结构",
+        "include_fallback": false,
+        "seed": 42
+      }
+    },
+    {
+      "scenario": "teacher_compose_full_paper_preview",
+      "description": "教师按四门学科比例生成 10 题混合组卷预览",
+      "endpoint": "POST /api/paper/compose-preview",
+      "payload": {
+        "paper_title": "408 MVP 混合模考卷",
+        "total_score": 20,
+        "question_count": 10,
+        "subject_ratios": {
+          "数据结构": 0.25,
+          "计算机组成原理": 0.25,
+          "操作系统": 0.25,
+          "计算机网络": 0.25
+        },
+        "question_type_ratios": {
+          "单选题": 1.0
+        },
+        "difficulty_distribution": {
+          "easy": 0.3,
+          "medium": 0.5,
+          "hard": 0.2
+        },
+        "knowledge_point_ids": [],
+        "year_from": 2009,
+        "year_to": 2025,
+        "ratio_basis": "question_count",
+        "score_per_type": {
+          "单选题": 2
+        },
+        "time_limit": 30,
+        "include_blind_test": false,
+        "include_fallback": false,
+        "seed": 42
+      }
+    }
+  ]
+}

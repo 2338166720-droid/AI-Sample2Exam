@@ -96,7 +96,7 @@ docs/integration/hjy-week4/mvp/mvp_contract_hjy_to_dyh_cxj_v1.md
 
 1. 打通 LLM 生成链路。
 2. 预生成缓存题。
-3. 接入 `/api/question/generate`。
+3. 接入 `/api/generation/request`。
 4. 提供失败兜底。
 
 ### CxJ
