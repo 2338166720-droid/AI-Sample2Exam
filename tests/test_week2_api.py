@@ -654,3 +654,147 @@ def test_frontend_is_served():
     assert 'id="blind"' in response.text
     assert 'id="generated-bank"' in response.text
     assert "导出阶段实验表" in response.text
+
+
+def test_mvp_question_subset_list_detail_and_filters():
+    page = client.get(
+        "/api/questions",
+        params={"page": 1, "page_size": 100, "mvp_only": "true"},
+    ).json()["data"]
+    assert page["total"] == 60
+    assert len(page["items"]) == 60
+    assert not any(item["is_placeholder"] for item in page["items"])
+    for item in page["items"]:
+        assert item["question_id"]
+        assert item["stem_preview"]
+        assert item["options"]
+        assert item["primary_kp_id"]
+        assert item["primary_kp_name"]
+        assert item["difficulty"] in {"easy", "medium", "hard"}
+        assert item["bloom_level"] in {
+            "remember",
+            "understand",
+            "apply",
+            "analyze",
+        }
+        assert item["validation_status"] == "passed"
+        assert "answer" not in item
+
+    facets = client.get(
+        "/api/questions/facets",
+        params={"mvp_only": "true"},
+    ).json()["data"]
+    assert facets["subjects"] == {
+        "操作系统": 15,
+        "数据结构": 15,
+        "计算机组成原理": 15,
+        "计算机网络": 15,
+    }
+    assert facets["difficulty_levels"] == {
+        "easy": 16,
+        "medium": 32,
+        "hard": 12,
+    }
+    assert facets["bloom_levels"] == {
+        "remember": 2,
+        "understand": 23,
+        "apply": 25,
+        "analyze": 10,
+    }
+
+    medium = client.get(
+        "/api/questions",
+        params={
+            "page": 1,
+            "page_size": 100,
+            "mvp_only": "true",
+            "difficulty": "medium",
+        },
+    ).json()["data"]
+    assert medium["total"] == 32
+    assert all(item["difficulty"] == "medium" for item in medium["items"])
+
+    combination = client.get(
+        "/api/questions",
+        params={
+            "page": 1,
+            "page_size": 100,
+            "mvp_only": "true",
+            "subject": "数据结构",
+            "bloom_level": "apply",
+        },
+    ).json()["data"]
+    assert combination["total"] > 0
+    assert all(
+        item["subject"] == "数据结构"
+        and item["bloom_level"] == "apply"
+        for item in combination["items"]
+    )
+
+    empty = client.get(
+        "/api/questions",
+        params={
+            "page": 1,
+            "page_size": 20,
+            "mvp_only": "true",
+            "search": "MVP-NOT-EXIST-QUESTION",
+        },
+    ).json()["data"]
+    assert empty["total"] == 0
+    assert empty["items"] == []
+
+    first_id = page["items"][0]["question_id"]
+    detail = client.get(f"/api/questions/{first_id}").json()["data"]
+    assert detail["question_id"] == first_id
+    assert detail["stem_text"]
+    assert len(detail["options"]) == 4
+    assert detail["answer"] in {"A", "B", "C", "D"}
+    assert detail["explanation_text"]
+
+    placeholder_id = client.get(
+        "/api/questions",
+        params={
+            "page": 1,
+            "page_size": 1,
+            "is_placeholder": "true",
+        },
+    ).json()["data"]["items"][0]["question_id"]
+    rejected = client.get(
+        f"/api/questions/{placeholder_id}",
+        params={"mvp_only": "true"},
+    ).json()
+    assert rejected["success"] is False
+    assert "MVP" in rejected["msg"]
+
+
+def test_mvp_generation_request_returns_detail_contract():
+    payload = {
+        "subject": None,
+        "question_types": ["单选题"],
+        "knowledge_points": ["KP-001"],
+        "difficulty": "medium",
+        "misconception_tag_ids": [],
+        "year_from": 2009,
+        "year_to": 2025,
+        "count": 5,
+        "include_blind_test": False,
+        "include_fallback": False,
+        "seed": 42,
+    }
+    response = client.post("/api/generation/request", json=payload)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["success"] is True
+    data = body["data"]
+    assert data["status"] == "completed"
+    assert data["selected_count"] == 5
+    assert len(data["items"]) == 5
+    for item in data["items"]:
+        assert isinstance(item["options"], list)
+        assert len(item["options"]) == 4
+        assert item["is_placeholder"] is False
+        assert item["validation_status"] == "passed"
+        assert item["stem_text"]
+        assert item["explanation_text"]
+        assert item["primary_kp_id"]
+        assert item["primary_kp_name"]

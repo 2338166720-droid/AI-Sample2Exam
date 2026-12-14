@@ -1,0 +1,13 @@
+﻿timestamp,request_id,question_index,final_question_id,cache_source,mvp_kp_id,mvp_kp_name,mvp_difficulty,answer_target,workers,attempt,elapsed_seconds,wall_seconds,success,error,input_tokens,output_tokens,prompt_version
+2026-12-13 21:57:21,pilot-easy,0,GEN-408-MVP-007,pilot_20261213,KP-053,操作系统基本概念,easy,A,0,1,68.43,68.43,True,,523,2877,v1.3
+2026-12-13 21:57:21,pilot-medium,0,GEN-408-MVP-008,pilot_20261213,KP-053,操作系统基本概念,medium,A,0,1,84.37,84.37,True,,523,3750,v1.3
+2026-12-13 21:59:54,pilot-hard,0,GEN-408-MVP-009,pilot_20261213,KP-053,操作系统基本概念,hard,A,0,1,100.85,100.85,True,,523,3598,v1.3
+2026-12-13 19:09:23,pilot-easy,3,GEN-408-MVP-001,pilot_20261213,KP-001,时间复杂度分析,easy,D,0,1,38.64,38.64,True,,493,2265,v1.1
+2026-12-13 19:12:15,pilot-medium,3,GEN-408-MVP-002,pilot_20261213,KP-001,时间复杂度分析,medium,D,0,1,72.14,72.14,True,,493,3370,v1.1
+2026-12-13 19:20:20,pilot-hard,3,GEN-408-MVP-003,pilot_20261213,KP-001,时间复杂度分析,hard,D,0,1,114.5,114.5,True,,493,6264,v1.1
+2026-12-13 21:57:21,pilot-easy,6,GEN-408-MVP-004,pilot_20261213,KP-027,计算机系统层次结构,easy,C,0,1,74.4,74.4,True,,532,3196,v1.3
+2026-12-13 21:58:35,pilot-medium,6,GEN-408-MVP-005,pilot_20261213,KP-027,计算机系统层次结构,medium,C,0,1,160.28,160.28,True,,532,6407,v1.3
+2026-12-13 22:00:21,pilot-hard,6,GEN-408-MVP-006,pilot_20261213,KP-027,计算机系统层次结构,hard,C,0,1,86.79,86.79,True,,532,3148,v1.3
+2026-12-13 19:10:27,pilot-easy,8,GEN-408-MVP-010,pilot_20261213,KP-078,计算机网络体系结构,easy,A,0,1,13.72,13.72,True,,474,792,v1.1
+2026-12-13 21:59:34,pilot-medium,8,GEN-408-MVP-011,pilot_20261213,KP-078,计算机网络体系结构,medium,A,0,1,46.75,46.75,True,,519,1522,v1.3
+2026-12-13 22:01:16,pilot-hard,8,GEN-408-MVP-012,pilot_20261213,KP-078,计算机网络体系结构,hard,A,0,1,79.45,79.45,True,,519,3109,v1.3

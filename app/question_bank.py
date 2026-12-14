@@ -32,6 +32,15 @@ GENERATION_TRACE_FILE = (
 PLACEHOLDER_FILE = (
     FROZEN_DIR / "question_bank_v3" / "placeholder_question_ids_v1.csv"
 )
+# MVP 冻结题集（60 道，HJY P1 契约）
+MVP_SUBSET_FILE = (
+    ROOT_DIR
+    / "docs"
+    / "integration"
+    / "hjy-week4"
+    / "mvp"
+    / "mvp_question_subset_v1.jsonl"
+)
 
 
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -136,6 +145,12 @@ class FrozenQuestionBank:
         }
         self.by_id = {row["id"]: row for row in self.records}
         self.kp_by_id = {row["kp_id"]: row for row in self.knowledge_points}
+        # MVP 冻结题集：文件缺失时 mvp_ids 为空，mvp_only 查询返回空列表
+        self.mvp_ids = (
+            {row["question_id"] for row in read_jsonl(MVP_SUBSET_FILE)}
+            if MVP_SUBSET_FILE.exists()
+            else set()
+        )
 
     def _question_type(self, record: dict[str, Any]) -> str:
         value = record.get("question_type", "")
@@ -348,11 +363,15 @@ class FrozenQuestionBank:
         validation_status: str | None = None,
         has_images: bool | None = None,
         difficulty: str | None = None,
+        bloom_level: str | None = None,
+        mvp_only: bool = False,
         include_blind_test: bool = True,
         include_fallback: bool = False,
         source_type: str | None = None,
         is_placeholder: bool | None = None,
     ) -> bool:
+        if mvp_only and record.get("id") not in self.mvp_ids:
+            return False
         if not include_blind_test and record.get("year") == 2026:
             return False
         if subject and record.get("subject") != subject:
@@ -387,6 +406,8 @@ class FrozenQuestionBank:
         if has_images is not None and bool(self._images(record)) is not has_images:
             return False
         if difficulty and self._difficulty(record) != difficulty:
+            return False
+        if bloom_level and self._bloom(record) != bloom_level:
             return False
         if knowledge_point:
             kp_ids = set(record.get("knowledge_point_ids") or [])
@@ -425,6 +446,8 @@ class FrozenQuestionBank:
         validation_status: str | None = None,
         has_images: bool | None = None,
         difficulty: str | None = None,
+        bloom_level: str | None = None,
+        mvp_only: bool = False,
         include_fallback: bool = False,
         source_type: str | None = None,
         is_placeholder: bool | None = None,
@@ -447,6 +470,8 @@ class FrozenQuestionBank:
                 validation_status=validation_status,
                 has_images=has_images,
                 difficulty=difficulty,
+                bloom_level=bloom_level,
+                mvp_only=mvp_only,
                 include_fallback=include_fallback,
                 source_type=source_type,
                 is_placeholder=is_placeholder,
@@ -477,14 +502,37 @@ class FrozenQuestionBank:
         }
         return items, total, stats
 
-    def facets(self, decisions: dict[str, str] | None = None) -> QuestionFacets:
+    def facets(
+        self,
+        decisions: dict[str, str] | None = None,
+        mvp_only: bool = False,
+    ) -> QuestionFacets:
+        rows = [
+            row
+            for row in self.records
+            if not mvp_only or row.get("id") in self.mvp_ids
+        ]
         return QuestionFacets(
-            subjects=dict(Counter(row["subject"] for row in self.records)),
-            question_types=dict(Counter(self._question_type(row) for row in self.records)),
-            years={str(year): count for year, count in sorted(Counter(row["year"] for row in self.records).items())},
-            review_statuses=dict(Counter(row.get("review_status", "unknown") for row in self.records)),
+            subjects=dict(Counter(row["subject"] for row in rows)),
+            question_types=dict(Counter(self._question_type(row) for row in rows)),
+            years={str(year): count for year, count in sorted(Counter(row["year"] for row in rows).items())},
+            review_statuses=dict(Counter(row.get("review_status", "unknown") for row in rows)),
             validation_statuses=dict(
-                Counter(row.get("validation_status", "unknown") for row in self.records)
+                Counter(row.get("validation_status", "unknown") for row in rows)
+            ),
+            difficulty_levels=dict(
+                Counter(
+                    self._difficulty(row)
+                    for row in rows
+                    if self._difficulty(row)
+                )
+            ),
+            bloom_levels=dict(
+                Counter(
+                    self._bloom(row)
+                    for row in rows
+                    if self._bloom(row)
+                )
             ),
             knowledge_points=[
                 KnowledgePointView(kp_id=row["kp_id"], kp_name=row["name"])

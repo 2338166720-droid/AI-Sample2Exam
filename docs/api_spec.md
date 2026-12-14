@@ -91,6 +91,22 @@ class QuestionAgent:
 }
 ```
 
+### 3.2.1 MVP 题目筛选（P2.2）
+
+`GET /api/questions`、`GET /api/questions/facets`、`GET /api/questions/{question_id}` 支持 `mvp_only`：
+
+| 参数 | 类型 | 说明 |
+| --- | --- | --- |
+| `mvp_only` | bool | `true` 时只返回 HJY 冻结的 60 道 MVP 题集（`docs/integration/hjy-week4/mvp/mvp_question_subset_v1.jsonl`） |
+| `difficulty` | string | `easy` / `medium` / `hard` |
+| `bloom_level` | string | `remember` / `understand` / `apply` / `analyze` / `evaluate` / `create` |
+
+- 默认不传 `mvp_only` 时保持 184 道可用题口径；
+- `facets` 额外返回 `difficulty_levels` 与 `bloom_levels`；
+- `GET /api/questions/{id}?mvp_only=true` 对不在 MVP 题集中的题目返回 `success=false`；
+- 所有 MVP 查询均过滤 `is_placeholder=true`，且数据满足 `validation_status=passed`；
+- LLM 三级兜底（实时生成 → 缓存题 → 冻结题库）见 `reports/week4_mvp/llm_pipeline_runbook_v1.md`。
+
 `/api/question/generate` 仍保留为旧契约：
 
 1. 它当前只接受 `QuestionType.MULTIPLE_CHOICE`。
