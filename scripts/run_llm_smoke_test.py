@@ -47,6 +47,7 @@ CACHE_PATH = (
 TRACE_PATH = (
     ROOT_DIR / "data" / "frozen" / "408" / "mvp" / "demo_llm_generation_trace_v1.jsonl"
 )
+PILOT_TRACE_PATH = ROOT_DIR / "data" / "llm_pilot_trace.jsonl"
 CONFIG_PATH = ROOT_DIR / "config" / "config.yaml"
 
 CONTRACT_FIELDS = {
@@ -505,7 +506,7 @@ def run_group(slots: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def historical_rows() -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
-    for trace in read_jsonl(TRACE_PATH):
+    for trace in read_jsonl(PILOT_TRACE_PATH):
         tokens = trace.get("tokens") or {}
         rows.append(
             {
