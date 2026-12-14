@@ -121,3 +121,31 @@ pytest tests/test_week2_api.py::test_facets_and_teacher_detail
 
 P2.2 静态联调完成。当前页面能够稳定读取 60 道 MVP 冻结题，并具备列表、详情、
 筛选和异常兜底能力。本轮未开始 P3，也未接入真实 LLM 生成。
+
+## 6. 需要 HJY / DyH 配合的事项
+
+### HJY
+
+1. 将桌面交接文件 `mvp_p2_p3_handoff_v1.md` 补提交到
+   `feature/mvp-wednesday`，当前提交 `3fad211` 中尚无该文件。
+2. 在 P4 最终冻结前，在仓库根目录补充 `.gitattributes`：
+
+   ```gitattributes
+   *.jsonl -text
+   ```
+
+3. 提交 `.gitattributes` 后重新检出冻结 JSONL，确保 Windows 工作树保持 LF，
+   再运行 `python utils/hjy-week4/audit_baseline.py`，确认
+   `audit_passed=True`。
+4. P4 冻结后通知 CxJ 最终题集版本，CxJ 再据此复核 P2.2 页面数据来源。
+
+### DyH
+
+1. P2.1 基线后的 `llm_smoke_test_v1.md` 与 `llm_latency_sample_v1.csv` 完成后，
+   将缓存题字段口径同步给 CxJ。
+2. P3 完成后提供：
+   - `demo_llm_generation_cache_v1.jsonl`
+   - `demo_llm_generation_trace_v1.jsonl`
+   - `llm_failure_samples_v1.jsonl`
+3. P3 缓存题不得包含 `is_placeholder=true`，字段保持 P1 契约不变；
+   CxJ 在 P5/P6 接入时直接复用同一字段口径。
