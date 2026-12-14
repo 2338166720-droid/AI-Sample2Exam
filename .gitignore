@@ -57,6 +57,8 @@ baseline/pytasksyn/output/
 # 交付报告（不受 *.csv 屏蔽影响）
 !reports/week4/
 !reports/week4/*.csv
+!reports/week4_mvp/
+!reports/week4_mvp/*.csv
 
 # ===== 其他 =====
 *.pyc

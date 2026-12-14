@@ -232,6 +232,8 @@ def list_questions(
     is_placeholder: Optional[bool] = None,
     has_images: Optional[bool] = None,
     difficulty: Optional[str] = None,
+    bloom_level: Optional[str] = None,
+    mvp_only: bool = False,
     sort: str = Query(default="year_desc", pattern="^(year|subject|review)_(asc|desc)$"),
 ):
     decisions = store.latest_decisions()
@@ -251,6 +253,8 @@ def list_questions(
         is_placeholder=is_placeholder,
         has_images=has_images,
         difficulty=difficulty,
+        bloom_level=bloom_level,
+        mvp_only=mvp_only,
         sort=sort,
         decisions=decisions,
     )
@@ -266,8 +270,15 @@ def list_questions(
 
 
 @app.get("/api/questions/facets", response_model=BaseResponse, summary="题目筛选项与统计")
-def question_facets():
-    return ok(dump_model(question_bank.facets(store.latest_decisions())))
+def question_facets(mvp_only: bool = False):
+    return ok(
+        dump_model(
+            question_bank.facets(
+                store.latest_decisions(),
+                mvp_only=mvp_only,
+            )
+        )
+    )
 
 
 # ========== 第四周：300 题生成题库专用接口 ==========
@@ -377,10 +388,12 @@ def rag_query(
 
 
 @app.get("/api/questions/{question_id}", response_model=BaseResponse, summary="教师查看题目详情")
-def question_detail(question_id: str):
+def question_detail(question_id: str, mvp_only: bool = False):
     record = question_bank.get(question_id)
     if not record:
         return fail("题目不存在")
+    if mvp_only and question_id not in question_bank.mvp_ids:
+        return fail("题目不在 MVP 冻结题集中")
     item = question_bank.to_detail(record, store.latest_decisions())
     return ok(dump_model(item))
 

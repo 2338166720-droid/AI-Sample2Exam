@@ -1,0 +1,26 @@
+{
+  "total": 60,
+  "subject": {
+    "操作系统": 15,
+    "数据结构": 15,
+    "计算机组成原理": 15,
+    "计算机网络": 15
+  },
+  "difficulty_level": {
+    "easy": 16,
+    "medium": 32,
+    "hard": 12
+  },
+  "bloom_level": {
+    "remember": 2,
+    "understand": 23,
+    "apply": 25,
+    "analyze": 10
+  },
+  "source_type": {
+    "kg_rag_generated": 9,
+    "seed": 51
+  },
+  "placeholder_count": 0,
+  "unique_question_ids": 60
+}

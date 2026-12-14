@@ -107,6 +107,32 @@ venv/Scripts/python.exe scripts/run_demo_v1_e2e.py
 | 接口 / 校验基线 | 300 | 含 116 道占位题 |
 | 前端默认可用题 | 184 | 100 种子 + 84 生成 |
 | 占位回退题 | 116 | `is_placeholder=true`，默认过滤 |
+| MVP 展示题集 | 60 | `mvp_only=true`，4 科各 15 道 |
+
+MVP 查询：
+
+```text
+GET /api/questions?mvp_only=true
+GET /api/questions/facets?mvp_only=true
+GET /api/questions/{question_id}?mvp_only=true
+```
+
+- `mvp_only=true` 只返回 `docs/integration/hjy-week4/mvp/mvp_question_subset_v1.jsonl` 中的 60 道题；
+- 支持 `difficulty`、`bloom_level` 筛选，`facets` 返回 `difficulty_levels` / `bloom_levels`；
+- 100 道种子题的难度 / Bloom 已按 v3.3 标签返回（不再显示 `unlabeled`）。
+
+P3 预生成缓存题：
+
+```text
+data/frozen/408/mvp/demo_llm_generation_cache_v1.jsonl
+data/frozen/408/mvp/demo_llm_generation_trace_v1.jsonl
+reports/week4_mvp/llm_failure_samples_v1.jsonl
+reports/week4_mvp/llm_pipeline_runbook_v1.md
+```
+
+- 缓存题按 P1 契约输出，`is_placeholder=false`、`validation_status=passed`；
+- LLM 实时生成失败时按「实时生成 → 缓存题 → 冻结题库」三级兜底；
+- 当前缓存来自 2026-12-13 已成功试点题（12 道）；2026-12-14 晚间 LLM 端点超时，live smoke 需在端点恢复后重跑。
 
 三套状态字段不要混用：
 

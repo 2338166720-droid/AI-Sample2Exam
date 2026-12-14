@@ -77,6 +77,21 @@ class QuestionAgent:
 | `/api/blueprints/{blueprint_id}` | GET | 单个官方蓝图 |
 | `/api/rag/search` | GET | 种子题 RAG 检索 |
 
+### 3.0.1.1 MVP 题目筛选（P2.2）
+
+`GET /api/questions`、`GET /api/questions/facets`、`GET /api/questions/{question_id}` 支持 `mvp_only`：
+
+| 参数 | 类型 | 说明 |
+| --- | --- | --- |
+| `mvp_only` | bool | `true` 时只返回 HJY 冻结的 60 道 MVP 题集（`docs/integration/hjy-week4/mvp/mvp_question_subset_v1.jsonl`） |
+| `difficulty` | string | `easy` / `medium` / `hard` |
+| `bloom_level` | string | `remember` / `understand` / `apply` / `analyze` / `evaluate` / `create` |
+
+- 默认不传 `mvp_only` 时保持 184 道可用题口径；
+- `facets` 额外返回 `difficulty_levels` 与 `bloom_levels`；
+- `GET /api/questions/{id}?mvp_only=true` 对不在 MVP 题集中的题目返回 `success=false`；
+- 所有 MVP 查询均过滤 `is_placeholder=true`，且数据满足 `validation_status=passed`。
+
 ### 3.0.2 审核、生成任务与导出
 
 | 接口路径 | 方法 | 功能 |
@@ -84,10 +99,26 @@ class QuestionAgent:
 | `/api/reviews/pending` | GET | 待审核题目 |
 | `/api/questions/{question_id}/review` | POST | 提交人工审核决定（approve / reject / return） |
 | `/api/questions/{question_id}/review-history` | GET | 审核历史 |
-| `/api/generation/request` | POST | 创建生成任务（冻结题库检索演示） |
+| `/api/generation/request` | POST | MVP 主生成/检索链路（`GenerationResult`，`items` 为 `QuestionDetail`） |
 | `/api/generation/{job_id}` | GET | 查询生成任务 |
 | `/api/paper/compose-preview` | POST | 按前端 `ComposeParameters` 生成本地预览卷 |
 | `/api/papers/export` | POST | 试卷导出（PDF 预留，DOCX / JSON 可用） |
+
+**MVP 主链路**：`POST /api/generation/request`，请求字段见 `GenerationConstraints`（`question_types` 使用中文 `["单选题"]`，`include_fallback=false`），返回 `GenerationResult`：
+
+| 字段 | 说明 |
+| --- | --- |
+| `job_id` | 生成任务 ID |
+| `status` | `completed` / `failed` |
+| `question_ids` | 选中题目 ID |
+| `items` | `QuestionDetail` 列表（`options` 为数组，含 `stem_text`/`explanation_text`） |
+| `selected_count` | 实际数量 |
+| `retrieval_mode` / `retrieval_query` | 检索模式与检索词 |
+| `note` | 说明信息 |
+
+- 所有结果过滤 `is_placeholder=true`，且 `validation_status=passed`；
+- `/api/question/generate` 是旧接口（返回 `MCQuestion`，`options` 为字典），MVP 不使用；
+- LLM 三级兜底（实时生成 → 缓存题 → 冻结题库）见 `reports/week4_mvp/llm_pipeline_runbook_v1.md`。
 
 ### 3.0.3 指标接口
 

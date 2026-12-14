@@ -1,0 +1,1 @@
+{"slot_index": -1, "question_id": null, "knowledge_point": "LIVE_SMOKE", "primary_kp_id": null, "difficulty": null, "attempt": null, "error": "实时 LLM 端点不可用：12 个槽位全部超时（APITimeoutError 24 次），已改用 12/13 试点题作为预生成缓存；详见 logs\\run_20261214.log", "validation": null, "elapsed_seconds": null, "raw_response": null}
