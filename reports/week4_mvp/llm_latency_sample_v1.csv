@@ -1,13 +1,25 @@
-﻿timestamp,request_id,question_index,final_question_id,cache_source,mvp_kp_id,mvp_kp_name,mvp_difficulty,answer_target,workers,attempt,elapsed_seconds,wall_seconds,success,error,input_tokens,output_tokens,prompt_version
-2026-12-13 21:57:21,pilot-easy,0,GEN-408-MVP-007,pilot_20261213,KP-053,操作系统基本概念,easy,A,0,1,68.43,68.43,True,,523,2877,v1.3
-2026-12-13 21:57:21,pilot-medium,0,GEN-408-MVP-008,pilot_20261213,KP-053,操作系统基本概念,medium,A,0,1,84.37,84.37,True,,523,3750,v1.3
-2026-12-13 21:59:54,pilot-hard,0,GEN-408-MVP-009,pilot_20261213,KP-053,操作系统基本概念,hard,A,0,1,100.85,100.85,True,,523,3598,v1.3
-2026-12-13 19:09:23,pilot-easy,3,GEN-408-MVP-001,pilot_20261213,KP-001,时间复杂度分析,easy,D,0,1,38.64,38.64,True,,493,2265,v1.1
-2026-12-13 19:12:15,pilot-medium,3,GEN-408-MVP-002,pilot_20261213,KP-001,时间复杂度分析,medium,D,0,1,72.14,72.14,True,,493,3370,v1.1
-2026-12-13 19:20:20,pilot-hard,3,GEN-408-MVP-003,pilot_20261213,KP-001,时间复杂度分析,hard,D,0,1,114.5,114.5,True,,493,6264,v1.1
-2026-12-13 21:57:21,pilot-easy,6,GEN-408-MVP-004,pilot_20261213,KP-027,计算机系统层次结构,easy,C,0,1,74.4,74.4,True,,532,3196,v1.3
-2026-12-13 21:58:35,pilot-medium,6,GEN-408-MVP-005,pilot_20261213,KP-027,计算机系统层次结构,medium,C,0,1,160.28,160.28,True,,532,6407,v1.3
-2026-12-13 22:00:21,pilot-hard,6,GEN-408-MVP-006,pilot_20261213,KP-027,计算机系统层次结构,hard,C,0,1,86.79,86.79,True,,532,3148,v1.3
-2026-12-13 19:10:27,pilot-easy,8,GEN-408-MVP-010,pilot_20261213,KP-078,计算机网络体系结构,easy,A,0,1,13.72,13.72,True,,474,792,v1.1
-2026-12-13 21:59:34,pilot-medium,8,GEN-408-MVP-011,pilot_20261213,KP-078,计算机网络体系结构,medium,A,0,1,46.75,46.75,True,,519,1522,v1.3
-2026-12-13 22:01:16,pilot-hard,8,GEN-408-MVP-012,pilot_20261213,KP-078,计算机网络体系结构,hard,A,0,1,79.45,79.45,True,,519,3109,v1.3
+﻿sample_source,timestamp,request_id,group_index,scenario,slot_index,kp_id,kp_name,difficulty,workers,attempt,elapsed_seconds,success,timeout,json_parse_failed,contract_ok,error,input_tokens,output_tokens
+live_smoke,2026-12-15 00:15:29,smoke-g1-s01,1,teacher_generate_by_knowledge_points,1,KP-001,时间复杂度分析,medium,2,1,22.859,False,True,False,False,重试1次后调用失败: Request timed out.,0,0
+live_smoke,2026-12-15 00:15:29,smoke-g1-s02,1,teacher_generate_by_knowledge_points,2,KP-001,时间复杂度分析,medium,2,1,22.85,False,True,False,False,重试1次后调用失败: Request timed out.,0,0
+live_smoke,2026-12-15 00:15:52,smoke-g1-s03,1,teacher_generate_by_knowledge_points,3,KP-001,时间复杂度分析,medium,2,1,22.547,False,True,False,False,重试1次后调用失败: Request timed out.,0,0
+live_smoke,2026-12-15 00:15:52,smoke-g1-s04,1,teacher_generate_by_knowledge_points,4,KP-001,时间复杂度分析,medium,2,1,22.556,False,True,False,False,重试1次后调用失败: Request timed out.,0,0
+live_smoke,2026-12-15 00:16:14,smoke-g2-s05,2,student_personalized_practice,5,KP-026,排序算法比较,medium,3,1,22.543,False,True,False,False,重试1次后调用失败: Request timed out.,0,0
+live_smoke,2026-12-15 00:16:14,smoke-g2-s06,2,student_personalized_practice,6,KP-025,查找算法性能分析,medium,3,1,22.544,False,True,False,False,重试1次后调用失败: Request timed out.,0,0
+live_smoke,2026-12-15 00:16:14,smoke-g2-s07,2,student_personalized_practice,7,KP-026,排序算法比较,medium,3,1,22.542,False,True,False,False,重试1次后调用失败: Request timed out.,0,0
+live_smoke,2026-12-15 00:16:37,smoke-g2-s08,2,student_personalized_practice,8,KP-025,查找算法性能分析,medium,3,1,22.547,False,True,False,False,重试1次后调用失败: Request timed out.,0,0
+live_smoke,2026-12-15 00:16:59,smoke-g3-s09,3,teacher_compose_full_paper_preview,9,KP-077,缓冲区管理,easy,4,1,22.568,False,True,False,False,重试1次后调用失败: Request timed out.,0,0
+live_smoke,2026-12-15 00:16:59,smoke-g3-s10,3,teacher_compose_full_paper_preview,10,KP-027,计算机系统层次结构,medium,4,1,22.561,False,True,False,False,重试1次后调用失败: Request timed out.,0,0
+live_smoke,2026-12-15 00:16:59,smoke-g3-s11,3,teacher_compose_full_paper_preview,11,KP-104,内存分配与装入,hard,4,1,22.568,False,True,False,False,重试1次后调用失败: Request timed out.,0,0
+live_smoke,2026-12-15 00:16:59,smoke-g3-s12,3,teacher_compose_full_paper_preview,12,KP-090,交换机原理,medium,4,1,22.565,False,True,False,False,重试1次后调用失败: Request timed out.,0,0
+historical_pilot,2026-12-13 21:57:21,pilot-easy,0,pilot_20261213,0,KP-053,操作系统基本概念,easy,0,1,68.43,True,False,False,True,,523,2877
+historical_pilot,2026-12-13 21:57:21,pilot-medium,0,pilot_20261213,0,KP-053,操作系统基本概念,medium,0,1,84.37,True,False,False,True,,523,3750
+historical_pilot,2026-12-13 21:59:54,pilot-hard,0,pilot_20261213,0,KP-053,操作系统基本概念,hard,0,1,100.85,True,False,False,True,,523,3598
+historical_pilot,2026-12-13 19:09:23,pilot-easy,0,pilot_20261213,3,KP-001,时间复杂度分析,easy,0,1,38.64,True,False,False,True,,493,2265
+historical_pilot,2026-12-13 19:12:15,pilot-medium,0,pilot_20261213,3,KP-001,时间复杂度分析,medium,0,1,72.14,True,False,False,True,,493,3370
+historical_pilot,2026-12-13 19:20:20,pilot-hard,0,pilot_20261213,3,KP-001,时间复杂度分析,hard,0,1,114.5,True,False,False,True,,493,6264
+historical_pilot,2026-12-13 21:57:21,pilot-easy,0,pilot_20261213,6,KP-027,计算机系统层次结构,easy,0,1,74.4,True,False,False,True,,532,3196
+historical_pilot,2026-12-13 21:58:35,pilot-medium,0,pilot_20261213,6,KP-027,计算机系统层次结构,medium,0,1,160.28,True,False,False,True,,532,6407
+historical_pilot,2026-12-13 22:00:21,pilot-hard,0,pilot_20261213,6,KP-027,计算机系统层次结构,hard,0,1,86.79,True,False,False,True,,532,3148
+historical_pilot,2026-12-13 19:10:27,pilot-easy,0,pilot_20261213,8,KP-078,计算机网络体系结构,easy,0,1,13.72,True,False,False,True,,474,792
+historical_pilot,2026-12-13 21:59:34,pilot-medium,0,pilot_20261213,8,KP-078,计算机网络体系结构,medium,0,1,46.75,True,False,False,True,,519,1522
+historical_pilot,2026-12-13 22:01:16,pilot-hard,0,pilot_20261213,8,KP-078,计算机网络体系结构,hard,0,1,79.45,True,False,False,True,,519,3109
