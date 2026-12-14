@@ -173,13 +173,31 @@ async function loadHealth() {
 }
 
 async function loadFacets() {
-  const payload = await api("/api/questions/facets");
+  const payload = await api("/api/questions/facets?mvp_only=true");
   state.facets = payload.data;
   const subjects = Object.keys(state.facets.subjects);
   $("#filter-subject").insertAdjacentHTML("beforeend", subjects.map(value => `<option>${escapeHtml(value)}</option>`).join(""));
   $("#gen-subject").insertAdjacentHTML("beforeend", subjects.map(value => `<option>${escapeHtml(value)}</option>`).join(""));
+  $("#filter-knowledge").insertAdjacentHTML("beforeend", (state.facets.knowledge_points || []).map(item => `<option value="${escapeHtml(item.kp_id)}">${escapeHtml(item.kp_id)} ${escapeHtml(item.kp_name)}</option>`).join(""));
   $("#filter-type").insertAdjacentHTML("beforeend", Object.keys(state.facets.question_types).map(value => `<option>${escapeHtml(value)}</option>`).join(""));
   $("#filter-year").insertAdjacentHTML("beforeend", Object.keys(state.facets.years).sort((a, b) => b - a).map(value => `<option>${value}</option>`).join(""));
+  const difficultyLabels = { easy: "简单", medium: "中等", hard: "困难" };
+  const difficultyLevels = state.facets.difficulty_levels || {};
+  $("#filter-difficulty").innerHTML = `
+    <option value="">全部难度</option>
+    ${["easy", "medium", "hard"].map(value => {
+      const count = difficultyLevels[value];
+      return count == null ? "" : `<option value="${value}">${difficultyLabels[value]}</option>`;
+    }).join("")}
+  `;
+  const bloomLevels = state.facets.bloom_levels || {};
+  $("#filter-bloom").innerHTML = `
+    <option value="">全部 Bloom</option>
+    ${["remember", "understand", "apply", "analyze", "evaluate", "create"].map(value => {
+      const count = bloomLevels[value];
+      return count == null ? "" : `<option value="${value}">${value}</option>`;
+    }).join("")}
+  `;
   $("#misconception-options").innerHTML = (state.facets.misconception_tags || [])
     .map(tag => `<option value="${escapeHtml(tag.tag_id)}">${escapeHtml(tag.tag_name)}</option>`)
     .join("");
@@ -202,6 +220,8 @@ async function loadBlueprints() {
 }
 
 function questionMeta(item) {
+  const knowledgePoints = item.knowledge_points || [];
+  const misconceptionTags = item.misconception_tags || [];
   const validationClass = {
     passed: "good",
     pending: "warn",
@@ -214,8 +234,8 @@ function questionMeta(item) {
       <span>${item.year ? `${item.year}-${String(item.question_number).padStart(3, "0")}` : escapeHtml(item.question_id)}</span>
       <span>${escapeHtml(item.question_type)}</span>
       ${item.primary_kp_id ? `<span>${escapeHtml(item.primary_kp_id)} ${escapeHtml(item.primary_kp_name || "")}</span>` : ""}
-      ${item.knowledge_points.map(kp => `<span>${escapeHtml(kp.kp_id)} ${escapeHtml(kp.kp_name)}</span>`).join("")}
-      ${(item.misconception_tags || []).map(tag => `<span>${escapeHtml(tag.tag_id)} ${escapeHtml(tag.tag_name)}</span>`).join("")}
+      ${knowledgePoints.map(kp => `<span>${escapeHtml(kp.kp_id)} ${escapeHtml(kp.kp_name)}</span>`).join("")}
+      ${misconceptionTags.map(tag => `<span>${escapeHtml(tag.tag_id)} ${escapeHtml(tag.tag_name)}</span>`).join("")}
       ${item.difficulty ? `<span>${escapeHtml(item.difficulty)}</span>` : `<span class="warn">unlabeled</span>`}
       ${item.bloom_level ? `<span>Bloom ${escapeHtml(item.bloom_level)}</span>` : `<span class="warn">Bloom unlabeled</span>`}
       ${item.validation_status ? `<span class="${validationClass}">验证 ${escapeHtml(item.validation_status)}</span>` : ""}
@@ -229,7 +249,16 @@ function questionMeta(item) {
   `;
 }
 
+function questionDetailPath(questionId) {
+  const suffix = $("#filter-scope").value === "mvp" ? "?mvp_only=true" : "";
+  return `/api/questions/${encodeURIComponent(questionId)}${suffix}`;
+}
+
 function renderQuestionDetail(item) {
+  const options = item.options || [];
+  const knowledgePoints = item.knowledge_points || [];
+  const tags = item.tags || [];
+  const misconceptionTags = item.misconception_tags || [];
   const usageLabels = {
     stem: "题干配图",
     option: "选项配图",
@@ -238,23 +267,23 @@ function renderQuestionDetail(item) {
     other: "题目配图"
   };
   return `
-    <pre>${escapeHtml(item.stem_text)}</pre>
-    ${item.options.length ? `
+    <pre>${escapeHtml(item.stem_text || "题干字段缺失")}</pre>
+    ${options.length ? `
       <div class="options-grid">
-        ${item.options.map(option => `
+        ${options.map(option => `
           <div class="option-box">
             <b>${escapeHtml(option.label)}.</b>
             ${escapeHtml(option.text)}
           </div>
         `).join("")}
       </div>
-    ` : `<p><b>题型：</b>综合应用题，无选项</p>`}
-    <p><b>答案：</b>${escapeHtml(item.answer)}</p>
-    <p><b>解析：</b>${escapeHtml(item.explanation_text)}</p>
-    <p><b>知识点：</b>${item.knowledge_points.map(kp => `${escapeHtml(kp.kp_id)} ${escapeHtml(kp.kp_name)}`).join("；") || "未标注"}</p>
-    <p><b>标签：</b>${item.tags.map(escapeHtml).join("；") || "无"}</p>
+    ` : `<p><b>选项：</b>字段缺失</p>`}
+    <p><b>答案：</b>${escapeHtml(item.answer || "缺失")}</p>
+    <p><b>解析：</b>${escapeHtml(item.explanation_text || "解析字段缺失")}</p>
+    <p><b>知识点：</b>${knowledgePoints.map(kp => `${escapeHtml(kp.kp_id)} ${escapeHtml(kp.kp_name)}`).join("；") || "未标注"}</p>
+    <p><b>标签：</b>${tags.map(escapeHtml).join("；") || "无"}</p>
     <p><b>主知识点：</b>${escapeHtml(item.primary_kp_id || "未标注")} ${escapeHtml(item.primary_kp_name || "")}</p>
-    <p><b>误解标签：</b>${(item.misconception_tags || []).map(tag => `${escapeHtml(tag.tag_id)} ${escapeHtml(tag.tag_name)}`).join("；") || "无"}</p>
+    <p><b>误解标签：</b>${misconceptionTags.map(tag => `${escapeHtml(tag.tag_id)} ${escapeHtml(tag.tag_name)}`).join("；") || "无"}</p>
     <p><b>来源 / 生成：</b>${escapeHtml(item.source_type || "unknown")} / ${escapeHtml(item.generation_status || "unknown")}</p>
     <p><b>验证状态：</b>${escapeHtml(item.validation_status || "unknown")}</p>
     ${item.generation_trace ? `<details><summary>生成追溯</summary><pre>${escapeHtml(JSON.stringify(item.generation_trace, null, 2))}</pre></details>` : ""}
@@ -270,7 +299,7 @@ function renderQuestionDetail(item) {
         `).join("")}
       </div>
     ` : ""}
-    ${item.options.length ? `
+    ${options.length ? `
       <div class="question-actions">
         <button class="btn small" type="button" data-validate-question="${escapeHtml(item.question_id)}">运行质量流水线</button>
       </div>
@@ -282,7 +311,7 @@ function renderQuestionDetail(item) {
 async function loadQuestionDetail(questionId, panel) {
   if (panel.dataset.loaded === "true") return;
   panel.innerHTML = `<div class="empty-state">正在加载完整题目…</div>`;
-  const payload = await api(`/api/questions/${encodeURIComponent(questionId)}`);
+  const payload = await api(questionDetailPath(questionId));
   state.detailCache[questionId] = payload.data;
   panel.innerHTML = renderQuestionDetail(payload.data);
   panel.dataset.loaded = "true";
@@ -295,24 +324,24 @@ document.addEventListener("click", async event => {
   const resultBox = document.querySelector(`[data-validation-result="${CSS.escape(questionId)}"]`);
   let item = state.detailCache[questionId];
   if (!item) {
-    const payload = await api(`/api/questions/${encodeURIComponent(questionId)}`);
+    const payload = await api(questionDetailPath(questionId));
     item = payload.data;
     state.detailCache[questionId] = item;
   }
-  if (!item.options.length) return;
+  if (!(item.options || []).length) return;
   button.disabled = true;
   button.textContent = "质量评估中…";
   const question = {
     question_id: item.question_id,
     question_type: "multiple_choice",
-    stem: item.stem_text,
-    options: Object.fromEntries(item.options.map(option => [option.label, option.text])),
+    stem: item.stem_text || "题干字段缺失",
+    options: Object.fromEntries((item.options || []).map(option => [option.label, option.text])),
     answer: item.answer,
-    knowledge_point: item.knowledge_points[0]?.kp_name || "未标注知识点",
+    knowledge_point: (item.knowledge_points || [])[0]?.kp_name || "未标注知识点",
     difficulty: item.difficulty || "medium",
     bloom_level: item.bloom_level || "understand",
-    misconception_tag: item.misconception_tags[0]?.tag_name || null,
-    analysis: item.explanation_text,
+    misconception_tag: (item.misconception_tags || [])[0]?.tag_name || null,
+    analysis: item.explanation_text || "解析字段缺失",
     source: "frozen_408"
   };
   try {
@@ -364,8 +393,11 @@ async function loadQuestions(page = state.page) {
     page_size: state.pageSize,
     sort: "year_desc"
   });
+  if ($("#filter-scope").value === "mvp") params.set("mvp_only", "true");
   const mapping = [
     ["filter-search", "search"], ["filter-subject", "subject"], ["filter-type", "question_type"],
+    ["filter-knowledge", "knowledge_point"], ["filter-difficulty", "difficulty"],
+    ["filter-bloom", "bloom_level"],
     ["filter-year", "year_from"], ["filter-review", "validation_status"],
     ["filter-placeholder", "is_placeholder"], ["filter-images", "has_images"]
   ];
@@ -378,12 +410,14 @@ async function loadQuestions(page = state.page) {
   }
   const payload = await api(`/api/questions?${params}`);
   const data = payload.data;
+  const items = Array.isArray(data.items) ? data.items : [];
+  const stats = data.stats || {};
   state.pages = data.pages;
-  $("#question-meta").textContent = `共 ${data.total} 题 · 第 ${data.page}/${Math.max(data.pages, 1)} 页 · ${data.stats.image_gap_total} 道含图题缺资源`;
+  $("#question-meta").textContent = `共 ${data.total || 0} 题 · 第 ${data.page || 1}/${Math.max(data.pages || 1, 1)} 页 · ${stats.image_gap_total || 0} 道含图题缺资源`;
   $("#page-label").textContent = `${data.page} / ${Math.max(data.pages, 1)}`;
   $("#prev-page").disabled = data.page <= 1;
   $("#next-page").disabled = data.page >= data.pages;
-  $("#question-list").innerHTML = data.items.length ? data.items.map(item => `
+  $("#question-list").innerHTML = items.length ? items.map(item => `
     <article class="question-item ${item.blind_test ? "blind" : ""}" data-question-id="${escapeHtml(item.question_id)}">
       ${questionMeta(item)}
       <h3>${escapeHtml(item.stem_preview)}</h3>
@@ -393,7 +427,7 @@ async function loadQuestions(page = state.page) {
       </div>
       <div class="detail-panel" hidden></div>
     </article>
-  `).join("") : `<div class="empty-state">没有符合筛选条件的题目。</div>`;
+  `).join("") : `<div class="empty-state">没有符合当前 MVP 筛选条件的题目。可清空筛选或切换到 184 道可用题。</div>`;
 }
 
 document.addEventListener("click", async event => {

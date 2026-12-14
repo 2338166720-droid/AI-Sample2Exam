@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI-Sample2Exam · 第四周工作台</title>
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=mvp-p2.2-20261214-2">
 </head>
 <body>
   <header class="topbar">
@@ -101,13 +101,31 @@
 
       <section class="page" id="questions">
         <div class="page-head">
-          <div><p class="eyebrow">Question bank</p><h1>题目列表</h1><p>支持科目、题型、年份、知识点、审核状态和图片状态筛选。</p></div>
+          <div><p class="eyebrow">MVP question bank</p><h1>题目列表</h1><p>默认读取 HJY 冻结的 60 道 MVP 题，支持科目、题型、难度、Bloom、知识点和状态筛选。</p></div>
           <button class="btn" id="refresh-questions">刷新</button>
         </div>
         <form id="question-filters" class="filters">
           <input id="filter-search" placeholder="搜索题干、标签或知识点">
+          <select id="filter-scope">
+            <option value="mvp">MVP 60 题</option>
+            <option value="all">184 道可用题</option>
+          </select>
           <select id="filter-subject"><option value="">全部科目</option></select>
+          <select id="filter-knowledge"><option value="">全部知识点</option></select>
           <select id="filter-type"><option value="">全部题型</option></select>
+          <select id="filter-difficulty">
+            <option value="">全部难度</option>
+            <option value="easy">简单</option>
+            <option value="medium">中等</option>
+            <option value="hard">困难</option>
+          </select>
+          <select id="filter-bloom">
+            <option value="">全部 Bloom</option>
+            <option value="remember">remember</option>
+            <option value="understand">understand</option>
+            <option value="apply">apply</option>
+            <option value="analyze">analyze</option>
+          </select>
           <select id="filter-year"><option value="">全部年份</option></select>
           <select id="filter-review">
             <option value="">全部验证状态</option>
@@ -372,6 +390,6 @@
   </div>
   <datalist id="misconception-options"></datalist>
   <div id="toast" class="toast" role="status"></div>
-  <script src="./app.js"></script>
+  <script src="./app.js?v=mvp-p2.2-20261214-2"></script>
 </body>
 </html>

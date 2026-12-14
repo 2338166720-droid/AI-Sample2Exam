@@ -173,10 +173,12 @@ h2 { margin-bottom: 5px; font-size: 19px; }
 
 .filters {
   display: grid;
-  grid-template-columns: minmax(200px, 1.5fr) repeat(5, minmax(105px, .7fr)) auto;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
   gap: 8px;
   margin-bottom: 13px;
 }
+
+#filter-search { grid-column: span 2; }
 input, select, textarea {
   width: 100%;
   min-height: 38px;
@@ -299,6 +301,7 @@ legend { padding: 0 6px; }
   .topbar, .page-head { align-items: flex-start; flex-direction: column; }
   .grid.two, .form-grid, .ratio-grid, .blind-score-grid { grid-template-columns: 1fr; }
   .filters { grid-template-columns: 1fr; }
+  #filter-search { grid-column: auto; }
   .options-grid { grid-template-columns: 1fr; }
   .question-images { grid-template-columns: 1fr; }
 }
