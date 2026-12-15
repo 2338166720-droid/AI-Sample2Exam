@@ -1,8 +1,8 @@
 # MVP Contract HJY to DyH and CxJ v1
 
-更新时间：2026-12-14  
+更新时间：2026-12-15
 负责人：HJY  
-状态：P1 字段契约冻结  
+状态：P4 字段契约冻结
 适用范围：Wednesday MVP
 
 ## 1. 数据文件
@@ -12,6 +12,19 @@ MVP 题集：
 ```text
 docs/integration/hjy-week4/mvp/mvp_question_subset_v1.jsonl
 ```
+
+LLM live 缓存题与 trace：
+
+```text
+data/frozen/408/mvp/demo_llm_generation_cache_v1.jsonl
+data/frozen/408/mvp/demo_llm_generation_trace_v1.jsonl
+```
+
+口径说明：
+
+1. MVP 核心题集固定为 60 道，不包含 15 道 live 缓存题。
+2. live 缓存题是 P5 生成链路的演示兜底候选，不合并进 MVP 核心题集。
+3. 缓存题必须能通过 trace 中的 `prompt`、`raw_response` 和 `cache_source=live` 追溯。
 
 统一约定：
 
@@ -52,6 +65,19 @@ docs/integration/hjy-week4/mvp/mvp_question_subset_v1.jsonl
 | `generation_status` | string | 生成状态 |
 | `validation_status` | string | 验证状态，MVP 中为 `passed` |
 | `is_placeholder` | bool | MVP 中必须为 `false` |
+| `misconception_tag_id` | string/null | 可选误解标签 ID；未绑定时为 `null` |
+| `misconception_tag` | string/null | 可选误解标签名；未绑定时为 `null` |
+
+生成缓存题固定口径：
+
+| 字段 | 冻结值 |
+|---|---|
+| `source_type` | `kg_rag_generated` |
+| `generation_status` | `llm_cached` |
+| `validation_status` | `passed` |
+| `is_placeholder` | `false` |
+
+说明：P4 不新增 `llm_generated` 枚举。live 生成来源由 trace 的 `cache_source=live` 追溯。
 
 ## 3. 生成接口契约
 
