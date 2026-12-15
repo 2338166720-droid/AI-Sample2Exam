@@ -285,7 +285,7 @@ def mc_question_to_export_detail(question: MCQuestion) -> dict:
     }
 
 
-def apply_irt_calibration_to_result(result):
+def apply_irt_calibration_to_result(result, target_distribution=None):
     if not result.selected_items:
         return result
     questions = []
@@ -314,6 +314,12 @@ def apply_irt_calibration_to_result(result):
     total = sum(counts.values())
     actual_ratios = {key: value / total for key, value in counts.items()}
     target = {
+        key: float(value)
+        for key, value in (target_distribution or {}).items()
+        if key in {"easy", "medium", "hard"}
+        and value is not None
+        and float(value) >= 0
+    } or {
         "easy": 0.30,
         "medium": 0.50,
         "hard": 0.20,
@@ -863,7 +869,7 @@ def compose_preview(params: ComposeParameters):
         return fail(str(exc))
     result = question_bank.compose(params, store.latest_decisions())
     if params.use_irt_calibration:
-        result = apply_irt_calibration_to_result(result)
+        result = apply_irt_calibration_to_result(result, params.difficulty_distribution)
     store.save_paper(
         paper_id=result.paper_id,
         title=result.paper_title,
@@ -927,7 +933,7 @@ def personalized_preview(req: PersonalizedPracticeRequest):
     )
     result = question_bank.compose(params, store.latest_decisions())
     if params.use_irt_calibration:
-        result = apply_irt_calibration_to_result(result)
+        result = apply_irt_calibration_to_result(result, params.difficulty_distribution)
     store.save_paper(
         paper_id=result.paper_id,
         title=result.paper_title,

@@ -623,15 +623,26 @@ class FrozenQuestionBank:
 
     @staticmethod
     def allocate_counts(total: int, ratios: dict[str, float], allowed: Iterable[str]) -> dict[str, int]:
-        allowed_keys = [key for key in ratios if key in set(allowed)]
-        if not allowed_keys:
+        if total <= 0:
             return {}
-        raw = {key: total * ratios[key] for key in allowed_keys}
+        allowed_set = set(allowed)
+        positive = {
+            key: float(value)
+            for key, value in (ratios or {}).items()
+            if key in allowed_set and value is not None and float(value) > 0
+        }
+        if not positive:
+            return {}
+        weight_sum = sum(positive.values())
+        raw = {key: total * value / weight_sum for key, value in positive.items()}
         result = {key: math.floor(value) for key, value in raw.items()}
         remaining = total - sum(result.values())
-        for key in sorted(allowed_keys, key=lambda item: raw[item] - result[item], reverse=True)[:remaining]:
+        for key in sorted(
+            positive,
+            key=lambda item: (-(raw[item] - result[item]), str(item)),
+        )[:remaining]:
             result[key] += 1
-        return result
+        return {key: value for key, value in result.items() if value > 0}
 
     def compose(self, params: ComposeParameters, decisions: dict[str, str]) -> ComposeResult:
         approved_ids = {
@@ -653,6 +664,7 @@ class FrozenQuestionBank:
             and (not params.only_approved or row["id"] in approved_ids)
             and (not explicit_pool_ids or row["id"] in explicit_pool_ids)
         ]
+        candidate_types = {row["id"]: self._question_type(row) for row in candidates}
         subject_counts = self.allocate_counts(
             params.question_count,
             params.subject_ratios,
@@ -661,7 +673,7 @@ class FrozenQuestionBank:
         type_counts = self.allocate_counts(
             params.question_count,
             params.question_type_ratios,
-            sorted({row["question_type"] for row in candidates}),
+            sorted(set(candidate_types.values())),
         )
         rng = random.Random(params.seed)
         selected: list[dict[str, Any]] = []
@@ -683,7 +695,7 @@ class FrozenQuestionBank:
                         1
                         for row in candidates
                         if row["subject"] == subject
-                        and row["question_type"] == question_type
+                        and candidate_types[row["id"]] == question_type
                         and row["id"] not in selected_ids
                     )
                     if available:
@@ -692,7 +704,7 @@ class FrozenQuestionBank:
                                 kp_id
                                 for row in candidates
                                 if row["subject"] == subject
-                                and row["question_type"] == question_type
+                                and candidate_types[row["id"]] == question_type
                                 and row["id"] not in selected_ids
                                 for kp_id in row.get("knowledge_point_ids") or []
                             }
@@ -715,7 +727,7 @@ class FrozenQuestionBank:
                 row
                 for row in candidates
                 if row["subject"] == subject
-                and row["question_type"] == question_type
+                and candidate_types[row["id"]] == question_type
                 and row["id"] not in selected_ids
             ]
             if coverage_gain:
@@ -752,7 +764,9 @@ class FrozenQuestionBank:
 
         selected_items = [self.to_list_item(row, decisions) for row in selected]
         actual_subjects = dict(Counter(row["subject"] for row in selected))
-        actual_types = dict(Counter(row["question_type"] for row in selected))
+        actual_types = dict(
+            Counter(candidate_types.get(row["id"], self._question_type(row)) for row in selected)
+        )
         covered = {
             kp_id
             for row in selected
@@ -765,7 +779,16 @@ class FrozenQuestionBank:
             else (1.0 if selected else 0.0)
         )
         score_per_type = params.score_per_type
-        actual_score = sum(score_per_type.get(row["question_type"], 2) for row in selected)
+
+        def _score_for(row: dict[str, Any]) -> float:
+            qtype = candidate_types.get(row["id"], self._question_type(row))
+            raw_type = row.get("question_type")
+            for key in (qtype, raw_type):
+                if key in score_per_type:
+                    return float(score_per_type[key])
+            return float(score_per_type.get("单选题", 2))
+
+        actual_score = sum(_score_for(row) for row in selected)
         calibrated = [self._difficulty(row) for row in selected if self._difficulty(row)]
         calibration_rate = len(calibrated) / len(selected) if selected else 0.0
         calibrated_distribution = dict(Counter(calibrated))

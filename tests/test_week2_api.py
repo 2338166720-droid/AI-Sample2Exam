@@ -1031,3 +1031,56 @@ def test_mvp_generation_request_returns_detail_contract():
         assert item["explanation_text"]
         assert item["primary_kp_id"]
         assert item["primary_kp_name"]
+
+
+def test_compose_preview_allocates_mvp_subject_and_type_ratios():
+    response = client.post(
+        "/api/paper/compose-preview",
+        json={
+            "paper_title": "P7 E2E 默认组卷卷",
+            "total_score": 20,
+            "question_count": 10,
+            "subject_ratios": {
+                "数据结构": 0.25,
+                "计算机组成原理": 0.25,
+                "操作系统": 0.25,
+                "计算机网络": 0.25,
+            },
+            "question_type_ratios": {"单选题": 1.0, "综合应用题": 0.0},
+            "difficulty_distribution": {"easy": 0.2, "medium": 0.6, "hard": 0.2},
+            "knowledge_point_ids": [],
+            "year_from": 2009,
+            "year_to": 2025,
+            "ratio_basis": "question_count",
+            "score_per_type": {"单选题": 2},
+            "time_limit": 30,
+            "include_blind_test": False,
+            "include_fallback": False,
+            "seed": 2026,
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["success"] is True
+    data = body["data"]
+    assert data["question_count_requested"] == 10
+    assert data["question_count_actual"] == 10
+    assert data["total_score_requested"] == 20
+    assert data["total_score_actual"] == 20.0
+    assert data["actual_type_distribution"] == {"单选题": 10}
+    assert data["actual_subject_distribution"] == {
+        "数据结构": 3,
+        "计算机组成原理": 2,
+        "操作系统": 3,
+        "计算机网络": 2,
+    }
+    checks = {item["name"]: item for item in data["constraint_report"]}
+    for name in ("题量", "总分", "四科分布", "题型分布"):
+        assert checks[name]["passed"] is True
+    assert checks["四科分布"]["expected"] == data["actual_subject_distribution"]
+    assert checks["IRT难度分布"]["expected"] == {
+        "easy": 0.2,
+        "medium": 0.6,
+        "hard": 0.2,
+    }
+    assert all(not item["is_placeholder"] for item in data["selected_items"])
