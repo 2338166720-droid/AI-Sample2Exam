@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
 """MVP P2.1 + P3：LLM smoke test 与预生成缓存题。
-
 P2.1：
 - 使用 MVP 题集中的知识点，按 easy/medium/hard 生成 12 道题；
 - 前 6 道并发 2、后 6 道并发 4，统计单题耗时、成功率、失败原因；
@@ -726,5 +725,3 @@ def render_runbook(cache_rows: List[dict], cache_source: str = "live") -> None:
 
 if __name__ == "__main__":
     main()
-
-

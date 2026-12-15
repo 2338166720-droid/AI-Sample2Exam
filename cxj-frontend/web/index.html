@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI-Sample2Exam · 第四周工作台</title>
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=mvp-p6-20261215-1">
 </head>
 <body>
   <header class="topbar">
@@ -101,13 +101,31 @@
 
       <section class="page" id="questions">
         <div class="page-head">
-          <div><p class="eyebrow">Question bank</p><h1>题目列表</h1><p>支持科目、题型、年份、知识点、审核状态和图片状态筛选。</p></div>
+          <div><p class="eyebrow">MVP question bank</p><h1>题目列表</h1><p>默认读取 HJY 冻结的 60 道 MVP 题，支持科目、题型、难度、Bloom、知识点和状态筛选。</p></div>
           <button class="btn" id="refresh-questions">刷新</button>
         </div>
         <form id="question-filters" class="filters">
           <input id="filter-search" placeholder="搜索题干、标签或知识点">
+          <select id="filter-scope">
+            <option value="mvp">MVP 60 题</option>
+            <option value="all">184 道可用题</option>
+          </select>
           <select id="filter-subject"><option value="">全部科目</option></select>
+          <select id="filter-knowledge"><option value="">全部知识点</option></select>
           <select id="filter-type"><option value="">全部题型</option></select>
+          <select id="filter-difficulty">
+            <option value="">全部难度</option>
+            <option value="easy">简单</option>
+            <option value="medium">中等</option>
+            <option value="hard">困难</option>
+          </select>
+          <select id="filter-bloom">
+            <option value="">全部 Bloom</option>
+            <option value="remember">remember</option>
+            <option value="understand">understand</option>
+            <option value="apply">apply</option>
+            <option value="analyze">analyze</option>
+          </select>
           <select id="filter-year"><option value="">全部年份</option></select>
           <select id="filter-review">
             <option value="">全部验证状态</option>
@@ -117,8 +135,9 @@
             <option value="rejected">驳回</option>
           </select>
           <select id="filter-placeholder">
-            <option value="">排除占位题</option>
+            <option value="">默认 184 可用题</option>
             <option value="true">只看占位题</option>
+            <option value="all">300 完整基线</option>
           </select>
           <select id="filter-images">
             <option value="">全部图片状态</option>
@@ -138,7 +157,7 @@
 
       <section class="page" id="generate">
         <div class="page-head">
-          <div><p class="eyebrow">Generation</p><h1>生成题目</h1><p>当前为冻结题库检索演示，结果会明确标注尚未调用大模型。</p></div>
+          <div><p class="eyebrow">Generation</p><h1>生成题目</h1><p>主链路采用三级兜底：LLM 实时生成 → 缓存题 → 冻结题库；结果会明确标注实际来源与降级说明。</p></div>
         </div>
         <div class="grid two generation-layout">
           <form id="generate-form" class="card form-card">
@@ -240,7 +259,7 @@
 
       <section class="page" id="metrics">
         <div class="page-head">
-          <div><p class="eyebrow">Metrics</p><h1>实验指标面板</h1><p>汇总验证通过率、教师审核、知识点覆盖、难度分布和试卷结构。</p></div>
+          <div><p class="eyebrow">Metrics</p><h1>实验指标面板</h1><p>完整 300 题作为接口与验证基线，页面默认展示其中 184 道非占位题；两套口径分开展示。</p></div>
           <div class="page-actions">
             <button class="btn" id="prewarm-cache" type="button">预热缓存</button>
             <button class="btn" id="export-stage4-metrics" type="button">导出阶段实验表</button>
@@ -250,17 +269,17 @@
         <div class="stats" id="metrics-stats"></div>
         <div class="grid two">
           <article class="card">
-            <div class="section-head"><h2>最近一次组卷</h2><span id="metrics-paper-state" class="pill">暂无</span></div>
+            <div class="section-head"><h2>接口与可用口径</h2><span id="metrics-paper-state" class="pill">加载中</span></div>
             <div id="metrics-paper"></div>
           </article>
           <article class="card">
-            <div class="section-head"><h2>质量与审核</h2></div>
+            <div class="section-head"><h2>题库质量与覆盖</h2></div>
             <div id="metrics-quality" class="stack"></div>
           </article>
         </div>
         <div class="grid two" style="margin-top:16px">
           <article class="card">
-            <div class="section-head"><div><p class="eyebrow">Generated bank</p><h2>生成题库质量</h2></div><span class="pill">v3</span></div>
+            <div class="section-head"><div><p class="eyebrow">Generated bank</p><h2>300 题基线质量</h2></div><span class="pill">300</span></div>
             <div id="generated-metric-summary"></div>
           </article>
           <article class="card">
@@ -336,7 +355,7 @@
           <div>
             <p class="eyebrow">Generated bank</p>
             <h1>生成题库</h1>
-            <p>默认展示 184 道非回退题；选择“规则回退”时可查看全部 300 题。</p>
+            <p>默认展示 184 道可用题；选择“300 完整基线”时才显式启用 include_fallback=true。</p>
           </div>
           <button class="btn" id="refresh-generated-bank" type="button">刷新</button>
         </div>
@@ -354,9 +373,10 @@
             <option value="kg_rag_generated">KG-RAG 生成</option>
             <option value="kg_rag_deterministic_fallback">规则回退</option>
           </select>
-          <select id="generated-placeholder">
-            <option value="">排除占位题</option>
-            <option value="true">只看占位题</option>
+          <select id="generated-scope">
+            <option value="available">184 可用题</option>
+            <option value="all">300 完整基线</option>
+            <option value="placeholder">116 占位题</option>
           </select>
           <button class="btn primary" type="submit">筛选</button>
         </form>
@@ -372,6 +392,6 @@
   </div>
   <datalist id="misconception-options"></datalist>
   <div id="toast" class="toast" role="status"></div>
-  <script src="./app.js"></script>
+  <script src="./app.js?v=mvp-p6-20261215-1"></script>
 </body>
 </html>

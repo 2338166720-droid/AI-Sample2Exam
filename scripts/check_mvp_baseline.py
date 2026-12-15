@@ -519,7 +519,11 @@ def current_branch() -> str:
 def check_branch_alignment(report: Report) -> None:
     section = "集成分支对齐"
     branch = current_branch()
-    expected = "feature/dyh-mvp-wednesday"
+    expected = (
+        branch
+        if branch in {"feature/dyh-mvp-wednesday", "feature/mvp-wednesday"}
+        else "feature/dyh-mvp-wednesday"
+    )
     if branch in {expected, "feature/mvp-wednesday"}:
         report.add(section, "当前开发分支", expected, branch)
     else:

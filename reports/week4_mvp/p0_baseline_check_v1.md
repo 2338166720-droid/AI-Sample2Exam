@@ -71,7 +71,7 @@
 | 运行时过滤行为 | facets(mvp_only) 学科分布 | `{"数据结构": 15, "计算机组成原理": 15, "操作系统": 15, "计算机网络": 15}` | `{"操作系统": 15, "数据结构": 15, "计算机组成原理": 15, "计算机网络": 15}` | PASS |  |
 | 运行时过滤行为 | facets(mvp_only) 难度分布 | `{"easy": 16, "medium": 32, "hard": 12}` | `{"easy": 16, "hard": 12, "medium": 32}` | PASS |  |
 | 运行时过滤行为 | facets(mvp_only) Bloom 分布 | `{"remember": 2, "understand": 23, "apply": 25, "analyze": 10}` | `{"analyze": 10, "apply": 25, "remember": 2, "understand": 23}` | PASS |  |
-| 集成分支对齐 | 当前开发分支 | `"feature/dyh-mvp-wednesday"` | `"feature/dyh-mvp-wednesday"` | PASS |  |
+| 集成分支对齐 | 当前开发分支 | `"feature/mvp-wednesday"` | `"feature/mvp-wednesday"` | PASS |  |
 
 ## 4. 说明
 
