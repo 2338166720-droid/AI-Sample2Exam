@@ -6,12 +6,26 @@
 
 后续解析结果格式变动，只需改本文件，出题 Agent 核心逻辑不动。
 """
+from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
 from core.api_models import GenerateQuestionRequest
 from core.knowledge_points import KP_BY_ID, KP_BY_NAME, TAG_TO_NAME
 from core.misconception_tags import TAG_BY_ID, TAG_BY_NAME
 from core.schemas import DifficultyLevel, ExamBlueprint, QuestionType
+
+
+@dataclass(frozen=True)
+class ComposeConstraints:
+    """从试卷蓝图提取出的完整组卷约束（纯数据，供组卷 Agent 使用）。"""
+
+    exam_title: str
+    total_score: int
+    total_questions: int
+    question_type_quotas: Dict[QuestionType, int]
+    difficulty_quotas: Dict[DifficultyLevel, int]
+    knowledge_scope: List[str]
+    time_limit: Optional[int] = None
 
 
 class BlueprintAdapter:
@@ -76,6 +90,81 @@ class BlueprintAdapter:
             misconception_tags=cls.resolve_misconception_tags(misconception_tags),
             blueprint_constraint=blueprint,
         )
+
+    @classmethod
+    def extract_compose_constraints(cls, blueprint: ExamBlueprint) -> ComposeConstraints:
+        """试卷蓝图 → 完整组卷约束（题型数量、难度数量、知识点范围、题量、总分）。
+
+        占比按「最大余数法」换算成整数题量，保证各维度的题量之和恰好等于
+        `total_question_count`；占比缺失或全 0 时回退到默认题型 / 难度。
+        """
+        total = max(0, int(blueprint.total_question_count or 0))
+        type_quotas = cls.allocate_counts(
+            total, blueprint.question_type_ratio, cls.DEFAULT_QUESTION_TYPE
+        )
+        difficulty_quotas = cls.allocate_counts(
+            total, blueprint.difficulty_distribution, cls.DEFAULT_DIFFICULTY
+        )
+        # 组卷约束里空知识点范围就是“不限制”，不能塞默认哨兵
+        scope: List[str] = []
+        seen = set()
+        for kp in blueprint.knowledge_scope or []:
+            name = cls.normalize_knowledge_point(kp)
+            if name and name not in seen:
+                scope.append(name)
+                seen.add(name)
+        return ComposeConstraints(
+            exam_title=blueprint.exam_title,
+            total_score=int(blueprint.total_score or 0),
+            total_questions=total,
+            question_type_quotas=type_quotas,
+            difficulty_quotas=difficulty_quotas,
+            knowledge_scope=scope,
+            time_limit=blueprint.time_limit,
+        )
+
+    @classmethod
+    def allocate_counts(
+        cls,
+        total: int,
+        weights: Optional[Dict[Any, float]],
+        fallback: Any = None,
+    ) -> Dict[Any, int]:
+        """按权重把总题量分配到各键：最大余数法，结果之和 == total。
+
+        - 权重为空 / 全 0：全部给 fallback（fallback 为 None 时返回空字典）
+        - 平票时按键的字符串排序，保证结果可复现
+        """
+        if total <= 0:
+            return {}
+        positive = {
+            key: float(value)
+            for key, value in (weights or {}).items()
+            if value is not None and float(value) > 0
+        }
+        if not positive:
+            return {fallback: total} if fallback is not None else {}
+        weight_sum = sum(positive.values())
+        raw = {key: total * value / weight_sum for key, value in positive.items()}
+        counts = {key: int(value) for key, value in raw.items()}
+        remainder = total - sum(counts.values())
+        ranked = sorted(
+            raw,
+            key=lambda key: (-(raw[key] - counts[key]), str(key)),
+        )
+        for key in ranked[:remainder]:
+            counts[key] += 1
+        return {key: value for key, value in counts.items() if value > 0}
+
+    @classmethod
+    def type_family(cls, question_type: QuestionType) -> str:
+        """题型归并：单选 / 多选同属选择题族，其余按原值。"""
+        if question_type in {
+            QuestionType.MULTIPLE_CHOICE,
+            QuestionType.SINGLE_CHOICE,
+        }:
+            return "choice"
+        return getattr(question_type, "value", str(question_type))
 
     @classmethod
     def pick_dominant(cls, ratio: Dict[Any, float], default: Any) -> Any:
