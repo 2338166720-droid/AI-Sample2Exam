@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI-Sample2Exam · 第四周工作台</title>
-  <link rel="stylesheet" href="./styles.css?v=mvp-p2.2-20261214-2">
+  <link rel="stylesheet" href="./styles.css?v=mvp-p6-20261215-1">
 </head>
 <body>
   <header class="topbar">
@@ -157,7 +157,7 @@
 
       <section class="page" id="generate">
         <div class="page-head">
-          <div><p class="eyebrow">Generation</p><h1>生成题目</h1><p>当前为冻结题库检索演示，结果会明确标注尚未调用大模型。</p></div>
+          <div><p class="eyebrow">Generation</p><h1>生成题目</h1><p>主链路采用三级兜底：LLM 实时生成 → 缓存题 → 冻结题库；结果会明确标注实际来源与降级说明。</p></div>
         </div>
         <div class="grid two generation-layout">
           <form id="generate-form" class="card form-card">
@@ -392,6 +392,6 @@
   </div>
   <datalist id="misconception-options"></datalist>
   <div id="toast" class="toast" role="status"></div>
-  <script src="./app.js?v=mvp-p2.2-20261214-2"></script>
+  <script src="./app.js?v=mvp-p6-20261215-1"></script>
 </body>
 </html>
