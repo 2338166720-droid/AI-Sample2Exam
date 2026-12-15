@@ -136,9 +136,18 @@ curl -X POST http://127.0.0.1:8016/api/generation/request \
 | `primary_kp_id` / `primary_kp_name` | string | 主知识点 |
 | `knowledge_points` | array | `{kp_id, kp_name}` 列表 |
 | `misconception_tags` | array | `{tag_id, tag_name}` 列表，可为空 |
-| `difficulty` / `bloom_level` | string | 展示难度与 Bloom |
 | `year` / `question_number` | int | 生成题为 `0` |
-| `images` / `image_resources` | array | 生成题为空数组 |
+| `difficulty` / `bloom_level` | string | 展示难度与 Bloom |
+| `difficulty_source` / `bloom_level_source` | string | 难度/Bloom 来源标识（`llm_live` / `llm_cached` / `frozen_bank` / `question_bank_v3`） |
+| `seed_priority` | string/null | 种子题优先级；生成题为 `null` |
+| `review_status` | string | 审核状态；生成/冻结展示默认 `unknown` 或原值 |
+| `review_decision` | string/null | 最新教师审核决定 |
+| `has_images` / `image_count` / `images_available` | bool / int / bool | 图片标记；生成题为 `false/0/true` |
+| `blind_test` | bool | 是否 2026 Blind Test；生成题为 `false` |
+| `answer_available` | bool | 答案是否可用；生成/冻结返回 `true` |
+| `tags` | string[] | 标签列表；生成题为 `[]` |
+| `images` / `image_resources` | array | 图片路径与资源信息；生成题为空数组 |
+| `shared_context_id` | string | 共享材料 ID；生成题为空串 |
 | `generation_trace` | object/null | 缓存题附带 trace；实时题为 `null`（完整 trace 落盘） |
 
 ### 2.4 来源与降级说明
