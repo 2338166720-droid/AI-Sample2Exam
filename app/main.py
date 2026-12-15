@@ -25,6 +25,7 @@ from app.rag_service import rag_search
 from app.runtime_store import RuntimeStore
 from app.paper_export import build_docx, build_json, sanitize_filename
 from app.generated_question_bank import generated_question_bank
+from core.generation_fallback import generation_fallback
 from utils.cache import result_cache
 from core.api_models import (
     BaseResponse,
@@ -657,8 +658,12 @@ def list_blind_reviews(
     summary="创建题目生成任务并返回候选结果",
 )
 def create_generation_request(req: GenerationConstraints):
-    decisions = store.latest_decisions()
-    items = question_bank.select_for_generation(req, decisions)
+    job_id = f"generation-{uuid.uuid4().hex}"
+    try:
+        decisions = store.latest_decisions()
+    except Exception as exc:  # 运行时存储异常不应导致生成接口 500
+        logger.warning(f"[generation] 读取审核决策失败，使用空决策：{exc}")
+        decisions = {}
     kp_names = [
         question_bank.kp_by_id[kp_id]["name"]
         for kp_id in req.knowledge_points
@@ -670,39 +675,75 @@ def create_generation_request(req: GenerationConstraints):
         if tag_id in question_bank.misconception_by_id
     ]
     retrieval_query = " ".join(kp_names + tag_names)
-    retrieval_mode, _ = rag_search.search(
-        retrieval_query,
-        top=1,
-        subject=req.subject,
-        kp_ids=set(req.knowledge_points),
-        difficulty=req.difficulty,
-        misconception_tag_ids=set(req.misconception_tag_ids),
-    )
+    try:
+        retrieval_mode, _ = rag_search.search(
+            retrieval_query,
+            top=1,
+            subject=req.subject,
+            kp_ids=set(req.knowledge_points),
+            difficulty=req.difficulty,
+            misconception_tag_ids=set(req.misconception_tag_ids),
+        )
+    except Exception as exc:
+        logger.warning(f"[generation] RAG 检索失败：{exc}")
+        retrieval_mode = "none"
+
+    # P5 三级兜底：LLM 实时生成 → 预生成缓存题 → 冻结题库。
+    try:
+        outcome = generation_fallback.generate(req, decisions, job_id=job_id)
+        items = [item for item in outcome.items if not item.is_placeholder]
+        items = items[: req.count]
+        source = outcome.source if items else None
+        mode = outcome.mode if items else "generation_failed"
+        note = outcome.note
+        if items and source:
+            for item in items:
+                item.source = source  # type: ignore[attr-defined]
+    except Exception as exc:
+        logger.exception(f"[generation] 三级兜底调度异常：{exc}")
+        items = []
+        source = None
+        mode = "generation_error"
+        note = f"生成失败：{exc}"
+
+    # 接口层最终防线：任何来源都不得返回占位题
+    items = [item for item in items if not item.is_placeholder]
+    if not items and not note:
+        note = "生成失败：当前约束下没有可用题目，请放宽学科、知识点、难度或年份条件。"
+
     result = GenerationResult(
-        job_id=f"generation-{uuid.uuid4().hex}",
+        job_id=job_id,
         status="completed" if items else "failed",
-        mode="frozen_bank_retrieval_demo",
+        mode=mode,
         requested=req,
         question_ids=[item.question_id for item in items],
         items=items,
         selected_count=len(items),
         retrieval_mode=retrieval_mode,
         retrieval_query=retrieval_query,
-        note=(
-            "当前为冻结题库检索演示，未调用大模型生成。"
-            if items
-            else "没有满足条件的题目，请放宽年份、题型或知识点条件。"
-        ),
+        note=note,
         created_at=utc_now(),
+        source=source,
     )
-    store.save_generation_job(
-        job_id=result.job_id,
-        status=result.status,
-        mode=result.mode,
-        request=dump_model(req),
-        result=dump_model(result),
+    try:
+        store.save_generation_job(
+            job_id=result.job_id,
+            status=result.status,
+            mode=result.mode,
+            request=dump_model(req),
+            result=dump_model(result),
+        )
+    except Exception as exc:
+        logger.warning(f"[generation] 生成任务落库失败：{exc}")
+    if items:
+        return ok(dump_model(result), msg=result.note, confidence=0.5)
+    # 失败时仍返回可展示的 GenerationResult，同时以标准失败结构通知前端
+    return BaseResponse(
+        success=False,
+        data=dump_model(result),
+        msg=result.note,
+        confidence=0.0,
     )
-    return ok(dump_model(result), msg=result.note, confidence=0.5 if items else 0.0)
 
 
 @app.get(

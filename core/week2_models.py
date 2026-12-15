@@ -75,6 +75,8 @@ class QuestionDetail(QuestionListItem):
     image_resources: List[QuestionImageView] = Field(default_factory=list)
     shared_context_id: str = ""
     generation_trace: Optional[Dict[str, Any]] = None
+    # P5 新增：标识生成接口返回题目来自 llm / cache / frozen；普通题库详情为 None
+    source: Optional[Literal["llm", "cache", "frozen"]] = None
 
 
 class QuestionPageData(BaseModel):
@@ -141,6 +143,8 @@ class GenerationResult(BaseModel):
     retrieval_query: str = ""
     note: str
     created_at: str
+    # P5 三级兜底来源：llm / cache / frozen；失败时为 None
+    source: Optional[Literal["llm", "cache", "frozen"]] = None
 
 
 class ReviewCreateRequest(BaseModel):
