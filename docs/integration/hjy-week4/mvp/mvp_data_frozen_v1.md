@@ -52,6 +52,17 @@ MVP 缓存题字段为 25 个：
 
 P4 不新增 `llm_generated` 枚举。live 生成来源由 trace 的 `cache_source=live` 与 `prompt` / `raw_response` 追溯。
 
+60 道 MVP 核心题集除上述 25 个字段外，还保留 4 个既有前后端兼容字段：
+
+| 字段 | 类型 | 用途 |
+|---|---|---|
+| `answer_available` | bool | 标记答案是否可用 |
+| `images` | list | 题目图片路径列表；可为空 |
+| `shared_context_id` | string | 共享材料 ID；可为空字符串 |
+| `tags` | list | 题目标签列表；可为空 |
+
+这 4 个字段只属于核心题集兼容层；P5 生成的缓存题不需要输出它们。
+
 ## 4. P3 复核结论
 
 缓存题复核结果：

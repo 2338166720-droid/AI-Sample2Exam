@@ -79,6 +79,9 @@ data/frozen/408/mvp/demo_llm_generation_trace_v1.jsonl
 
 说明：P4 不新增 `llm_generated` 枚举。live 生成来源由 trace 的 `cache_source=live` 追溯。
 
+60 道 MVP 核心题集另外保留 4 个前后端兼容字段：`answer_available`、`images`、`shared_context_id`、`tags`。  
+这些字段供现有前端与后端读取；P5 缓存题不需要输出。
+
 ## 3. 生成接口契约
 
 MVP 主链路端点：
