@@ -555,13 +555,7 @@ $("#generate-form").addEventListener("submit", async event => {
     const data = payload.data || {};
     const items = visibleQuestions(data.items);
     const sourceLabel = generationSourceLabel(data.source);
-    const requestIdMatch = String(payload.msg || "").match(/request_id=[^）)]+/);
-    const statusMessage = !payload.success
-      && data.note
-      && requestIdMatch
-      && !String(data.note).includes("request_id=")
-      ? `${data.note}（${requestIdMatch[0]}）`
-      : (data.note || payload.msg || "没有可展示的生成结果");
+    const statusMessage = data.note || payload.msg || "没有可展示的生成结果";
     $("#generation-state").className = payload.success ? "pill success" : "pill error";
     $("#generation-state").textContent = payload.success ? `${items.length} 道` : "无结果";
     $("#generation-result").innerHTML = `
