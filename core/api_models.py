@@ -94,8 +94,11 @@ class CalibrateDifficultyResponse(BaseResponse):
 
 # ========== 5. 约束组卷接口 ==========
 class ComposePaperRequest(BaseModel):
-    question_pool: List[MCQuestion] = Field(description="题目池")
+    question_pool: List[MCQuestion] = Field(default_factory=list, description="题目池")
     blueprint: ExamBlueprint = Field(description="试卷蓝图约束")
+    # 第四周步骤 D（向后兼容，可选）：固定随机种子便于复现组卷结果
+    seed: Optional[int] = Field(default=None, description="随机选题种子（可选，固定后结果可复现）")
+    paper_id: Optional[str] = Field(default=None, description="试卷 ID（可选，缺省自动生成）")
 
 
 class ComposePaperResponse(BaseResponse):

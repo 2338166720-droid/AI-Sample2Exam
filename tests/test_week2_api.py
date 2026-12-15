@@ -317,6 +317,66 @@ def test_real_paper_export_generates_docx_and_json():
     assert metrics["export_total"] >= 2
 
 
+def test_strict_compose_uses_available_pool_and_exports_json():
+    blueprint = {
+        "exam_title": "严格组卷接口测试卷",
+        "total_score": 8,
+        "total_question_count": 4,
+        "question_type_ratio": {"single_choice": 1.0},
+        "knowledge_scope": [],
+        "difficulty_distribution": {"easy": 0.25, "medium": 0.5, "hard": 0.25},
+        "time_limit": 30,
+    }
+    composed = client.post(
+        "/api/paper/compose",
+        json={"blueprint": blueprint, "seed": 2028, "paper_id": "paper-strict-test"},
+    ).json()
+    assert composed["success"] is True
+    paper = composed["data"]
+    assert paper["paper_id"] == "paper-strict-test"
+    assert paper["total_questions"] == 4
+    assert paper["total_score"] == 8
+    assert all(not q["is_placeholder"] for q in paper["questions"])
+
+    exported = client.get(
+        "/api/papers/paper-strict-test/export",
+        params={"format": "json", "include_answers": "true"},
+    )
+    assert exported.status_code == 200
+    payload = json.loads(exported.content.decode("utf-8"))
+    assert payload["paper"]["paper_id"] == "paper-strict-test"
+    assert len(payload["questions"]) == 4
+    assert len(payload["answers"]) == 4
+    assert "answer" not in payload["questions"][0]
+
+
+def test_strict_compose_filters_placeholder_from_custom_pool():
+    from app.main import detail_to_mc_question, question_bank
+
+    placeholder = next(
+        record
+        for record in question_bank.records
+        if record.get("is_placeholder")
+    )
+    question = detail_to_mc_question(placeholder).model_dump(mode="json")
+    blueprint = {
+        "exam_title": "占位题过滤测试卷",
+        "total_score": 2,
+        "total_question_count": 1,
+        "question_type_ratio": {"single_choice": 1.0},
+        "knowledge_scope": [],
+        "difficulty_distribution": {"medium": 1.0},
+        "time_limit": 30,
+    }
+    composed = client.post(
+        "/api/paper/compose",
+        json={"question_pool": [question], "blueprint": blueprint, "seed": 1},
+    ).json()
+    assert composed["success"] is True
+    assert composed["data"]["total_questions"] == 0
+    assert composed["data"]["questions"] == []
+
+
 def test_blind_review_updates_dashboard_and_stage4_csv():
     composed = _compose_export_test_paper(count=5)
     paper_id = composed["data"]["paper_id"]

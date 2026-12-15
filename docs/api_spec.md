@@ -114,6 +114,38 @@ class QuestionAgent:
 3. MVP 数据与前端展示链路使用 `QuestionDetail.options` 数组结构。
 4. 两套结构不要混用。
 
+### 3.2.2 约束组卷与导出（步骤 4）
+
+严格组卷接口：
+
+```text
+POST /api/paper/compose
+```
+
+请求 `ComposePaperRequest` 字段：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `question_pool` | `MCQuestion[]` | 可选；未传或为空时从 184 道可用冻结题库选题 |
+| `blueprint` | `ExamBlueprint` | 题型比例、难度分布、知识点范围、题量、总分等约束 |
+| `seed` | int/null | 可选随机种子，固定后结果可复现 |
+| `paper_id` | string/null | 可选试卷 ID，缺省自动生成 |
+
+- 自动过滤 `is_placeholder=true` 与规则回退占位题，仅从 184 道可用题选题；
+- 按题型族（单选/多选视为选择题族）、难度配额和知识点轮转选题；
+- `data` 严格返回 `ExamPaper`；题目池不足时返回实际题量，不伪造题目；
+- 组卷结果会持久化，可导出：
+
+```text
+GET /api/papers/{paper_id}/export?format=json&include_answers=true
+GET /api/papers/{paper_id}/export?format=docx&include_answers=true&include_rubric=true
+```
+
+- `POST /api/papers/export` 保留导出任务预留入口（支持 `json` / `docx` / `pdf` 预约）；
+- 交互式组卷预览继续使用 `POST /api/paper/compose-preview`，保留 `constraint_report`、
+  `irt_difficulty_distribution`、`selected_items`、`question_count_requested/actual`
+  和 `total_score_requested/actual` 扩展字段，不加入严格 `ExamPaper`。
+
 ## 3.1 质量报告接口（第三周新增）
 
 质量报告 = 多维度验证 + IRT 难度校准 + 审核标记，串联为一次调用。

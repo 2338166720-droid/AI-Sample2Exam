@@ -159,8 +159,12 @@ def dump_model(value) -> dict:
     return value.model_dump(mode="json")
 
 
-def detail_to_mc_question(record: dict) -> MCQuestion | None:
-    detail = question_bank.to_detail(record, store.latest_decisions())
+def detail_to_mc_question(
+    record: dict, decisions: dict[str, str] | None = None
+) -> MCQuestion | None:
+    detail = question_bank.to_detail(
+        record, decisions if decisions is not None else store.latest_decisions()
+    )
     if not detail.options:
         return None
     return MCQuestion(
@@ -170,9 +174,12 @@ def detail_to_mc_question(record: dict) -> MCQuestion | None:
         options={option.label: option.text for option in detail.options},
         answer=detail.answer,
         knowledge_point=(
-            detail.knowledge_points[0].kp_name
-            if detail.knowledge_points
-            else "未标注知识点"
+            detail.primary_kp_name
+            or (
+                detail.knowledge_points[0].kp_name
+                if detail.knowledge_points
+                else "未标注知识点"
+            )
         ),
         difficulty=detail.difficulty or "medium",
         bloom_level=detail.bloom_level or "understand",
@@ -182,7 +189,19 @@ def detail_to_mc_question(record: dict) -> MCQuestion | None:
             else None
         ),
         analysis=detail.explanation_text,
-        source="frozen_408",
+        source=detail.source_type or "frozen_408",
+        primary_kp_id=detail.primary_kp_id or "",
+        misconception_tag_id=(
+            detail.misconception_tags[0].tag_id
+            if detail.misconception_tags
+            else None
+        ),
+        subject=detail.subject,
+        year=detail.year,
+        question_number=detail.question_number,
+        generation_status=detail.generation_status or "passed",
+        validation_status=detail.validation_status or "passed",
+        source_type=detail.source_type or "",
         is_placeholder=detail.is_placeholder,
         placeholder_reason=(
             "kg_rag_deterministic_fallback"
@@ -190,6 +209,80 @@ def detail_to_mc_question(record: dict) -> MCQuestion | None:
             else None
         ),
     )
+
+
+def available_question_pool(include_blind_test: bool = False) -> list[MCQuestion]:
+    """构建 184 道可用题池，过滤占位题与规则回退题。"""
+    questions: list[MCQuestion] = []
+    decisions = store.latest_decisions()
+    for record in question_bank.records:
+        if record.get("is_placeholder"):
+            continue
+        if record.get("source_type") == "kg_rag_deterministic_fallback":
+            continue
+        if not include_blind_test and int(record.get("year") or 0) == 2026:
+            continue
+        if record.get("validation_status") not in {None, "passed"}:
+            continue
+        question = detail_to_mc_question(record, decisions)
+        if question is not None and not question.is_placeholder:
+            questions.append(question)
+    return questions
+
+
+def mc_question_to_export_detail(question: MCQuestion) -> dict:
+    """把 MCQuestion 转换成导出/展示所需详情结构。"""
+    stem = question.stem or ""
+    options = [
+        {"label": label, "text": text}
+        for label, text in sorted((question.options or {}).items())
+    ]
+    type_label = {
+        "single_choice": "单选题",
+        "multiple_choice": "单选题",
+        "short_answer": "综合应用题",
+        "programming": "综合应用题",
+    }.get(question.question_type.value, question.question_type.value)
+    tags = (
+        [
+            {
+                "tag_id": question.misconception_tag_id or "",
+                "tag_name": question.misconception_tag or question.misconception_tag_id or "",
+            }
+        ]
+        if (question.misconception_tag_id or question.misconception_tag)
+        else []
+    )
+    return {
+        "question_id": question.question_id or "",
+        "year": question.year or 0,
+        "question_number": question.question_number or 0,
+        "question_type": type_label,
+        "subject": question.subject or "",
+        "stem_preview": stem if len(stem) <= 160 else f"{stem[:157]}...",
+        "stem_text": stem,
+        "options": options,
+        "answer": question.answer,
+        "explanation_text": question.analysis or "",
+        "knowledge_points": [
+            {
+                "kp_id": question.primary_kp_id or "",
+                "kp_name": question.knowledge_point or "",
+            }
+        ],
+        "primary_kp_id": question.primary_kp_id or "",
+        "primary_kp_name": question.knowledge_point or "",
+        "difficulty": question.difficulty.value,
+        "bloom_level": question.bloom_level.value,
+        "source_type": question.source_type or question.source or "kg_rag_generated",
+        "generation_status": question.generation_status or "passed",
+        "validation_status": question.validation_status or "passed",
+        "is_placeholder": bool(question.is_placeholder),
+        "misconception_tags": tags,
+        "images": [],
+        "image_resources": [],
+        "answer_available": True,
+    }
 
 
 def apply_irt_calibration_to_result(result):
@@ -886,12 +979,29 @@ def export_paper_file(
         raise HTTPException(status_code=404, detail="试卷不存在")
     decisions = store.latest_decisions()
     details = []
-    for item in (paper.get("result") or {}).get("selected_items", []):
-        record = question_bank.get(item["question_id"])
-        if record:
-            details.append(
-                dump_model(question_bank.to_detail(record, decisions))
-            )
+    result_data = paper.get("result") or {}
+    stored_export_items = result_data.get("export_items")
+    if isinstance(stored_export_items, list) and stored_export_items:
+        for item in stored_export_items:
+            if not isinstance(item, dict):
+                continue
+            if item.get("is_placeholder"):
+                continue
+            details.append(item)
+    else:
+        for item in result_data.get("selected_items", []):
+            record = question_bank.get(item.get("question_id"))
+            if record and not record.get("is_placeholder"):
+                details.append(
+                    dump_model(question_bank.to_detail(record, decisions))
+                )
+            elif (
+                isinstance(item, dict)
+                and item.get("stem_text")
+                and not item.get("is_placeholder")
+            ):
+                details.append(item)
+    details = [item for item in details if not item.get("is_placeholder")]
     if not details:
         raise HTTPException(status_code=422, detail="试卷没有可导出的题目")
 
@@ -1180,7 +1290,60 @@ def calibrate_difficulty(req: CalibrateDifficultyRequest):
 
 @app.post("/api/paper/compose", response_model=ComposePaperResponse, summary="按蓝图约束组卷")
 def compose_paper(req: ComposePaperRequest):
-    return agent_response(ComposePaperResponse, _compose_agent.run(req))
+    try:
+        if not req.question_pool:
+            # 未显式提供题目池时，从 184 道可用冻结题库中选题（自动过滤占位题）
+            req = req.model_copy(
+                update={"question_pool": available_question_pool()}
+            )
+        resp = _compose_agent.run(req)
+        if resp.success and resp.data is not None:
+            paper = resp.data
+            export_items = [
+                mc_question_to_export_detail(question)
+                for question in paper.questions
+            ]
+            paper_id = paper.paper_id or f"paper-{uuid.uuid4().hex}"
+            paper.paper_id = paper_id
+            result_payload = {
+                "paper_id": paper_id,
+                "paper_title": paper.paper_title,
+                "question_count_requested": req.blueprint.total_question_count,
+                "question_count_actual": paper.total_questions,
+                "total_score_requested": req.blueprint.total_score,
+                "total_score_actual": float(paper.total_score),
+                "selected_items": export_items,
+                "export_items": export_items,
+                "actual_subject_distribution": dict(
+                    Counter(q.subject for q in paper.questions if q.subject)
+                ),
+                "actual_type_distribution": dict(
+                    Counter(q.question_type.value for q in paper.questions)
+                ),
+                "knowledge_coverage": paper.knowledge_coverage,
+                "coverage_rate": paper.coverage_rate,
+                "constraint_report": [],
+                "notes": [],
+                "created_at": utc_now(),
+            }
+            try:
+                store.save_paper(
+                    paper_id=paper_id,
+                    title=paper.paper_title,
+                    parameters=dump_model(req),
+                    result=result_payload,
+                )
+            except Exception as exc:
+                logger.warning(f"[compose] 试卷落库失败：{exc}")
+        return agent_response(ComposePaperResponse, resp)
+    except Exception as exc:
+        logger.exception(f"[compose] 组卷异常：{exc}")
+        return ComposePaperResponse(
+            success=False,
+            data=None,
+            msg=f"组卷失败：{exc}",
+            confidence=0.0,
+        )
 
 
 # ========== 第三周新增：质量报告接口（验证 + 校准 + 审核标记） ==========
