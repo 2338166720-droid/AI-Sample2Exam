@@ -2,7 +2,7 @@
 
 更新时间：2026-12-15  
 当前分支：`feature/mvp-wednesday`  
-当前状态：P0 / P1 / P2.1 / P3 / P4 已完成，P5 / P6 可开工
+当前状态：P0 / P1 / P2.1 / P3 / P4 / P5 已完成，P6 已完成初步对齐（待联调/E2E）
 
 ## 当前权威文件
 
@@ -15,6 +15,8 @@
 | `mvp_data_check_report_v1.md` | MVP 题集自检报告 |
 | `frontend_static_check_v1.md` | P2.2 前端静态联调记录 |
 | `mvp_p2_p3_handoff_v1.md` | P2 / P3 阶段交接背景 |
+| `p4_alignment_dyh_v1.md` | P4 交接包初步对齐记录 |
+| `p6_alignment_dyh_v1.md` | P6 前端交接包初步对齐记录 |
 | `mvp_baseline_decision_v1.md` | MVP 基线和口径决策 |
 
 ## 统一口径
