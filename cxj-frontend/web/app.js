@@ -555,12 +555,17 @@ $("#generate-form").addEventListener("submit", async event => {
     const data = payload.data || {};
     const items = visibleQuestions(data.items);
     const sourceLabel = generationSourceLabel(data.source);
-    const statusMessage = data.note || payload.msg || "没有可展示的生成结果";
+    const statusParts = (payload.success ? [data.note] : [data.note, payload.msg])
+      .filter(Boolean)
+      .filter((value, index, values) => values.indexOf(value) === index);
+    const statusMessage = statusParts.join("；") || "没有可展示的生成结果";
+    const requestIdMatch = String(payload.msg || "").match(/request_id=([^）)\s]+)/);
     $("#generation-state").className = payload.success ? "pill success" : "pill error";
     $("#generation-state").textContent = payload.success ? `${items.length} 道` : "无结果";
     $("#generation-result").innerHTML = `
       <div class="result-card">
         <div class="${payload.success ? "empty-state" : "error-box"}">${escapeHtml(statusMessage)}</div>
+        ${requestIdMatch ? `<div class="health-row"><span>Request ID</span><strong>${escapeHtml(requestIdMatch[1])}</strong></div>` : ""}
         <div class="health-row"><span>题目来源</span><strong>${escapeHtml(sourceLabel)}</strong></div>
         <div class="health-row"><span>任务 ID</span><strong>${escapeHtml(data.job_id || "无")}</strong></div>
         <div class="health-row"><span>执行模式</span><strong>${escapeHtml(data.mode || "无")}</strong></div>
