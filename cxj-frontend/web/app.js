@@ -41,6 +41,22 @@ function toast(message, isError = false) {
   toast.timer = setTimeout(() => el.classList.remove("show"), 3200);
 }
 
+function isVisibleQuestion(item) {
+  return Boolean(item) && item.is_placeholder !== true;
+}
+
+function visibleQuestions(items) {
+  return Array.isArray(items) ? items.filter(isVisibleQuestion) : [];
+}
+
+function generationSourceLabel(source) {
+  return {
+    llm: "实时 LLM 生成",
+    cache: "LLM 缓存题",
+    frozen: "冻结题库"
+  }[source] || "无可用来源";
+}
+
 async function api(path, options = {}) {
   const requestId = `cxj-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`}`;
   const headers = new Headers(options.headers || {});
@@ -254,6 +270,7 @@ function questionMeta(item) {
       ${bloomLevel ? `<span>Bloom ${escapeHtml(bloomLevel)}</span>` : `<span class="warn">Bloom unlabeled</span>`}
       ${item.validation_status ? `<span class="${validationClass}">验证 ${escapeHtml(item.validation_status)}</span>` : ""}
       ${item.source_type ? `<span>${escapeHtml(item.source_type)}</span>` : ""}
+      ${item.source ? `<span class="good">${escapeHtml(generationSourceLabel(item.source))}</span>` : ""}
       ${item.is_placeholder ? `<span class="warn">占位题</span>` : ""}
       ${item.seed_priority ? `<span class="good">种子 ${escapeHtml(item.seed_priority)}</span>` : ""}
       ${item.blind_test ? `<span class="warn">Blind Test</span>` : ""}
@@ -269,7 +286,7 @@ function questionDetailPath(questionId) {
 }
 
 function renderQuestionDetail(item) {
-  const options = item.options || [];
+  const options = Array.isArray(item.options) ? item.options : [];
   const knowledgePoints = item.knowledge_points || [];
   const tags = item.tags || [];
   const misconceptionTags = item.misconception_tags || [];
@@ -346,14 +363,14 @@ document.addEventListener("click", async event => {
     item = payload.data;
     state.detailCache[questionId] = item;
   }
-  if (!(item.options || []).length) return;
+  if (!Array.isArray(item.options) || !item.options.length) return;
   button.disabled = true;
   button.textContent = "质量评估中…";
   const question = {
     question_id: item.question_id,
     question_type: "multiple_choice",
     stem: item.stem_text || "题干字段缺失",
-    options: Object.fromEntries((item.options || []).map(option => [option.label, option.text])),
+    options: Object.fromEntries(item.options.map(option => [option.label, option.text])),
     answer: item.answer,
     knowledge_point: (item.knowledge_points || [])[0]?.kp_name || "未标注知识点",
     difficulty: item.difficulty || "medium",
@@ -432,7 +449,7 @@ async function loadQuestions(page = state.page) {
   }
   const payload = await api(`/api/questions?${params}`);
   const data = payload.data;
-  const items = Array.isArray(data.items) ? data.items : [];
+  const items = visibleQuestions(data.items);
   const stats = data.stats || {};
   state.pages = data.pages;
   $("#question-meta").textContent = `共 ${data.total || 0} 题 · 第 ${data.page || 1}/${Math.max(data.pages || 1, 1)} 页 · ${stats.image_gap_total || 0} 道含图题缺资源`;
@@ -525,6 +542,7 @@ $("#generate-form").addEventListener("submit", async event => {
     year_to: Number($("#gen-year-to").value),
     count: Number($("#gen-count").value),
     include_blind_test: $("#gen-blind").checked,
+    include_fallback: false,
     seed: 2026
   };
   try {
@@ -534,24 +552,32 @@ $("#generate-form").addEventListener("submit", async event => {
       body: JSON.stringify(body),
       allowFailure: true
     });
-    const data = payload.data;
+    const data = payload.data || {};
+    const items = visibleQuestions(data.items);
+    const sourceLabel = generationSourceLabel(data.source);
+    const statusMessage = data.note || payload.msg || "没有可展示的生成结果";
     $("#generation-state").className = payload.success ? "pill success" : "pill error";
-    $("#generation-state").textContent = payload.success ? `${data.selected_count} 道` : "无结果";
+    $("#generation-state").textContent = payload.success ? `${items.length} 道` : "无结果";
     $("#generation-result").innerHTML = `
       <div class="result-card">
-        <div class="error-box">${escapeHtml(data.note)}</div>
-        <div class="health-row"><span>任务 ID</span><strong>${escapeHtml(data.job_id)}</strong></div>
-        <div class="health-row"><span>检索模式</span><strong>${escapeHtml(data.retrieval_mode)}</strong></div>
+        <div class="${payload.success ? "empty-state" : "error-box"}">${escapeHtml(statusMessage)}</div>
+        <div class="health-row"><span>题目来源</span><strong>${escapeHtml(sourceLabel)}</strong></div>
+        <div class="health-row"><span>任务 ID</span><strong>${escapeHtml(data.job_id || "无")}</strong></div>
+        <div class="health-row"><span>执行模式</span><strong>${escapeHtml(data.mode || "无")}</strong></div>
+        <div class="health-row"><span>检索模式</span><strong>${escapeHtml(data.retrieval_mode || "无")}</strong></div>
         <div class="health-row"><span>检索条件</span><strong>${escapeHtml(data.retrieval_query || "元数据筛选")}</strong></div>
-        <div class="result-list">${data.items.map(item => `
+        <div class="result-list">${items.map(item => {
+          const options = Array.isArray(item.options) ? item.options : [];
+          return `
           <article>
             ${questionMeta(item)}
-            <b>${escapeHtml(item.stem_preview)}</b>
+            <b>${escapeHtml(item.stem_preview || item.stem_text || item.stem || "题干缺失")}</b>
+            ${options.length ? `<details><summary>查看选项</summary><ol class="compact-list">${options.map(option => `<li>${escapeHtml(option.label || "")}. ${escapeHtml(option.text || "")}</li>`).join("")}</ol></details>` : ""}
             <div class="question-actions">
               <button class="btn small" type="button" data-review="${escapeHtml(item.question_id)}">进入人工审核</button>
             </div>
           </article>
-        `).join("")}</div>
+        `; }).join("") || `<div class="empty-state">当前没有可展示的题目，可放宽条件后重试。</div>`}</div>
       </div>
     `;
   } catch (error) {
@@ -566,8 +592,9 @@ async function loadPendingReviews() {
   try {
     const payload = await api("/api/reviews/pending?page=1&page_size=20");
     const data = payload.data;
-    $("#review-meta").textContent = `待审核 ${data.total} 题（显示前 ${data.items.length} 题）`;
-    $("#review-list").innerHTML = data.items.map(item => `
+    const items = visibleQuestions(data.items);
+    $("#review-meta").textContent = `待审核 ${data.total} 题（当前展示 ${items.length} 道非占位题）`;
+    $("#review-list").innerHTML = items.map(item => `
       <article class="question-item">
         ${questionMeta(item)}
         <h3>${escapeHtml(item.stem_preview)}</h3>
@@ -677,23 +704,34 @@ $("#compose-form").addEventListener("submit", async event => {
       body: JSON.stringify(body),
       allowFailure: true
     });
-    state.lastPaper = payload.data;
+    const data = payload.data;
+    if (!data) throw new Error(payload.msg || "组卷失败，后端未返回结果");
+    const selectedItems = visibleQuestions(data.selected_items);
+    const constraints = Array.isArray(data.constraint_report) ? data.constraint_report : [];
+    const irtDistribution = Object.entries(data.irt_difficulty_distribution || {});
+    const notes = Array.isArray(data.notes) ? data.notes : [];
+    state.lastPaper = data;
     state.blindPapersLoaded = false;
     $("#compose-state").className = payload.success ? "pill success" : "pill warning";
     $("#compose-state").textContent = payload.success ? "完成" : "有冲突";
     $("#compose-result").innerHTML = `
       <div class="result-card">
-        <div class="health-row"><span>试卷 ID</span><strong>${escapeHtml(payload.data.paper_id)}</strong></div>
-        <div class="health-row"><span>题量 / 实际得分</span><strong>${payload.data.question_count_actual} / ${payload.data.total_score_actual}</strong></div>
-        <div>${payload.data.constraint_report.map(item => `
+        ${payload.success ? "" : `<div class="error-box">${escapeHtml(payload.msg || "组卷存在未满足约束")}</div>`}
+        <div class="health-row"><span>试卷 ID</span><strong>${escapeHtml(data.paper_id)}</strong></div>
+        <div class="health-row"><span>请求 / 实际题量</span><strong>${data.question_count_requested ?? "-"} / ${data.question_count_actual ?? selectedItems.length}</strong></div>
+        <div class="health-row"><span>请求 / 实际得分</span><strong>${data.total_score_requested ?? "-"} / ${data.total_score_actual ?? "-"}</strong></div>
+        <div class="health-row"><span>知识点覆盖</span><strong>${((data.coverage_rate || 0) * 100).toFixed(1)}%</strong></div>
+        <div>${constraints.map(item => `
           <div class="constraint-row"><span>${escapeHtml(item.name)}</span><span>${escapeHtml(item.message)}</span><span class="pill ${item.passed ? "success" : "warning"}">${item.passed ? "通过" : "未满足"}</span></div>
         `).join("")}</div>
-        <div class="result-list">${payload.data.selected_items.slice(0, 10).map(item => `<article>${questionMeta(item)}<b>${escapeHtml(item.stem_preview)}</b></article>`).join("")}</div>
-        <div class="question-actions export-actions">
-          <button class="btn primary" type="button" data-export-paper="${escapeHtml(payload.data.paper_id)}" data-export-format="docx" data-include-answers="true">下载 Word 含答案</button>
-          <button class="btn" type="button" data-export-paper="${escapeHtml(payload.data.paper_id)}" data-export-format="docx" data-include-answers="false">下载 Word 学生卷</button>
-          <button class="btn" type="button" data-export-paper="${escapeHtml(payload.data.paper_id)}" data-export-format="json" data-include-answers="true">下载 JSON</button>
-        </div>
+        ${irtDistribution.length ? `<h3>IRT 难度分布</h3>${irtDistribution.map(([key, value]) => `<div class="health-row"><span>${escapeHtml(key)}</span><strong>${value}</strong></div>`).join("")}` : ""}
+        ${notes.length ? `<h3>组卷说明</h3><ul class="compact-list">${notes.map(note => `<li>${escapeHtml(note)}</li>`).join("")}</ul>` : ""}
+        <div class="result-list">${selectedItems.slice(0, 10).map(item => `<article>${questionMeta(item)}<b>${escapeHtml(item.stem_preview || item.stem_text || "题干缺失")}</b></article>`).join("") || `<div class="empty-state">没有可展示的非占位题。</div>`}</div>
+        ${selectedItems.length ? `<div class="question-actions export-actions">
+          <button class="btn primary" type="button" data-export-paper="${escapeHtml(data.paper_id)}" data-export-format="docx" data-include-answers="true">下载 Word 含答案</button>
+          <button class="btn" type="button" data-export-paper="${escapeHtml(data.paper_id)}" data-export-format="docx" data-include-answers="false">下载 Word 学生卷</button>
+          <button class="btn" type="button" data-export-paper="${escapeHtml(data.paper_id)}" data-export-format="json" data-include-answers="true">下载 JSON</button>
+        </div>` : ""}
       </div>
     `;
   } catch (error) {
@@ -729,20 +767,24 @@ $("#personalized-generate").addEventListener("click", async () => {
       }),
       allowFailure: true
     });
-    state.lastPaper = payload.data;
+    const data = payload.data;
+    if (!data) throw new Error(payload.msg || "个性化组卷失败");
+    const selectedItems = visibleQuestions(data.selected_items);
+    state.lastPaper = data;
     state.blindPapersLoaded = false;
     $("#compose-state").className = payload.success ? "pill success" : "pill warning";
-    $("#compose-state").textContent = payload.success ? `${payload.data.question_count_actual} 道` : "题目不足";
+    $("#compose-state").textContent = payload.success ? `${selectedItems.length} 道` : "题目不足";
     $("#compose-result").innerHTML = `
       <div class="result-card">
-        <div class="health-row"><span>个性化试卷</span><strong>${escapeHtml(payload.data.paper_id)}</strong></div>
-        <div class="health-row"><span>题量 / 得分</span><strong>${payload.data.question_count_actual} / ${payload.data.total_score_actual}</strong></div>
-        <div class="health-row"><span>知识点覆盖</span><strong>${(payload.data.coverage_rate * 100).toFixed(0)}%</strong></div>
-        <div class="result-list">${payload.data.selected_items.map(item => `<article>${questionMeta(item)}<b>${escapeHtml(item.stem_preview)}</b></article>`).join("")}</div>
-        <div class="question-actions export-actions">
-          <button class="btn primary" type="button" data-export-paper="${escapeHtml(payload.data.paper_id)}" data-export-format="docx" data-include-answers="true">下载练习卷</button>
-          <button class="btn" type="button" data-export-paper="${escapeHtml(payload.data.paper_id)}" data-export-format="json" data-include-answers="true">下载 JSON</button>
-        </div>
+        ${payload.success ? "" : `<div class="error-box">${escapeHtml(payload.msg || data.note || "题目不足")}</div>`}
+        <div class="health-row"><span>个性化试卷</span><strong>${escapeHtml(data.paper_id)}</strong></div>
+        <div class="health-row"><span>题量 / 得分</span><strong>${selectedItems.length} / ${data.total_score_actual ?? "-"}</strong></div>
+        <div class="health-row"><span>知识点覆盖</span><strong>${((data.coverage_rate || 0) * 100).toFixed(0)}%</strong></div>
+        <div class="result-list">${selectedItems.map(item => `<article>${questionMeta(item)}<b>${escapeHtml(item.stem_preview || item.stem_text || "题干缺失")}</b></article>`).join("") || `<div class="empty-state">没有可展示的非占位题。</div>`}</div>
+        ${selectedItems.length ? `<div class="question-actions export-actions">
+          <button class="btn primary" type="button" data-export-paper="${escapeHtml(data.paper_id)}" data-export-format="docx" data-include-answers="true">下载练习卷</button>
+          <button class="btn" type="button" data-export-paper="${escapeHtml(data.paper_id)}" data-export-format="json" data-include-answers="true">下载 JSON</button>
+        </div>` : ""}
       </div>
     `;
     loadMetrics();
@@ -822,10 +864,11 @@ function generatedBankMeta(item) {
 }
 
 function renderGeneratedBankDetail(item) {
+  const options = Array.isArray(item.options) ? item.options : [];
   return `
     <pre>${escapeHtml(item.stem_text)}</pre>
     <div class="options-grid">
-      ${item.options.map(option => `
+      ${options.map(option => `
         <div class="option-box"><b>${escapeHtml(option.label)}.</b> ${escapeHtml(option.text)}</div>
       `).join("")}
     </div>
@@ -864,10 +907,11 @@ async function loadGeneratedBank(page = 1) {
   if (scope === "placeholder") params.set("is_placeholder", "true");
   const payload = await api(`/api/generated-questions?${params}`);
   const data = payload.data;
+  const items = visibleQuestions(data.items);
   const source = data.stats.source_distribution || {};
   const validation = data.stats.validation_distribution || {};
   $("#generated-bank-stats").innerHTML = [
-    ["当前结果", data.total, `共 ${data.pages} 页`],
+    ["当前结果", items.length, `当前页已过滤占位题`],
     ["验证通过", validation.passed || 0, "当前筛选范围"],
     ["KG-RAG 生成", source.kg_rag_generated || 0, "含规则回退另计"],
     ["种子题", source.seed || 0, "冻结种子"]
@@ -878,7 +922,7 @@ async function loadGeneratedBank(page = 1) {
   $("#generated-page-label").textContent = `${data.page} / ${Math.max(data.pages, 1)}`;
   $("#generated-prev").disabled = data.page <= 1;
   $("#generated-next").disabled = data.page >= data.pages;
-  $("#generated-bank-list").innerHTML = data.items.length ? data.items.map(item => `
+  $("#generated-bank-list").innerHTML = items.length ? items.map(item => `
     <article class="question-item">
       ${generatedBankMeta(item)}
       <h3>${escapeHtml(item.stem_preview)}</h3>
