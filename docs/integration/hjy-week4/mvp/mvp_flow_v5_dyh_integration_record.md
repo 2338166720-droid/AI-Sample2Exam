@@ -68,7 +68,7 @@
 
 ```text
 OPENAI_API_KEY="" venv/Scripts/python.exe -m pytest tests -q
-200 passed, 1 warning in 58.50s
+219 passed, 1 warning in 55.47s
 ```
 
 v5 全链路冒烟（离线无 Key，DOCX 样例卷）：
@@ -119,7 +119,7 @@ GET export?format=docx → HTTP 200，可打开
 
 ```text
 OPENAI_API_KEY="" venv/Scripts/python.exe -m pytest tests -q
-216 passed, 1 warning in 46.11s
+219 passed, 1 warning in 55.47s
 ```
 
 冻结数据 SHA256 保持不变：
@@ -129,6 +129,15 @@ demo_llm_generation_cache_v1.jsonl  cef03a7bd04425a07bd36723895d6fa8b06dc1c01fdc
 demo_llm_generation_trace_v1.jsonl  ce514274678d877bfc99e8445ac1564bb61772aec0ae6d20be30843aa54625a6
 mvp_question_subset_v1.jsonl        a5768efcdddd4e40c4256b13d774ab678c9ca2ce752c1b7ab2358e7950a46dd1
 ```
+
+## 4.1 v5 Mock 数据契约测试
+
+- 使用 `tests/fixtures/mvp_flow_v5/`（或交接包 `mvp_flow_v5/tests/fixtures/mvp_flow_v5/`）中的
+  `upload_success`、`sample_analysis_success`、`generation_request_success/failed`、
+  `generation_batch_questions`、`review_decisions`、`personalized_preview_success` 驱动接口契约测试。
+- 覆盖 fixture 自检、上传响应字段、分析响应字段、生成 10 题字段、6 approved / 4 rejected 审核回放、
+  当前批次 approved-only 组卷、预览与导出一致及失败响应字段。
+- 上传接口响应 `msg` 对齐 fixture 为 `ok`，`data.message` 为 `文件已保存`。
 
 ## 5. 涉及文件
 

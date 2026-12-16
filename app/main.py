@@ -481,7 +481,7 @@ async def upload_exam(
         status="parse_reserved",
         message="文件已保存",
     )
-    return ok(dump_model(result), msg=result.message, confidence=1.0)
+    return ok(dump_model(result), msg="ok", confidence=1.0)
 
 
 @app.post(

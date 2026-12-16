@@ -6,6 +6,8 @@ import os
 from pathlib import Path
 from zipfile import ZipFile
 
+import pytest
+
 TEST_DB = Path("data/runtime/test_week2.sqlite3").resolve()
 TEST_DB.parent.mkdir(parents=True, exist_ok=True)
 TEST_DB.unlink(missing_ok=True)
@@ -1623,3 +1625,251 @@ def test_v5_generation_accepts_selected_kp_ids_alias():
     assert data["requested"]["knowledge_points"] == ["KP-001"]
     assert data["items"]
     assert all(item["primary_kp_id"] == "KP-001" for item in data["items"])
+
+
+def _v5_fixture_dir() -> Path:
+    root = Path(__file__).resolve().parents[1]
+    for candidate in (
+        root / "tests" / "fixtures" / "mvp_flow_v5",
+        root / "mvp_flow_v5" / "tests" / "fixtures" / "mvp_flow_v5",
+    ):
+        if candidate.is_dir():
+            return candidate
+    pytest.skip("MVP v5 mock fixture directory not present")
+
+
+def _v5_fixture(name: str) -> dict:
+    return json.loads((_v5_fixture_dir() / name).read_text(encoding="utf-8"))
+
+
+def test_v5_mock_fixtures_are_self_consistent():
+    upload = _v5_fixture("upload_success.json")
+    assert upload["success"] is True
+    assert {
+        "upload_id",
+        "original_name",
+        "stored_name",
+        "size_bytes",
+        "content_type",
+        "subject",
+        "status",
+        "message",
+    } <= set(upload["data"])
+
+    analysis = _v5_fixture("sample_analysis_success.json")["data"]
+    assert {
+        "upload_id",
+        "analysis_id",
+        "status",
+        "question_count",
+        "question_type_distribution",
+        "knowledge_point_distribution",
+        "difficulty_distribution",
+        "style_summary",
+        "kp_candidates",
+    } <= set(analysis)
+
+    batch = _v5_fixture("generation_batch_questions.json")
+    assert batch["status"] == "completed"
+    assert len(batch["items"]) == 10
+    required_item_fields = {
+        "question_id",
+        "question_type",
+        "subject",
+        "stem_text",
+        "options",
+        "answer",
+        "explanation_text",
+        "primary_kp_id",
+        "primary_kp_name",
+        "difficulty",
+        "bloom_level",
+        "review_status",
+        "is_placeholder",
+    }
+    for item in batch["items"]:
+        assert required_item_fields <= set(item)
+        assert item["question_type"] == "single_choice"
+        assert len(item["options"]) == 4
+        assert item["answer"] in {"A", "B", "C", "D"}
+
+    decisions = _v5_fixture("review_decisions.json")
+    approved = [row for row in decisions["decisions"] if row["decision"] == "approve"]
+    rejected = [row for row in decisions["decisions"] if row["decision"] == "reject"]
+    assert len(decisions["decisions"]) == 10
+    assert len(approved) == 6
+    assert len(rejected) == 4
+    assert all(row.get("reason_code") or row.get("comment") for row in rejected)
+    assert decisions["summary"] == {"total": 10, "approved": 6, "rejected": 4}
+
+    preview = _v5_fixture("personalized_preview_success.json")["data"]
+    approved_ids = {row["question_id"] for row in approved}
+    assert {row["question_id"] for row in preview["selected_items"]} == approved_ids
+    assert preview["question_count_actual"] == 6
+    assert preview["question_count_requested"] == 6
+
+
+def test_v5_api_flow_matches_mock_fixture_contract():
+    upload_fixture = _v5_fixture("upload_success.json")
+    analysis_fixture = _v5_fixture("sample_analysis_success.json")["data"]
+    generation_fixture = _v5_fixture("generation_request_success.json")["data"]
+    batch_fixture = _v5_fixture("generation_batch_questions.json")
+    decisions_fixture = _v5_fixture("review_decisions.json")
+    preview_fixture = _v5_fixture("personalized_preview_success.json")["data"]
+
+    # 1. upload：字段覆盖 mock fixture，且沿用 BaseResponse 约定
+    uploaded = client.post(
+        "/api/exams/upload",
+        data={"subject": "408 计算机学科专业基础"},
+        files={
+            "file": (
+                "v5-contract-sample.docx",
+                _build_v5_sample_docx(),
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+        },
+    ).json()
+    assert uploaded["success"] is True
+    assert set(upload_fixture["data"]) <= set(uploaded["data"])
+    assert uploaded["msg"] == upload_fixture["msg"]
+    upload_id = uploaded["data"]["upload_id"]
+
+    # 2. analyze：force=false 复用已有结果，响应覆盖 fixture 字段
+    analyzed = client.post(
+        f"/api/exams/{upload_id}/analyze", json={"force": False}
+    ).json()
+    assert analyzed["success"] is True
+    assert set(analysis_fixture) <= set(analyzed["data"])
+    assert analyzed["data"]["analysis_id"].startswith("analysis-")
+    kps = [row["kp_id"] for row in analyzed["data"]["kp_candidates"]]
+    assert kps
+    assert all(row["kp_id"].startswith("KP-") and row["kp_name"] for row in analyzed["data"]["kp_candidates"])
+
+    # 3. generation：字段覆盖 fixture，单批 10 题
+    generated = client.post(
+        "/api/generation/request",
+        json={
+            "question_types": ["单选题"],
+            "knowledge_points": kps,
+            "count": 10,
+            "seed": 2026,
+            "upload_id": upload_id,
+            "analysis_id": analyzed["data"]["analysis_id"],
+        },
+    ).json()
+    assert generated["success"] is True
+    data = generated["data"]
+    assert set(generation_fixture) <= set(data)
+    assert data["selected_count"] == 10
+    assert len(data["question_ids"]) == 10
+    fixture_item_fields = set(batch_fixture["items"][0])
+    for item in data["items"]:
+        assert fixture_item_fields <= set(item)
+        assert item["question_type"] in {"单选题", "single_choice"}
+        assert len(item["options"]) == 4
+        assert item["answer"] in {"A", "B", "C", "D"}
+        assert item["review_status"] == "pending_review"
+        assert item["is_placeholder"] is False
+
+    # 4. review：用 fixture 的 6 approve + 4 reject 驱动实际批次审核
+    job_id = data["job_id"]
+    question_ids = data["question_ids"]
+    for question_id, decision in zip(question_ids, decisions_fixture["decisions"]):
+        payload = {
+            "question_id": question_id,
+            "decision": decision["decision"],
+            "reason_code": decision.get("reason_code"),
+            "comment": decision.get("comment"),
+            "reviewer": decision.get("reviewer", "tester"),
+        }
+        reviewed = client.post(
+            f"/api/generation/{job_id}/review", json=payload
+        ).json()
+        assert reviewed["success"] is True
+        assert {
+            "review_id",
+            "job_id",
+            "question_id",
+            "decision",
+            "reviewer",
+        } <= set(reviewed["data"])
+        assert reviewed["data"]["decision"] == decision["decision"]
+
+    job = client.get(f"/api/generation/{job_id}").json()["data"]
+    assert job["review_summary"]["approved"] == decisions_fixture["summary"]["approved"]
+    assert job["review_summary"]["rejected"] == decisions_fixture["summary"]["rejected"]
+    assert job["review_summary"]["pending"] == 0
+    approved_ids = {
+        question_id
+        for question_id, decision in zip(question_ids, decisions_fixture["decisions"])
+        if decision["decision"] == "approve"
+    }
+    rejected_ids = set(question_ids) - approved_ids
+
+    # 5. personalized-preview：只读取 approved 题，响应覆盖 fixture 字段
+    preview = client.post(
+        "/api/papers/personalized-preview",
+        json={
+            "student_id": "demo-student",
+            "paper_title": preview_fixture["paper_title"],
+            "question_count": preview_fixture["question_count_requested"],
+            "total_score": preview_fixture["total_score_requested"],
+            "time_limit": 30,
+            "weak_knowledge_weights": {"KP-036": 1.0, "KP-057": 1.0},
+            "subject": None,
+            "only_approved": True,
+            "generation_job_id": job_id,
+            "include_blind_test": False,
+            "include_fallback": False,
+            "seed": 2026,
+        },
+    ).json()
+    assert preview["success"] is True
+    preview_data = preview["data"]
+    assert set(preview_fixture) <= set(preview_data)
+    selected_ids = [item["question_id"] for item in preview_data["selected_items"]]
+    assert len(selected_ids) == 6
+    assert set(selected_ids) == approved_ids
+    assert not (set(selected_ids) & rejected_ids)
+    constraint_names = {row["name"] for row in preview_data["constraint_report"]}
+    assert {"题量", "总分", "只使用 approved 题"} <= constraint_names
+
+    # 6. export：预览与导出一致，且导出不暴露内部字段
+    exported = client.get(
+        f"/api/papers/{preview_data['paper_id']}/export",
+        params={"format": "json", "include_answers": "true"},
+    )
+    assert exported.status_code == 200
+    exported_payload = json.loads(exported.content.decode("utf-8"))
+    assert [row["question_id"] for row in exported_payload["questions"]] == selected_ids
+    assert len(exported_payload["answers"]) == 6
+    for hidden_field in (
+        "source_type",
+        "generation_status",
+        "validation_status",
+        "is_placeholder",
+        "generation_trace",
+    ):
+        assert all(hidden_field not in row for row in exported_payload["questions"])
+
+
+def test_v5_failure_fixture_contract_matches_failed_generation():
+    failure_fixture = _v5_fixture("generation_request_failed.json")
+    response = client.post(
+        "/api/generation/request",
+        json={
+            "subject": "不存在学科",
+            "question_types": ["单选题"],
+            "count": 1,
+            "seed": 2026,
+        },
+    ).json()
+    assert response["success"] is False
+    assert set(failure_fixture["data"]) <= set(response["data"])
+    assert response["data"]["status"] == "failed"
+    assert response["data"]["question_ids"] == []
+    assert response["data"]["items"] == []
+    assert response["data"]["selected_count"] == 0
+    assert response["data"]["source"] is None
+    assert response["data"]["mode"] == "generation_failed"
+    assert response["data"]["note"]
