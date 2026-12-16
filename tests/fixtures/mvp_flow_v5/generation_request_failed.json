@@ -1,0 +1,15 @@
+{
+  "success": false,
+  "data": {
+    "job_id": "generation-v5-demo-002",
+    "status": "failed",
+    "mode": "generation_failed",
+    "question_ids": [],
+    "items": [],
+    "selected_count": 0,
+    "note": "当前约束下没有可用题目，请放宽学科、知识点、难度或年份条件。",
+    "source": null
+  },
+  "msg": "生成失败",
+  "confidence": 0.0
+}

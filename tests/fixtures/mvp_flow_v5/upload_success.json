@@ -1,0 +1,15 @@
+{
+  "success": true,
+  "data": {
+    "upload_id": "upload-v5-demo-001",
+    "original_name": "2024-408.pdf",
+    "stored_name": "mock-2024-408.pdf",
+    "size_bytes": 1048576,
+    "content_type": "application/pdf",
+    "subject": "408 计算机学科专业基础",
+    "status": "parse_reserved",
+    "message": "文件已保存"
+  },
+  "msg": "ok",
+  "confidence": 1.0
+}

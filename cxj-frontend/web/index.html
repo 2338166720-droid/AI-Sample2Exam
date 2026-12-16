@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AI-Sample2Exam · 第四周工作台</title>
-  <link rel="stylesheet" href="./styles.css?v=mvp-p6-20261215-1">
+  <title>AI-Sample2Exam · 智能测评工作台</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./styles.css?v=mvp-flow-v5-20261216-1">
 </head>
 <body>
   <header class="topbar">
@@ -12,12 +13,13 @@
       <span class="brand-mark">A2E</span>
       <div>
         <strong>408 智能测评工作台</strong>
-        <small>第四周 · 审核、导出、盲评与实验</small>
+        <small>第五周 · MVP 主链路演示</small>
       </div>
     </div>
     <div class="top-status">
       <span id="api-status" class="pill warning">正在连接后端</span>
-      <span class="pill">v0.4.1-week4</span>
+      <span id="flow-status" class="pill">流程未开始</span>
+      <button class="btn small" id="reset-flow" type="button">重置流程</button>
     </div>
   </header>
 
@@ -25,51 +27,19 @@
     <aside class="sidebar">
       <p class="side-label">工作流</p>
       <nav>
-        <button class="nav active" data-page="dashboard"><b>01</b>概览</button>
-        <button class="nav" data-page="upload"><b>02</b>样例卷上传</button>
-        <button class="nav" data-page="questions"><b>03</b>题目列表</button>
-        <button class="nav" data-page="generate"><b>04</b>生成题目</button>
-        <button class="nav" data-page="review"><b>05</b>人工审核</button>
-        <button class="nav" data-page="compose"><b>06</b>组卷与导出</button>
-        <button class="nav" data-page="metrics"><b>07</b>指标面板</button>
-        <button class="nav" data-page="blind"><b>08</b>教师盲评</button>
-        <button class="nav" data-page="generated-bank"><b>09</b>生成题库</button>
+        <button class="nav active" data-page="upload"><b>01</b>上传样例卷</button>
+        <button class="nav" data-page="analysis"><b>02</b>样卷分析</button>
+        <button class="nav" data-page="generate"><b>03</b>AI 生成题目</button>
+        <button class="nav" data-page="review"><b>04</b>人工审核</button>
+        <button class="nav" data-page="compose"><b>05</b>组卷与导出</button>
       </nav>
       <div class="side-note">
-        <strong>数据状态</strong>
-        <p>300 道正式冻结题；100 道种子题与 200 道生成题统一展示。</p>
+        <strong>主流程</strong>
+        <p>上传 → 分析 → 选择薄弱点 → 生成 → 审核 → 组卷 → 导出。</p>
       </div>
     </aside>
 
     <main>
-      <section class="page active" id="dashboard">
-        <div class="page-head">
-          <div>
-            <p class="eyebrow">Overview</p>
-            <h1>第四周联调概览</h1>
-            <p>完成上传、审核、组卷、真实导出、匿名盲评和阶段实验统计的可演示闭环。</p>
-          </div>
-          <button class="btn primary" data-go="questions">查看题目列表</button>
-        </div>
-        <div class="stats" id="dashboard-stats"></div>
-        <div class="grid two">
-          <article class="card">
-            <div class="section-head"><div><p class="eyebrow">Data health</p><h2>数据与资源状态</h2></div></div>
-            <div id="health-details" class="stack"></div>
-          </article>
-          <article class="card">
-            <div class="section-head"><div><p class="eyebrow">Boundary</p><h2>当前实现边界</h2></div></div>
-            <ul class="compact-list">
-              <li>生成接口当前检索冻结题库，不调用大模型。</li>
-              <li>样例卷接口完成文件保存，结构化解析仍等待解析 Agent。</li>
-              <li>试卷支持实际下载 Word 和 JSON，PDF 保留为后续格式。</li>
-              <li>整卷盲评可保存匿名评分，并汇总到阶段实验表。</li>
-              <li>300 题中 100 道未标注难度和 Bloom，界面显示 unlabeled。</li>
-            </ul>
-          </article>
-        </div>
-      </section>
-
       <section class="page" id="upload">
         <div class="page-head">
           <div><p class="eyebrow">Input</p><h1>上传样例卷</h1><p>支持 PDF、DOCX，单文件不超过 20 MB。</p></div>
@@ -99,74 +69,37 @@
         </div>
       </section>
 
-      <section class="page" id="questions">
+      <section class="page" id="analysis">
         <div class="page-head">
-          <div><p class="eyebrow">MVP question bank</p><h1>题目列表</h1><p>默认读取 HJY 冻结的 60 道 MVP 题，支持科目、题型、难度、Bloom、知识点和状态筛选。</p></div>
-          <button class="btn" id="refresh-questions">刷新</button>
+          <div><p class="eyebrow">Analysis</p><h1>02 样卷分析</h1><p>分析当前上传样例卷，展示题型、难度和知识点分布，并选择下一轮生成的薄弱知识点。</p></div>
         </div>
-        <form id="question-filters" class="filters">
-          <input id="filter-search" placeholder="搜索题干、标签或知识点">
-          <select id="filter-scope">
-            <option value="mvp">MVP 60 题</option>
-            <option value="all">184 道可用题</option>
-          </select>
-          <select id="filter-subject"><option value="">全部科目</option></select>
-          <select id="filter-knowledge"><option value="">全部知识点</option></select>
-          <select id="filter-type"><option value="">全部题型</option></select>
-          <select id="filter-difficulty">
-            <option value="">全部难度</option>
-            <option value="easy">简单</option>
-            <option value="medium">中等</option>
-            <option value="hard">困难</option>
-          </select>
-          <select id="filter-bloom">
-            <option value="">全部 Bloom</option>
-            <option value="remember">remember</option>
-            <option value="understand">understand</option>
-            <option value="apply">apply</option>
-            <option value="analyze">analyze</option>
-          </select>
-          <select id="filter-year"><option value="">全部年份</option></select>
-          <select id="filter-review">
-            <option value="">全部验证状态</option>
-            <option value="passed">通过</option>
-            <option value="pending">待核验</option>
-            <option value="candidate">候选</option>
-            <option value="rejected">驳回</option>
-          </select>
-          <select id="filter-placeholder">
-            <option value="">默认 184 可用题</option>
-            <option value="true">只看占位题</option>
-            <option value="all">300 完整基线</option>
-          </select>
-          <select id="filter-images">
-            <option value="">全部图片状态</option>
-            <option value="false">无图</option>
-            <option value="true">含图</option>
-          </select>
-          <button class="btn primary" type="submit">筛选</button>
-        </form>
-        <div class="list-meta" id="question-meta">正在加载…</div>
-        <div id="question-list" class="question-list"></div>
-        <div class="pager">
-          <button class="btn" id="prev-page" type="button">上一页</button>
-          <span id="page-label">-</span>
-          <button class="btn" id="next-page" type="button">下一页</button>
+        <div class="grid two">
+          <article class="card">
+            <div class="section-head"><h2>当前样例卷</h2><span id="analysis-upload-state" class="pill">等待上传</span></div>
+            <div id="analysis-upload-info" class="stack"></div>
+            <div class="question-actions">
+              <button class="btn primary" id="run-analysis" type="button">分析样例卷</button>
+              <button class="btn" id="analysis-to-generate" type="button" disabled>确认薄弱点并进入 AI 生成</button>
+            </div>
+          </article>
+          <article class="card">
+            <div class="section-head"><h2>分析结果</h2><span id="analysis-state" class="pill">尚未分析</span></div>
+            <div id="analysis-result" class="empty-state">上传样例卷后点击“分析样例卷”。</div>
+          </article>
         </div>
       </section>
 
       <section class="page" id="generate">
         <div class="page-head">
-          <div><p class="eyebrow">Generation</p><h1>生成题目</h1><p>主链路采用三级兜底：LLM 实时生成 → 缓存题 → 冻结题库；结果会明确标注实际来源与降级说明。</p></div>
+          <div><p class="eyebrow">Generation</p><h1>AI 生成题目</h1><p>根据样卷分析选中的薄弱知识点生成候选题，完成后进入当前批次人工审核。</p></div>
         </div>
+        <div id="generation-context" class="list-meta">请先完成样卷分析并选择薄弱知识点。</div>
         <div class="grid two generation-layout">
           <form id="generate-form" class="card form-card">
             <div class="form-grid">
               <div class="field"><label>科目</label><select id="gen-subject"><option value="">不限</option></select></div>
-              <div class="field"><label>题型</label><select id="gen-type"><option>单选题</option><option>综合应用题</option></select></div>
+              <div class="field"><label>题型</label><select id="gen-type"><option value="单选题">单选题（MVP）</option></select></div>
               <div class="field"><label>题目数量</label><input id="gen-count" type="number" min="1" max="20" value="5"></div>
-              <div class="field"><label>年份起</label><input id="gen-year-from" type="number" min="2009" max="2026" value="2009"></div>
-              <div class="field"><label>年份止</label><input id="gen-year-to" type="number" min="2009" max="2026" value="2025"></div>
               <div class="field"><label>难度</label><select id="gen-difficulty"><option value="">不限</option><option value="easy">简单</option><option value="medium">中等</option><option value="hard">困难</option></select></div>
             </div>
             <div class="field">
@@ -183,215 +116,50 @@
           <article class="card">
             <div class="section-head"><h2>生成结果</h2><span id="generation-state" class="pill">未运行</span></div>
             <div id="generation-result" class="empty-state">生成后显示任务 ID、模式与候选题目。</div>
+            <div class="question-actions">
+              <button class="btn primary" id="generation-to-review" type="button" disabled>进入人工审核</button>
+            </div>
           </article>
         </div>
       </section>
 
       <section class="page" id="review">
         <div class="page-head">
-          <div><p class="eyebrow">Teacher review</p><h1>人工审核</h1><p>通过、拒绝或退回题目；拒绝与退回必须记录原因。</p></div>
-          <button class="btn" id="refresh-review">刷新队列</button>
+          <div><p class="eyebrow">Teacher review</p><h1>04 人工审核</h1><p>只审核当前生成批次；拒绝时必须填写原因，通过和拒绝结果会保存到当前批次。</p></div>
+          <button class="btn" id="refresh-review">刷新当前批次</button>
         </div>
+        <div class="stats" id="review-stats"></div>
         <div class="list-meta" id="review-meta">正在加载…</div>
         <div id="review-list" class="question-list"></div>
+        <div class="question-actions">
+          <button class="btn primary" id="review-to-compose" type="button" disabled>进入组卷与导出</button>
+        </div>
       </section>
 
       <section class="page" id="compose">
         <div class="page-head">
-          <div><p class="eyebrow">Compose</p><h1>组卷与导出</h1><p>按总分、题量、四科比例、题型比例、难度分布和知识点覆盖组卷。</p></div>
+          <div><p class="eyebrow">Compose</p><h1>05 组卷与导出</h1><p>只使用当前生成批次中审核通过的题目组卷，可预览并导出 DOCX 或 JSON。</p></div>
         </div>
-        <div class="grid two compose-layout">
-          <form id="compose-form" class="card form-card">
-            <div class="field">
-              <label>官方试卷蓝图</label>
-              <select id="compose-blueprint">
-                <option value="">自定义参数</option>
-              </select>
-            </div>
-            <div class="field"><label>试卷标题</label><input id="paper-title" value="408 个性化模考卷"></div>
+        <article class="card" id="flow-compose-card">
+          <div class="section-head"><h2>当前审核批次组卷</h2><span id="flow-compose-state" class="pill">等待审核</span></div>
+          <div id="flow-compose-context" class="stack"></div>
+          <form id="flow-compose-form" class="form-card">
             <div class="form-grid">
-              <div class="field"><label>总分</label><input id="paper-score" type="number" value="150"></div>
-              <div class="field"><label>题量</label><input id="paper-count" type="number" value="47"></div>
+              <div class="field"><label>试卷标题</label><input id="flow-paper-title" value="408 薄弱知识点个性化练习"></div>
+              <div class="field"><label>试卷题量</label><input id="flow-paper-count" type="number" min="1" max="20" value="6"></div>
+              <div class="field"><label>试卷总分</label><input id="flow-paper-score" type="number" min="1" value="12"></div>
+              <div class="field"><label>考试时长（分钟）</label><input id="flow-paper-time" type="number" min="5" value="30"></div>
             </div>
-            <div class="form-grid">
-              <div class="field"><label>比例口径</label><select id="ratio-basis"><option value="question_count">按题量</option><option value="score">按分值</option></select></div>
-              <div class="field"><label>考试时长（分钟）</label><input id="paper-time" type="number" value="180"></div>
-            </div>
-            <div class="form-grid">
-              <div class="field"><label>年份起</label><input id="paper-year-from" type="number" min="2009" max="2026" value="2009"></div>
-              <div class="field"><label>年份止</label><input id="paper-year-to" type="number" min="2009" max="2026" value="2025"></div>
-            </div>
-            <fieldset>
-              <legend>四科题量比例</legend>
-              <div class="ratio-grid">
-                <label>数据结构<input id="ratio-ds" type="number" step="0.01" value="0.25"></label>
-                <label>组成原理<input id="ratio-co" type="number" step="0.01" value="0.25"></label>
-                <label>操作系统<input id="ratio-os" type="number" step="0.01" value="0.25"></label>
-                <label>计算机网络<input id="ratio-cn" type="number" step="0.01" value="0.25"></label>
-              </div>
-            </fieldset>
-            <fieldset>
-              <legend>题型与难度比例</legend>
-              <div class="ratio-grid">
-                <label>单选题<input id="type-single" type="number" step="0.01" value="0.85"></label>
-                <label>综合题<input id="type-comprehensive" type="number" step="0.01" value="0.15"></label>
-                <label>简单<input id="difficulty-easy" type="number" step="0.01" value="0.30"></label>
-                <label>中等<input id="difficulty-medium" type="number" step="0.01" value="0.50"></label>
-                <label>困难<input id="difficulty-hard" type="number" step="0.01" value="0.20"></label>
-              </div>
-            </fieldset>
-            <div class="field"><label>必须覆盖知识点 ID</label><input id="compose-knowledge" placeholder="例如 KP-006,KP-019"></div>
-            <label class="check-row"><input id="compose-blind" type="checkbox"><span>允许抽取 2026 Blind Test</span></label>
-            <label class="check-row"><input id="compose-only-approved" type="checkbox"><span>仅使用教师已通过的题目</span></label>
-            <div class="field">
-              <label>个性化薄弱点权重</label>
-              <input id="personalization-weights" placeholder="例如 KP-006=0.9,KP-019=0.7">
-            </div>
-            <button class="btn primary" type="submit">生成组卷预览</button>
-            <button class="btn" id="personalized-generate" type="button">生成 10 道个性化练习</button>
+            <button class="btn primary" id="flow-compose-submit" type="submit" disabled>使用 approved 题组卷</button>
           </form>
-          <article class="card">
-            <div class="section-head"><h2>组卷报告</h2><span id="compose-state" class="pill">未运行</span></div>
-            <div id="compose-result" class="empty-state">运行后显示约束检查、题目清单与真实导出入口。</div>
-          </article>
-        </div>
+          <div id="flow-compose-result" class="empty-state">审核完成后，这里会显示当前批次组卷结果和导出按钮。</div>
+        </article>
       </section>
 
-      <section class="page" id="metrics">
-        <div class="page-head">
-          <div><p class="eyebrow">Metrics</p><h1>实验指标面板</h1><p>完整 300 题作为接口与验证基线，页面默认展示其中 184 道非占位题；两套口径分开展示。</p></div>
-          <div class="page-actions">
-            <button class="btn" id="prewarm-cache" type="button">预热缓存</button>
-            <button class="btn" id="export-stage4-metrics" type="button">导出阶段实验表</button>
-            <button class="btn" id="refresh-metrics">刷新指标</button>
-          </div>
-        </div>
-        <div class="stats" id="metrics-stats"></div>
-        <div class="grid two">
-          <article class="card">
-            <div class="section-head"><h2>接口与可用口径</h2><span id="metrics-paper-state" class="pill">加载中</span></div>
-            <div id="metrics-paper"></div>
-          </article>
-          <article class="card">
-            <div class="section-head"><h2>题库质量与覆盖</h2></div>
-            <div id="metrics-quality" class="stack"></div>
-          </article>
-        </div>
-        <div class="grid two" style="margin-top:16px">
-          <article class="card">
-            <div class="section-head"><div><p class="eyebrow">Generated bank</p><h2>300 题基线质量</h2></div><span class="pill">300</span></div>
-            <div id="generated-metric-summary"></div>
-          </article>
-          <article class="card">
-            <div class="section-head"><div><p class="eyebrow">Distributions</p><h2>题目分布</h2></div></div>
-            <div id="generated-metric-distributions"></div>
-          </article>
-        </div>
-      </section>
-
-      <section class="page" id="blind">
-        <div class="page-head">
-          <div>
-            <p class="eyebrow">Blind review</p>
-            <h1>教师盲评</h1>
-            <p>评阅前不展示模型名称、自动验证分数或系统推荐结论，只记录匿名整卷评分。</p>
-          </div>
-          <button class="btn" id="refresh-blind" type="button">刷新汇总</button>
-        </div>
-        <div class="grid two">
-          <form id="blind-form" class="card form-card">
-            <div class="field">
-              <label for="blind-paper">待评试卷</label>
-              <select id="blind-paper" required></select>
-            </div>
-            <div class="form-grid">
-              <div class="field">
-                <label for="blind-alias">匿名评阅编号</label>
-                <input id="blind-alias" value="T-001" maxlength="80" required>
-              </div>
-              <div class="field">
-                <label for="blind-familiarity">408 考纲熟悉度</label>
-                <select id="blind-familiarity">
-                  <option value="very_familiar">非常熟悉</option>
-                  <option value="familiar">较熟悉</option>
-                  <option value="general" selected>一般</option>
-                  <option value="limited">有限</option>
-                </select>
-              </div>
-            </div>
-            <fieldset>
-              <legend>整卷评分（1 最差，5 最好）</legend>
-              <div class="blind-score-grid">
-                <label>结构相似度<input id="blind-structure" type="number" min="1" max="5" value="4" required></label>
-                <label>题意清晰度<input id="blind-clarity" type="number" min="1" max="5" value="4" required></label>
-                <label>难度适配<input id="blind-difficulty-fit" type="number" min="1" max="5" value="4" required></label>
-                <label>题目质量<input id="blind-quality" type="number" min="1" max="5" value="4" required></label>
-                <label>总体接受度<input id="blind-acceptance" type="number" min="1" max="5" value="4" required></label>
-              </div>
-            </fieldset>
-            <div class="field">
-              <label for="blind-recommendation">处理建议</label>
-              <select id="blind-recommendation">
-                <option value="accept">直接接受</option>
-                <option value="revise">修改后接受</option>
-                <option value="reject">暂不使用</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="blind-comment">文字意见</label>
-              <textarea id="blind-comment" rows="4" maxlength="2000" placeholder="记录主要优点、最需要修改的题目及原因"></textarea>
-            </div>
-            <button class="btn primary" type="submit">提交匿名盲评</button>
-          </form>
-          <article class="card">
-            <div class="section-head"><h2>盲评汇总</h2><span id="blind-state" class="pill">尚未加载</span></div>
-            <div id="blind-summary" class="stack"></div>
-          </article>
-        </div>
-      </section>
-
-      <section class="page" id="generated-bank">
-        <div class="page-head">
-          <div>
-            <p class="eyebrow">Generated bank</p>
-            <h1>生成题库</h1>
-            <p>默认展示 184 道可用题；选择“300 完整基线”时才显式启用 include_fallback=true。</p>
-          </div>
-          <button class="btn" id="refresh-generated-bank" type="button">刷新</button>
-        </div>
-        <div class="stats" id="generated-bank-stats"></div>
-        <form id="generated-bank-filters" class="filters">
-          <input id="generated-search" placeholder="搜索题干、知识点或误解标签">
-          <select id="generated-subject"><option value="">全部科目</option></select>
-          <select id="generated-status">
-            <option value="">全部验证状态</option>
-            <option value="passed">验证通过</option>
-          </select>
-          <select id="generated-source">
-            <option value="">全部来源</option>
-            <option value="seed">种子题</option>
-            <option value="kg_rag_generated">KG-RAG 生成</option>
-            <option value="kg_rag_deterministic_fallback">规则回退</option>
-          </select>
-          <select id="generated-scope">
-            <option value="available">184 可用题</option>
-            <option value="all">300 完整基线</option>
-            <option value="placeholder">116 占位题</option>
-          </select>
-          <button class="btn primary" type="submit">筛选</button>
-        </form>
-        <div class="list-meta" id="generated-bank-meta">正在加载…</div>
-        <div id="generated-bank-list" class="question-list"></div>
-        <div class="pager">
-          <button class="btn" id="generated-prev" type="button">上一页</button>
-          <span id="generated-page-label">-</span>
-          <button class="btn" id="generated-next" type="button">下一页</button>
-        </div>
-      </section>
     </main>
   </div>
   <datalist id="misconception-options"></datalist>
   <div id="toast" class="toast" role="status"></div>
-  <script src="./app.js?v=mvp-p6-20261215-1"></script>
+  <script src="./app.js?v=mvp-flow-v5-20261216-1"></script>
 </body>
 </html>

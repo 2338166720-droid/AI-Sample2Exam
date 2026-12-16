@@ -1,0 +1,72 @@
+{
+  "success": true,
+  "data": {
+    "upload_id": "upload-v5-demo-001",
+    "analysis_id": "analysis-v5-demo-001",
+    "status": "completed",
+    "question_count": 10,
+    "question_type_distribution": {
+      "single_choice": 10
+    },
+    "knowledge_point_distribution": [
+      {
+        "kp_id": "KP-036",
+        "kp_name": "进程调度",
+        "question_count": 3,
+        "ratio": 0.3
+      },
+      {
+        "kp_id": "KP-057",
+        "kp_name": "死锁",
+        "question_count": 3,
+        "ratio": 0.3
+      },
+      {
+        "kp_id": "KP-068",
+        "kp_name": "页面置换",
+        "question_count": 2,
+        "ratio": 0.2
+      },
+      {
+        "kp_id": "KP-001",
+        "kp_name": "时间复杂度分析",
+        "question_count": 2,
+        "ratio": 0.2
+      }
+    ],
+    "difficulty_distribution": {
+      "easy": 2,
+      "medium": 5,
+      "hard": 3
+    },
+    "style_summary": "该样卷偏应用与分析，操作系统部分计算题比例较高。",
+    "kp_candidates": [
+      {
+        "kp_id": "KP-036",
+        "kp_name": "进程调度",
+        "question_count": 3,
+        "ratio": 0.3
+      },
+      {
+        "kp_id": "KP-057",
+        "kp_name": "死锁",
+        "question_count": 3,
+        "ratio": 0.3
+      },
+      {
+        "kp_id": "KP-068",
+        "kp_name": "页面置换",
+        "question_count": 2,
+        "ratio": 0.2
+      },
+      {
+        "kp_id": "KP-001",
+        "kp_name": "时间复杂度分析",
+        "question_count": 2,
+        "ratio": 0.2
+      }
+    ]
+  },
+  "msg": "样卷分析完成",
+  "confidence": 0.9
+}

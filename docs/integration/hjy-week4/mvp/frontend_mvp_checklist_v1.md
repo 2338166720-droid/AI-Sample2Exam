@@ -37,3 +37,14 @@ tests/test_p5_generation_fallback.py
 5. 组卷硬约束冲突：`success=false`，`data` 与 7 项约束报告保留。
 
 以上题目均不含 `is_placeholder=true`。
+
+## P7 第一轮联调前端修复（2026-12-15）
+
+| 编号 | 修复 |
+|---|---|
+| P7-02 | 组卷默认值改为 10 题、20 分、单选题 1.00、综合题 0.00、30 分钟 |
+| P7-03 | 生成失败同时拼接 `data.note` 与 `payload.msg`，并单独展示解析出的 `request_id` |
+| P7-05 | 生成页题型仅保留“单选题（MVP）”，不再提供综合应用题选项 |
+| P7-07 | 页面增加空 favicon，避免 `GET /favicon.ico` 404 |
+
+回归结果：`OPENAI_API_KEY="" pytest tests -q`，194 passed。

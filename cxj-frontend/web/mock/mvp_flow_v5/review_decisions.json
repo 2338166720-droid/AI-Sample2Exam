@@ -1,0 +1,20 @@
+{
+  "job_id": "generation-v5-demo-001",
+  "decisions": [
+    { "question_id": "GEN-V5-0001", "decision": "approve", "reviewer": "陈星洁" },
+    { "question_id": "GEN-V5-0002", "decision": "approve", "reviewer": "陈星洁" },
+    { "question_id": "GEN-V5-0003", "decision": "reject", "reason_code": "ambiguous_option", "comment": "多级反馈队列也可能导致饥饿，题干需要限定单级调度。", "reviewer": "陈星洁" },
+    { "question_id": "GEN-V5-0004", "decision": "approve", "reviewer": "陈星洁" },
+    { "question_id": "GEN-V5-0005", "decision": "approve", "reviewer": "陈星洁" },
+    { "question_id": "GEN-V5-0006", "decision": "reject", "reason_code": "duplicate_knowledge", "comment": "与同批次进程线程题重复，建议替换为上下文切换计算。", "reviewer": "陈星洁" },
+    { "question_id": "GEN-V5-0007", "decision": "approve", "reviewer": "陈星洁" },
+    { "question_id": "GEN-V5-0008", "decision": "reject", "reason_code": "missing_condition", "comment": "需要补充按字节编址和主机位分配说明。", "reviewer": "陈星洁" },
+    { "question_id": "GEN-V5-0009", "decision": "reject", "reason_code": "invalid_option", "comment": "选项 A 与常见教材表述不一致，建议重写。", "reviewer": "陈星洁" },
+    { "question_id": "GEN-V5-0010", "decision": "approve", "reviewer": "陈星洁" }
+  ],
+  "summary": {
+    "total": 10,
+    "approved": 6,
+    "rejected": 4
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "success": false,
+  "data": null,
+  "msg": "样卷解析失败：无法从 PDF 中提取有效题目文本",
+  "confidence": 0.0
+}

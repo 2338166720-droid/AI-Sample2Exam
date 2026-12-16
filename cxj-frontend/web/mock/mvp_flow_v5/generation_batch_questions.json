@@ -1,0 +1,206 @@
+{
+  "job_id": "generation-v5-demo-001",
+  "status": "completed",
+  "items": [
+    {
+      "question_id": "GEN-V5-0001",
+      "question_type": "single_choice",
+      "subject": "数据结构",
+      "stem_text": "下列代码段的时间复杂度是？（外层 i 从 1 开始每次乘 2，内层执行 i 次）",
+      "options": [
+        { "label": "A", "text": "O(n)" },
+        { "label": "B", "text": "O(n log n)" },
+        { "label": "C", "text": "O(n^2)" },
+        { "label": "D", "text": "O(log n)" }
+      ],
+      "answer": "A",
+      "explanation_text": "外层执行 log n 次，内层总次数约为 2n，因此时间复杂度为 O(n)。",
+      "primary_kp_id": "KP-001",
+      "primary_kp_name": "时间复杂度分析",
+      "difficulty": "medium",
+      "bloom_level": "analyze",
+      "review_status": "pending_review",
+      "is_placeholder": false
+    },
+    {
+      "question_id": "GEN-V5-0002",
+      "question_type": "single_choice",
+      "subject": "数据结构",
+      "stem_text": "顺序栈中 top 指向栈顶元素，栈空时的判断条件是？",
+      "options": [
+        { "label": "A", "text": "top == -1" },
+        { "label": "B", "text": "top == 0" },
+        { "label": "C", "text": "top == MaxSize" },
+        { "label": "D", "text": "top == MaxSize - 1" }
+      ],
+      "answer": "A",
+      "explanation_text": "top 从 0 开始存放元素时，栈空条件为 top == -1。",
+      "primary_kp_id": "KP-006",
+      "primary_kp_name": "栈",
+      "difficulty": "easy",
+      "bloom_level": "understand",
+      "review_status": "pending_review",
+      "is_placeholder": false
+    },
+    {
+      "question_id": "GEN-V5-0003",
+      "question_type": "single_choice",
+      "subject": "操作系统",
+      "stem_text": "下列调度算法中，可能导致长作业饥饿的是？",
+      "options": [
+        { "label": "A", "text": "FCFS" },
+        { "label": "B", "text": "SJF" },
+        { "label": "C", "text": "时间片轮转" },
+        { "label": "D", "text": "多级反馈队列" }
+      ],
+      "answer": "B",
+      "explanation_text": "短作业优先可能让长作业持续等待，导致饥饿。",
+      "primary_kp_id": "KP-036",
+      "primary_kp_name": "进程调度",
+      "difficulty": "medium",
+      "bloom_level": "understand",
+      "review_status": "pending_review",
+      "is_placeholder": false
+    },
+    {
+      "question_id": "GEN-V5-0004",
+      "question_type": "single_choice",
+      "subject": "操作系统",
+      "stem_text": "系统出现死锁的必要条件不包括？",
+      "options": [
+        { "label": "A", "text": "互斥" },
+        { "label": "B", "text": "请求与保持" },
+        { "label": "C", "text": "剥夺调度" },
+        { "label": "D", "text": "循环等待" }
+      ],
+      "answer": "C",
+      "explanation_text": "死锁的必要条件是互斥、请求与保持、不可剥夺、循环等待。",
+      "primary_kp_id": "KP-057",
+      "primary_kp_name": "死锁",
+      "difficulty": "easy",
+      "bloom_level": "remember",
+      "review_status": "pending_review",
+      "is_placeholder": false
+    },
+    {
+      "question_id": "GEN-V5-0005",
+      "question_type": "single_choice",
+      "subject": "操作系统",
+      "stem_text": "某进程访问序列为 1,2,3,4,1,2，物理块数为 3，采用 FIFO 的缺页次数是？",
+      "options": [
+        { "label": "A", "text": "4" },
+        { "label": "B", "text": "5" },
+        { "label": "C", "text": "6" },
+        { "label": "D", "text": "7" }
+      ],
+      "answer": "C",
+      "explanation_text": "按 FIFO 逐页模拟，共发生 6 次缺页。",
+      "primary_kp_id": "KP-068",
+      "primary_kp_name": "页面置换",
+      "difficulty": "medium",
+      "bloom_level": "apply",
+      "review_status": "pending_review",
+      "is_placeholder": false
+    },
+    {
+      "question_id": "GEN-V5-0006",
+      "question_type": "single_choice",
+      "subject": "操作系统",
+      "stem_text": "下列关于进程与线程的说法正确的是？",
+      "options": [
+        { "label": "A", "text": "线程是资源分配的基本单位" },
+        { "label": "B", "text": "进程是调度和分派的基本单位" },
+        { "label": "C", "text": "线程共享进程的地址空间和资源" },
+        { "label": "D", "text": "线程切换一定比进程切换开销大" }
+      ],
+      "answer": "C",
+      "explanation_text": "线程共享所属进程的地址空间和资源。",
+      "primary_kp_id": "KP-036",
+      "primary_kp_name": "进程调度",
+      "difficulty": "easy",
+      "bloom_level": "understand",
+      "review_status": "pending_review",
+      "is_placeholder": false
+    },
+    {
+      "question_id": "GEN-V5-0007",
+      "question_type": "single_choice",
+      "subject": "计算机网络",
+      "stem_text": "TCP 建立连接需要的三次握手顺序是？",
+      "options": [
+        { "label": "A", "text": "SYN → SYN+ACK → ACK" },
+        { "label": "B", "text": "ACK → SYN → SYN+ACK" },
+        { "label": "C", "text": "SYN → ACK → FIN" },
+        { "label": "D", "text": "FIN → ACK → SYN" }
+      ],
+      "answer": "A",
+      "explanation_text": "TCP 三次握手为 SYN、SYN+ACK、ACK。",
+      "primary_kp_id": "KP-079",
+      "primary_kp_name": "TCP 连接管理",
+      "difficulty": "easy",
+      "bloom_level": "remember",
+      "review_status": "pending_review",
+      "is_placeholder": false
+    },
+    {
+      "question_id": "GEN-V5-0008",
+      "question_type": "single_choice",
+      "subject": "计算机网络",
+      "stem_text": "主机 IP 为 192.168.1.130/26，其所在子网的网络地址是？",
+      "options": [
+        { "label": "A", "text": "192.168.1.0" },
+        { "label": "B", "text": "192.168.1.64" },
+        { "label": "C", "text": "192.168.1.128" },
+        { "label": "D", "text": "192.168.1.192" }
+      ],
+      "answer": "C",
+      "explanation_text": "/26 的块大小为 64，130 落在 128～191 区间，网络地址为 192.168.1.128。",
+      "primary_kp_id": "KP-072",
+      "primary_kp_name": "子网划分",
+      "difficulty": "medium",
+      "bloom_level": "apply",
+      "review_status": "pending_review",
+      "is_placeholder": false
+    },
+    {
+      "question_id": "GEN-V5-0009",
+      "question_type": "single_choice",
+      "subject": "计算机组成原理",
+      "stem_text": "指令周期通常包括？",
+      "options": [
+        { "label": "A", "text": "取指周期、间址周期、执行周期、中断周期" },
+        { "label": "B", "text": "取指周期、译码周期、写回周期" },
+        { "label": "C", "text": "取数周期、存数周期、中断周期" },
+        { "label": "D", "text": "取指周期、执行周期、结束周期" }
+      ],
+      "answer": "A",
+      "explanation_text": "指令周期通常包括取指、间址、执行和中断周期。",
+      "primary_kp_id": "KP-018",
+      "primary_kp_name": "指令执行过程",
+      "difficulty": "medium",
+      "bloom_level": "remember",
+      "review_status": "pending_review",
+      "is_placeholder": false
+    },
+    {
+      "question_id": "GEN-V5-0010",
+      "question_type": "single_choice",
+      "subject": "计算机组成原理",
+      "stem_text": "Cache 命中率提高后，平均访问时间通常会？",
+      "options": [
+        { "label": "A", "text": "增大" },
+        { "label": "B", "text": "减小" },
+        { "label": "C", "text": "不变" },
+        { "label": "D", "text": "先增大后不变" }
+      ],
+      "answer": "B",
+      "explanation_text": "Cache 命中率越高，访问主存次数越少，平均访问时间越小。",
+      "primary_kp_id": "KP-013",
+      "primary_kp_name": "Cache 性能",
+      "difficulty": "easy",
+      "bloom_level": "understand",
+      "review_status": "pending_review",
+      "is_placeholder": false
+    }
+  ]
+}
