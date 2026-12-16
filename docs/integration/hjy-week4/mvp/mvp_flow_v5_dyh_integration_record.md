@@ -22,6 +22,8 @@
 
 - `POST /api/exams/upload`：保留原上传接口，返回 `upload_id`（兼容原 `parse_reserved` 状态字段）。
 - `POST /api/exams/{upload_id}/analyze`
+  - 支持请求体 `{"force": false|true}`（也兼容 `?force=true`）：默认复用同一 `upload_id` 已完成的
+    分析结果，`force=true` 才重新提取文本分析并生成新的 `analysis_id`。
   - 根据 `upload_id` 读取已上传 PDF / DOCX，提取文本后交给 `ParseAgent.analyze_text`。
   - 返回并持久化：`upload_id`、`analysis_id`、`status=completed`、`question_count`、
     `question_type_distribution`、`knowledge_point_distribution`、`difficulty_distribution`、
@@ -35,8 +37,9 @@
 
 - `POST /api/generation/request` 的 `GenerationConstraints` 新增可选 `upload_id`、`analysis_id`。
 - 生成结果顶层回传 `upload_id`、`analysis_id`，并随 `request` 一起落库到 `generation_jobs`。
-- 生成批次初始题目 `review_status=pending`、`review_decision=null`；`validation_status=passed`
+- 生成批次初始题目 `review_status=pending_review`、`review_decision=null`；`validation_status=passed`
   仍只表示自动校验通过。
+- 兼容前端联调别名 `selected_kp_ids`（未传 `knowledge_points` 时自动映射为薄弱知识点）。
 
 ### 2.3 当前批次审核
 
@@ -89,15 +92,60 @@ GET export?format=docx → HTTP 200，可打开
 - cache 来源生成批次（10 题）审核 2 道 approved 后组卷导出正常，验证非冻结题 ID 也能完成闭环。
 - 对照 `mvp_flow_integration_handoff_v5.md`，本次未改动 `cxj-frontend/` 前端文件与 HJY 冻结数据。
 
-## 4. 涉及文件
+## 4. 成品流程 Agent 与旧前端接口对齐补充（2026-12-16）
+
+依据 `mvp_flow_connection_diagram_v1.md` 与本地队友分支快照（未修改任何队友文件）：
+
+- **真实出题 Agent 恢复**：`agent/question_agent.py` 接入真实 LLM（并发受控、轨迹落盘、
+  结构化校验）并调用 `ValidateAgent`；`core/knowledge_boundary.py` 与验证 Agent 的
+  相邻知识点边界规则同步恢复；`/api/question/generate` 不再是模拟题。
+- **主生成接口接入 Agent**：`POST /api/generation/request` 第一级 LLM 实时生成改为通过
+  `QuestionAgent.generate_single` → `ValidateAgent`，只接受自动校验通过的题目，
+  仍保留原三级兜底（LLM 实时 → 15 道缓存 → 184 可用冻结题库）与 `source` / trace 契约。
+- **旧前端审核链路接通当前生成批次**：兼容最新 CxJ 前端快照仍调用的
+  `GET /api/reviews/pending`、`GET /api/questions/{id}`、`POST /api/questions/{id}/review`、
+  `GET /api/questions/{id}/review-history`；生成批次题目可查看详情、审核并持久化到
+  `generation_review_records`（旧前端 `return` 映射为批次 `reject`），不再落到冻结题库。
+- **组卷/calibration 兼容**：生成批次题目可进入 IRT 校准；`_generation_item_to_record`
+  补齐误解标签字段；`POST /api/papers/personalized-preview` 传 `generation_job_id` 时仍严格
+  只使用当前批次 approved 且非占位题，并输出“只使用 approved 题”约束检查；导出继续读取同一
+  预览快照，JSON 导出过滤 `source_type` / `generation_status` / `validation_status` /
+  `is_placeholder` / `generation_trace` 等内部字段。
+- **接口覆盖对照**：根后端包含所有队友快照的既有路由，并新增 v5 的
+  `/api/exams/{upload_id}/analyze`、`/api/exams/{upload_id}/analysis`、
+  `/api/generation/{job_id}/review`。
+
+离线全量回归（最终）：
+
+```text
+OPENAI_API_KEY="" venv/Scripts/python.exe -m pytest tests -q
+216 passed, 1 warning in 46.11s
+```
+
+冻结数据 SHA256 保持不变：
+
+```text
+demo_llm_generation_cache_v1.jsonl  cef03a7bd04425a07bd36723895d6fa8b06dc1c01fdcfbef93796e57122b88ec
+demo_llm_generation_trace_v1.jsonl  ce514274678d877bfc99e8445ac1564bb61772aec0ae6d20be30843aa54625a6
+mvp_question_subset_v1.jsonl        a5768efcdddd4e40c4256b13d774ab678c9ca2ce752c1b7ab2358e7950a46dd1
+```
+
+## 5. 涉及文件
 
 ```text
 agent/parse_agent.py
+agent/question_agent.py
+agent/validate_agent.py
 app/exam_analysis.py
 app/main.py
 app/question_bank.py
 app/runtime_store.py
+core/generation_fallback.py
+core/knowledge_boundary.py
 core/week2_models.py
+tests/test_agent_pipeline.py
+tests/test_knowledge_boundary.py
+tests/test_question_agent.py
 tests/test_week2_api.py
 docs/integration/hjy-week4/mvp/mvp_flow_v5_dyh_integration_record.md
 ```

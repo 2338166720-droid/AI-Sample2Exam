@@ -13,10 +13,34 @@ os.environ["A2E_RUNTIME_DB"] = str(TEST_DB)
 
 from fastapi.testclient import TestClient
 
+import app.main as main_module
 from app.main import app
 
 
 client = TestClient(app)
+
+
+class _FakeQuestionLLM:
+    def call(self, prompt, system_prompt="", model=None, temperature=None, json_mode=False):
+        payload = {
+            "stem": "关于该知识点的测试题干，下列说法正确的是（ ）。",
+            "options": [
+                {"label": "A", "text": "选项甲"},
+                {"label": "B", "text": "选项乙"},
+                {"label": "C", "text": "选项丙"},
+                {"label": "D", "text": "选项丁"},
+            ],
+            "answer": "A",
+            "analysis": "A 项正确；B、C、D 项错误。",
+            "difficulty": 3,
+        }
+        return {
+            "success": True,
+            "content": json.dumps(payload, ensure_ascii=False),
+            "input_tokens": 10,
+            "output_tokens": 20,
+            "msg": "ok",
+        }
 
 
 def test_health_and_dataset_counts():
@@ -720,7 +744,14 @@ def test_generated_question_bank_list_filters_and_detail():
     assert len(detail["data"]["options"]) == 4
 
 
-def test_frozen_contract_generate_returns_mcquestion():
+def test_frozen_contract_generate_returns_mcquestion(monkeypatch):
+    from agent.question_agent import QuestionAgent
+
+    monkeypatch.setattr(
+        main_module,
+        "_question_agent",
+        QuestionAgent(llm_client=_FakeQuestionLLM(), workers=1),
+    )
     response = client.post(
         "/api/question/generate",
         json={
@@ -1229,7 +1260,7 @@ def test_v5_generation_review_compose_export_full_flow():
     assert data["analysis_id"] == analysis_id
     assert all(item["question_type"] == "单选题" for item in data["items"])
     assert all(item["is_placeholder"] is False for item in data["items"])
-    assert all(item["review_status"] == "pending" for item in data["items"])
+    assert all(item["review_status"] == "pending_review" for item in data["items"])
     job_id = data["job_id"]
     question_ids = data["question_ids"]
 
@@ -1355,6 +1386,14 @@ def test_v5_generation_review_compose_export_full_flow():
     assert all(row["explanation"] for row in exported["answers"])
     assert not (set(row["question_id"] for row in exported["questions"]) & set(rejected_ids))
     assert all(not row.get("is_placeholder") for row in exported["questions"])
+    for hidden_field in (
+        "source_type",
+        "generation_status",
+        "validation_status",
+        "is_placeholder",
+        "generation_trace",
+    ):
+        assert all(hidden_field not in row for row in exported["questions"])
 
 
 def test_v5_personalized_compose_filters_placeholder_candidates():
@@ -1423,3 +1462,164 @@ def test_v5_compose_preview_export_matches_preview_order():
     payload = json.loads(exported.content.decode("utf-8"))
     assert [row["question_id"] for row in payload["questions"]] == preview_ids
     assert len(payload["answers"]) == len(preview_ids)
+
+
+def test_generation_request_live_tier_uses_question_agent(monkeypatch):
+    """主生成接口第一级应真正走 QuestionAgent + ValidateAgent，而非本地题库。"""
+    from agent.question_agent import QuestionAgent
+
+    class _AgentFakeLLM:
+        def call(self, prompt, system_prompt="", model=None, temperature=None, json_mode=False):
+            payload = {
+                "stem": "设算法执行次数为 n log n，其渐近时间复杂度是（ ）。",
+                "options": [
+                    {"label": "A", "text": "O(n log n)"},
+                    {"label": "B", "text": "O(n)"},
+                    {"label": "C", "text": "O(log n)"},
+                    {"label": "D", "text": "O(n²)"},
+                ],
+                "answer": "A",
+                "analysis": "A 项正确：最高阶项为 n log n；B、C、D 项均遗漏或误判阶数。",
+                "difficulty": 3,
+                "misconception_tag_id": "MIS-DS-001",
+                "misconception_tag": "时间复杂度分析复杂度误判",
+            }
+            return {
+                "success": True,
+                "content": json.dumps(payload, ensure_ascii=False),
+                "input_tokens": 12,
+                "output_tokens": 34,
+                "msg": "ok",
+            }
+
+    fake_llm = _AgentFakeLLM()
+    fake_agent = QuestionAgent(llm_client=fake_llm, workers=1)
+    monkeypatch.setattr(main_module.generation_fallback, "_llm_client", fake_llm)
+    monkeypatch.setattr(main_module.generation_fallback, "_question_agent", fake_agent)
+
+    response = client.post(
+        "/api/generation/request",
+        json={
+            "question_types": ["单选题"],
+            "knowledge_points": ["KP-001"],
+            "difficulty": "medium",
+            "count": 1,
+            "seed": 99,
+        },
+    ).json()
+    assert response["success"] is True
+    data = response["data"]
+    assert data["source"] == "llm"
+    assert data["selected_count"] == 1
+    item = data["items"][0]
+    assert item["question_id"].startswith("GEN-408-LLM-")
+    assert item["source"] == "llm"
+    assert item["source_type"] == "kg_rag_generated"
+    assert item["generation_status"] == "llm_cached"
+    assert item["validation_status"] == "passed"
+    trace = item["generation_trace"]
+    assert trace["success"] is True
+    assert trace["validation"]["is_valid"] is True
+    assert trace["prompt"]["system"] and trace["prompt"]["user"]
+
+
+def test_legacy_frontend_review_endpoints_bridge_generated_batch():
+    """旧前端 /api/reviews/pending -> /api/questions/{id} -> /api/questions/{id}/review 应接通当前生成批次。"""
+    generated = client.post(
+        "/api/generation/request",
+        json={
+            "question_types": ["单选题"],
+            "knowledge_points": ["KP-001"],
+            "count": 2,
+            "seed": 11,
+        },
+    ).json()
+    assert generated["success"] is True
+    job_id = generated["data"]["job_id"]
+    question_ids = generated["data"]["question_ids"]
+    assert len(question_ids) == 2
+
+    pending = client.get("/api/reviews/pending?page=1&page_size=20").json()
+    assert pending["success"] is True
+    pending_ids = [item["question_id"] for item in pending["data"]["items"]]
+    assert set(question_ids) <= set(pending_ids)
+
+    detail = client.get(f"/api/questions/{question_ids[0]}").json()
+    assert detail["success"] is True
+    assert detail["data"]["stem_text"]
+    assert len(detail["data"]["options"]) >= 2
+
+    approved = client.post(
+        f"/api/questions/{question_ids[0]}/review",
+        json={
+            "decision": "approve",
+            "comment": "旧前端审核通过",
+            "reviewer": "legacy-cxj",
+        },
+    ).json()
+    assert approved["success"] is True
+    assert approved["data"]["review_status"] == "approved"
+
+    returned = client.post(
+        f"/api/questions/{question_ids[1]}/review",
+        json={
+            "decision": "return",
+            "reason_code": "stem_unclear",
+            "comment": "旧前端退回",
+            "reviewer": "legacy-cxj",
+        },
+    ).json()
+    assert returned["success"] is True
+    assert returned["data"]["review_status"] == "rejected"
+
+    job = client.get(f"/api/generation/{job_id}").json()["data"]
+    assert job["review_summary"]["approved"] == 1
+    assert job["review_summary"]["rejected"] == 1
+    assert job["review_summary"]["pending"] == 0
+
+    pending_after = client.get("/api/reviews/pending?page=1&page_size=20").json()
+    pending_after_ids = [item["question_id"] for item in pending_after["data"]["items"]]
+    assert not (set(question_ids) & set(pending_after_ids))
+
+    history = client.get(f"/api/questions/{question_ids[0]}/review-history").json()
+    assert history["success"] is True
+    assert history["data"][0]["decision"] == "approve"
+
+
+def test_v5_analyze_reuses_existing_analysis_unless_force():
+    upload_id, analysis_id, analysis = _upload_and_analyze_v5_sample()
+    reused = client.post(f"/api/exams/{upload_id}/analyze").json()
+    assert reused["success"] is True
+    assert reused["data"]["analysis_id"] == analysis_id
+    assert reused["data"]["upload_id"] == upload_id
+    default_body = client.post(
+        f"/api/exams/{upload_id}/analyze", json={"force": False}
+    ).json()
+    assert default_body["success"] is True
+    assert default_body["data"]["analysis_id"] == analysis_id
+    forced = client.post(
+        f"/api/exams/{upload_id}/analyze", json={"force": True}
+    ).json()
+    assert forced["success"] is True
+    assert forced["data"]["analysis_id"] != analysis_id
+    assert forced["data"]["knowledge_point_distribution"] == analysis["knowledge_point_distribution"]
+    restored = client.get(f"/api/exams/{upload_id}/analysis").json()
+    assert restored["success"] is True
+    assert restored["data"]["analysis_id"] == forced["data"]["analysis_id"]
+
+
+def test_v5_generation_accepts_selected_kp_ids_alias():
+    response = client.post(
+        "/api/generation/request",
+        json={
+            "question_types": ["单选题"],
+            "selected_kp_ids": ["KP-001"],
+            "count": 1,
+            "seed": 2026,
+        },
+    ).json()
+    assert response["success"] is True
+    data = response["data"]
+    assert data["requested"]["knowledge_points"] == ["KP-001"]
+    assert data["items"]
+    assert all(item["primary_kp_id"] == "KP-001" for item in data["items"])

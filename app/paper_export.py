@@ -229,11 +229,27 @@ def build_json(
 ) -> bytes:
     exported_questions = []
     answer_rows = []
+    hidden_fields = {
+        "answer",
+        "explanation_text",
+        "source_url",
+        "source",
+        "source_type",
+        "generation_status",
+        "validation_status",
+        "is_placeholder",
+        "generation_trace",
+        "review_status",
+        "review_decision",
+        "seed_priority",
+        "difficulty_source",
+        "bloom_level_source",
+    }
     for detail in details:
         question = {
             key: value
             for key, value in detail.items()
-            if key not in {"answer", "explanation_text", "source_url"}
+            if key not in hidden_fields
         }
         exported_questions.append(question)
         if include_answers:

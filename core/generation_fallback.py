@@ -25,6 +25,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
+from agent.question_agent import QuestionAgent
+from core.schemas import DifficultyLevel, MCQuestion
 from core.week2_models import (
     GenerationConstraints,
     KnowledgePointView,
@@ -140,6 +142,7 @@ class GenerationFallback:
         failure_path: str | Path | None = None,
         question_bank: Any = None,
         llm_client: Any = None,
+        question_agent: Any = None,
         max_workers: int = 4,
     ) -> None:
         self.cache_path = Path(
@@ -159,6 +162,7 @@ class GenerationFallback:
         )
         self._question_bank = question_bank
         self._llm_client = llm_client
+        self._question_agent = question_agent
         self.max_workers = max(1, int(max_workers))
 
     # ------------------------------------------------------------------
@@ -614,81 +618,144 @@ class GenerationFallback:
             "misconception_tag": None,
         }
 
+    def _get_question_agent(self) -> QuestionAgent:
+        """取得复用当前 LLM 客户端的真实出题 Agent。"""
+        if self._question_agent is None:
+            self._question_agent = QuestionAgent(
+                llm_client=self._llm_client,
+                workers=1,
+            )
+        elif self._llm_client is not None and getattr(
+            self._question_agent, "_llm_client", None
+        ) is None:
+            self._question_agent._llm_client = self._llm_client
+        return self._question_agent
+
+    @staticmethod
+    def _mc_to_record(
+        question: MCQuestion, slot: dict[str, Any], index: int
+    ) -> dict[str, Any]:
+        """把 QuestionAgent 输出的 MCQuestion 转为 P5 QuestionDetail 行结构。"""
+        kp = slot["kp"]
+        kp_id = str(kp.get("kp_id") or question.primary_kp_id or "")
+        kp_name = str(kp.get("kp_name") or question.knowledge_point or "")
+        options = [
+            {"label": label, "text": str(text)}
+            for label, text in sorted((question.options or {}).items())
+        ]
+        analysis = str(question.analysis or "")
+        return {
+            "question_id": question.question_id or "",
+            "id": question.question_id or "",
+            "year": 0,
+            "question_number": index + 1,
+            "subject": str(kp.get("subject") or question.subject or ""),
+            "question_type": "single_choice",
+            "stem_text": question.stem,
+            "stem": question.stem,
+            "options": options,
+            "answer": str(question.answer or "").strip().upper(),
+            "explanation_text": analysis,
+            "analysis": analysis,
+            "primary_kp_id": kp_id,
+            "primary_kp_name": kp_name,
+            "knowledge_points": [{"kp_id": kp_id, "kp_name": kp_name}],
+            "knowledge_point_ids": [kp_id] if kp_id else [],
+            "difficulty": None,
+            "difficulty_level": str(slot["difficulty"]),
+            "bloom_level": question.bloom_level.value,
+            # P4 冻结口径：不新增 llm_generated；P5 来源由 source 字段与 trace 区分
+            "source_type": "kg_rag_generated",
+            "generation_status": "llm_cached",
+            "validation_status": "passed",
+            "is_placeholder": False,
+            "misconception_tag_id": question.misconception_tag_id,
+            "misconception_tag": question.misconception_tag,
+        }
+
     def _llm_one(
         self, slot: dict[str, Any], req: GenerationConstraints, job_id: str
     ) -> tuple[Optional[QuestionDetail], dict[str, Any], Optional[dict[str, Any]]]:
+        """第一级 LLM 实时生成：通过 QuestionAgent + ValidateAgent 生成并校验单题。"""
         index = int(slot["index"])
         question_id = f"GEN-408-LIVE-{uuid.uuid4().hex[:8].upper()}"
-        prompt = self._build_llm_prompt(req, slot)
+        kp = slot["kp"]
+        agent = self._get_question_agent()
+        answer_target = "ABCD"[index % 4]
+        started = time.perf_counter()
+        try:
+            question, agent_trace = agent.generate_single(
+                kp.get("kp_name") or kp.get("kp_id") or "",
+                DifficultyLevel(str(slot["difficulty"])),
+                answer_target=answer_target,
+                request_id=job_id,
+                question_index=index,
+            )
+        except Exception as exc:
+            question, agent_trace = None, {
+                "request_id": job_id,
+                "question_index": index,
+                "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                "knowledge_point": kp.get("kp_name"),
+                "primary_kp_id": kp.get("kp_id"),
+                "difficulty": slot["difficulty"],
+                "prompt": None,
+                "raw_response": "",
+                "tokens": {"input": 0, "output": 0},
+                "elapsed_seconds": round(time.perf_counter() - started, 3),
+                "success": False,
+                "error": f"LLM 生成异常：{exc}",
+                "validation": None,
+            }
+        elapsed = round(time.perf_counter() - started, 3)
+        validation = agent_trace.get("validation")
+        is_valid = bool(
+            question is not None
+            and question.validation_status == "valid"
+            and not question.is_placeholder
+            and (validation is None or validation.get("is_valid"))
+        )
         trace: dict[str, Any] = {
             "trace_id": f"p5-trace-{uuid.uuid4().hex}",
             "question_index": index,
             "request_id": job_id,
-            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "timestamp": agent_trace.get("timestamp")
+            or datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             "source": "llm",
-            "knowledge_point": slot["kp"]["kp_name"],
-            "primary_kp_id": slot["kp"]["kp_id"],
+            "knowledge_point": kp.get("kp_name"),
+            "primary_kp_id": kp.get("kp_id"),
             "difficulty": slot["difficulty"],
-            "prompt": {"system": SYSTEM_PROMPT, "user": prompt},
-            "prompt_version": "mvp_p5_live_v1",
-            "raw_response": "",
-            "tokens": {"input": 0, "output": 0},
-            "elapsed_seconds": 0.0,
-            "success": False,
-            "validation": None,
+            "prompt": agent_trace.get("prompt") or {},
+            "prompt_version": "mvp_p5_question_agent_v1",
+            "raw_response": str(agent_trace.get("raw_response") or ""),
+            "tokens": agent_trace.get("tokens")
+            or {"input": 0, "output": 0},
+            "elapsed_seconds": elapsed,
+            "success": is_valid,
+            "validation": validation,
             "error": None,
             "final_question_id": None,
             "cache_source": "live",
             "used_for_response": False,
         }
-        started = time.perf_counter()
-        try:
-            client = self._llm_client or llm_client
-            response = client.call(
-                prompt=prompt, system_prompt=SYSTEM_PROMPT, json_mode=True
-            )
-        except Exception as exc:
-            trace["elapsed_seconds"] = round(time.perf_counter() - started, 3)
-            trace["error"] = f"LLM 调用异常：{exc}"
+        if not is_valid:
+            reasons: list[str] = []
+            if isinstance(validation, dict):
+                reasons.extend(str(item) for item in validation.get("fail_reasons") or [])
+            if not reasons and agent_trace.get("error"):
+                reasons.append(str(agent_trace["error"]))
+            if not reasons:
+                reasons.append("LLM 未返回通过自动验证的题目")
+            trace["error"] = "；".join(reasons)
             return None, trace, self._failure_record(trace, req, question_id)
-        elapsed = round(time.perf_counter() - started, 3)
-        response = (
-            response
-            if isinstance(response, dict)
-            else {"success": False, "msg": "LLMClient 返回 None"}
-        )
-        trace["elapsed_seconds"] = elapsed
-        trace["raw_response"] = str(response.get("content") or "")
-        trace["tokens"] = {
-            "input": int(response.get("input_tokens") or 0),
-            "output": int(response.get("output_tokens") or 0),
-        }
-        issues: list[str] = []
-        record: Optional[dict[str, Any]] = None
-        if response.get("success"):
-            try:
-                raw = json.loads(trace["raw_response"])
-            except json.JSONDecodeError as exc:
-                issues = [f"JSON解析失败: {exc}"]
-            else:
-                issues = self._validate_llm_raw(raw, slot)
-                if not issues and isinstance(raw, dict):
-                    record = self._raw_to_record(raw, slot, question_id)
-        else:
-            issues = [str(response.get("msg") or "LLM 调用失败")]
-        valid = record is not None and not issues
-        trace["success"] = valid
-        trace["validation"] = {
-            "is_valid": valid,
-            "validation_status": "valid" if valid else "invalid",
-            "fail_reasons": issues,
-        }
-        trace["error"] = None if valid else (str(response.get("msg") or "") or "; ".join(issues))
-        if valid and record is not None:
-            trace["final_question_id"] = question_id
-            detail = self._record_to_detail(record, source="llm", trace=trace)
-            return detail, trace, None
-        return None, trace, self._failure_record(trace, req, question_id)
+        assert question is not None
+        question_id = str(question.question_id or question_id)
+        trace["final_question_id"] = question_id
+        row = self._mc_to_record(question, slot, index)
+        row["question_id"] = question_id
+        row["id"] = question_id
+        detail = self._record_to_detail(row, source="llm", trace=trace)
+        return detail, trace, None
 
     def _failure_record(
         self, trace: dict[str, Any], req: GenerationConstraints, question_id: str

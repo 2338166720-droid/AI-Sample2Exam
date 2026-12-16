@@ -126,6 +126,8 @@ class GenerationConstraints(BaseModel):
     # v5 主链路追溯字段（可选）
     upload_id: Optional[str] = None
     analysis_id: Optional[str] = None
+    # v5 前端状态字段兼容：若前端只传 selected_kp_ids，则映射为 knowledge_points
+    selected_kp_ids: List[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def check_year_range(self):

@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
 
@@ -33,6 +34,35 @@ from core.schemas import (
     MCQuestion,
     QuestionType,
 )
+
+
+class FakeQuestionLLM:
+    """离线假 LLM：返回合法单选题 JSON，避免单测发起真实网络请求。"""
+
+    def call(self, prompt, system_prompt="", model=None, temperature=None, json_mode=False):
+        payload = {
+            "stem": "关于该知识点的测试题干，下列说法正确的是（ ）。",
+            "options": [
+                {"label": "A", "text": "选项甲"},
+                {"label": "B", "text": "选项乙"},
+                {"label": "C", "text": "选项丙"},
+                {"label": "D", "text": "选项丁"},
+            ],
+            "answer": "A",
+            "analysis": "A 项正确；B、C、D 项错误。",
+            "difficulty": 3,
+        }
+        return {
+            "success": True,
+            "content": json.dumps(payload, ensure_ascii=False),
+            "input_tokens": 10,
+            "output_tokens": 20,
+            "msg": "ok",
+        }
+
+
+def make_question_agent() -> QuestionAgent:
+    return QuestionAgent(llm_client=FakeQuestionLLM(), workers=1)
 
 
 def build_blueprint(**overrides) -> ExamBlueprint:
@@ -112,7 +142,7 @@ def test_pipeline_normal_questions_all_pass():
     blueprint = build_blueprint()
     req = BlueprintAdapter.blueprint_to_generate_req(blueprint, count=3)
 
-    gen_resp = QuestionAgent().run(req)
+    gen_resp = make_question_agent().run(req)
     assert gen_resp.success is True
     questions = gen_resp.data
     assert len(questions) == 3
@@ -169,7 +199,7 @@ def test_base_agent_catches_exception():
 def test_full_loop_calibrate_and_compose():
     blueprint = build_blueprint()
     req = BlueprintAdapter.blueprint_to_generate_req(blueprint, count=4)
-    questions = QuestionAgent().run(req).data
+    questions = make_question_agent().run(req).data
     assert len(questions) == 4
 
     calib_resp = CalibrateAgent().run(

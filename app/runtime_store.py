@@ -418,6 +418,54 @@ class RuntimeStore:
             "created_at": row["created_at"],
         }
 
+    def latest_generation_job(self) -> dict[str, Any] | None:
+        """返回最近一次生成任务（按创建时间、写入顺序倒序）。"""
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM generation_jobs ORDER BY created_at DESC, rowid DESC LIMIT 1"
+            ).fetchone()
+        if not row:
+            return None
+        return {
+            "job_id": row["job_id"],
+            "status": row["status"],
+            "mode": row["mode"],
+            "request": json.loads(row["request_json"]),
+            "result": json.loads(row["result_json"]),
+            "created_at": row["created_at"],
+        }
+
+    def find_generation_item(self, question_id: str) -> dict[str, Any] | None:
+        """按 question_id 定位所属生成任务及批次内题目（最新任务优先）。"""
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM generation_jobs ORDER BY created_at DESC, rowid DESC"
+            ).fetchall()
+        for row in rows:
+            try:
+                result = json.loads(row["result_json"])
+            except (TypeError, ValueError):
+                continue
+            for index, item in enumerate(result.get("items") or [], start=1):
+                if not isinstance(item, dict):
+                    continue
+                if str(item.get("question_id") or "") != question_id:
+                    continue
+                return {
+                    "job_id": row["job_id"],
+                    "job": {
+                        "job_id": row["job_id"],
+                        "status": row["status"],
+                        "mode": row["mode"],
+                        "request": json.loads(row["request_json"]),
+                        "result": result,
+                        "created_at": row["created_at"],
+                    },
+                    "item": item,
+                    "index": index,
+                }
+        return None
+
     def add_generation_review(
         self,
         *,
@@ -429,7 +477,7 @@ class RuntimeStore:
         reviewer: str,
     ) -> dict[str, Any]:
         record = {
-            "review_id": f"greview-{uuid.uuid4().hex}",
+            "review_id": f"review-{uuid.uuid4().hex}",
             "job_id": job_id,
             "question_id": question_id,
             "decision": decision,
