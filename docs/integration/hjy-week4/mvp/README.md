@@ -1,8 +1,8 @@
 # Week 4 MVP Current Docs
 
 更新时间：2026-12-15  
-当前分支：`feature/mvp-wednesday`  
-当前状态：P0 / P1 / P2.1 / P3 / P4 已完成，P5 / P6 可开工
+当前分支：`feature/dyh-mvp-wednesday`（集成基线 `feature/mvp-wednesday @ 8584b8a`）  
+当前状态：P0 / P1 / P2.1 / P3 / P4 / P5 已完成，P6 已接入，P7 第一轮 E2E 完成（DyH 后端范围通过；前端 P7-02 / P7-03 待 CxJ 修复，修复复验后进入 P8 冻结）
 
 ## 当前权威文件
 
@@ -15,6 +15,9 @@
 | `mvp_data_check_report_v1.md` | MVP 题集自检报告 |
 | `frontend_static_check_v1.md` | P2.2 前端静态联调记录 |
 | `mvp_p2_p3_handoff_v1.md` | P2 / P3 阶段交接背景 |
+| `p4_alignment_dyh_v1.md` | P4 交接包初步对齐记录 |
+| `p6_alignment_dyh_v1.md` | P6 前端交接包初步对齐记录 |
+| `mvp_integration_checklist_v1.md` | P7 三人 E2E 联调检查清单（P0/P1/P2 汇总） |
 | `mvp_baseline_decision_v1.md` | MVP 基线和口径决策 |
 
 ## 统一口径

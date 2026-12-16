@@ -4,12 +4,13 @@ import sys
 import uuid
 import csv
 import json
+import copy
 from collections import Counter
 from io import StringIO
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import Body, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -24,6 +25,7 @@ from app.blueprint_service import blueprint_service
 from app.rag_service import rag_search
 from app.runtime_store import RuntimeStore
 from app.paper_export import build_docx, build_json, sanitize_filename
+from app.exam_analysis import extract_text_from_file
 from app.generated_question_bank import generated_question_bank
 from core.generation_fallback import generation_fallback
 from utils.cache import result_cache
@@ -53,10 +55,12 @@ from core.week2_models import (
     CachePrewarmRequest,
     ComposeParameters,
     ConstraintCheck,
+    ExamAnalysisData,
     ExportRequest,
     ExportReservation,
     GenerationConstraints,
     GenerationResult,
+    GenerationReviewRequest,
     MetricsDashboardData,
     PersonalizedPracticeRequest,
     QuestionPageData,
@@ -285,17 +289,56 @@ def mc_question_to_export_detail(question: MCQuestion) -> dict:
     }
 
 
-def apply_irt_calibration_to_result(result):
+def apply_irt_calibration_to_result(
+    result, target_distribution=None, source_records: dict[str, dict] | None = None
+):
     if not result.selected_items:
         return result
     questions = []
     skipped = 0
     for item in result.selected_items:
         record = question_bank.get(item.question_id)
+        if not record and source_records:
+            record = source_records.get(str(item.question_id))
         question = detail_to_mc_question(record) if record else None
         if question:
             questions.append(question)
         else:
+            # 生成批次题目不在冻结题库中：直接由结果快照构造 MCQuestion 供校准 Agent 使用
+            selected = item.model_dump() if hasattr(item, "model_dump") else dict(item)
+            options = {
+                str(option.get("label")): str(option.get("text") or "")
+                for option in (selected.get("options") or [])
+                if isinstance(option, dict) and option.get("label")
+            }
+            stem = str(selected.get("stem_text") or selected.get("stem_preview") or "")
+            if len(options) >= 2 and stem:
+                try:
+                    questions.append(
+                        MCQuestion(
+                            question_id=str(selected.get("question_id") or ""),
+                            question_type=QuestionType.SINGLE_CHOICE,
+                            stem=stem,
+                            options=options,
+                            answer=str(selected.get("answer") or "A"),
+                            knowledge_point=str(
+                                selected.get("primary_kp_name")
+                                or selected.get("knowledge_point")
+                                or "未标注知识点"
+                            ),
+                            difficulty=selected.get("difficulty") or "medium",
+                            bloom_level=selected.get("bloom_level") or "understand",
+                            analysis=str(selected.get("explanation_text") or ""),
+                            source=str(selected.get("source_type") or "generated"),
+                            primary_kp_id=str(selected.get("primary_kp_id") or ""),
+                            subject=str(selected.get("subject") or ""),
+                            source_type=str(selected.get("source_type") or "kg_rag_generated"),
+                            validation_status=str(selected.get("validation_status") or "passed"),
+                        )
+                    )
+                    continue
+                except Exception:
+                    pass
             skipped += 1
     if not questions:
         return result
@@ -314,6 +357,12 @@ def apply_irt_calibration_to_result(result):
     total = sum(counts.values())
     actual_ratios = {key: value / total for key, value in counts.items()}
     target = {
+        key: float(value)
+        for key, value in (target_distribution or {}).items()
+        if key in {"easy", "medium", "hard"}
+        and value is not None
+        and float(value) >= 0
+    } or {
         "easy": 0.30,
         "medium": 0.50,
         "hard": 0.20,
@@ -430,9 +479,84 @@ async def upload_exam(
         content_type=file.content_type or "application/octet-stream",
         subject=subject,
         status="parse_reserved",
-        message="文件已保存；解析 Agent 接口仍为预留桩",
+        message="文件已保存",
     )
-    return ok(dump_model(result), msg=result.message, confidence=1.0)
+    return ok(dump_model(result), msg="ok", confidence=1.0)
+
+
+@app.post(
+    "/api/exams/{upload_id}/analyze",
+    response_model=BaseResponse,
+    summary="分析已上传样例卷并持久化分析结果",
+)
+def analyze_exam(
+    upload_id: str,
+    payload: Optional[dict] = Body(default=None),
+    force: bool = Query(default=False),
+):
+    upload = store.get_upload(upload_id)
+    if not upload:
+        return fail("上传记录不存在")
+    raw_force = payload.get("force") if isinstance(payload, dict) else False
+    body_force = raw_force is True or str(raw_force).strip().lower() in {"1", "true", "yes"}
+    effective_force = bool(force or body_force)
+    if not effective_force:
+        existing = store.get_latest_exam_analysis(upload_id)
+        if existing and existing.get("status") == "completed":
+            try:
+                return ok(
+                    dump_model(ExamAnalysisData(**existing)),
+                    msg="复用已有样卷分析结果",
+                    confidence=0.9,
+                )
+            except Exception:
+                pass
+    stored_path = UPLOAD_DIR / str(upload.get("stored_name") or "")
+    try:
+        text = extract_text_from_file(stored_path)
+        analysis = _parse_agent.analyze_text(
+            text,
+            upload.get("subject") or "408 计算机学科专业基础",
+        )
+    except Exception as exc:
+        logger.warning(f"[exam_analyze] 样卷分析失败 upload_id={upload_id}: {exc}")
+        store.update_upload_status(upload_id, "analysis_failed")
+        return fail(f"样卷分析失败：{exc}")
+    analysis_id = f"analysis-{uuid.uuid4().hex}"
+    payload = {
+        **analysis,
+        "upload_id": upload_id,
+        "analysis_id": analysis_id,
+        "status": "completed",
+    }
+    try:
+        saved = store.save_exam_analysis(
+            analysis_id=analysis_id,
+            upload_id=upload_id,
+            status="completed",
+            result=payload,
+        )
+        store.update_upload_status(upload_id, "analyzed")
+    except Exception as exc:
+        logger.exception(f"[exam_analyze] 分析结果落库失败: {exc}")
+        return fail(f"样卷分析结果保存失败：{exc}")
+    data = dump_model(ExamAnalysisData(**saved))
+    return ok(data, msg="样卷分析完成", confidence=0.9)
+
+
+@app.get(
+    "/api/exams/{upload_id}/analysis",
+    response_model=BaseResponse,
+    summary="查询已上传样例卷的最新分析结果",
+)
+def get_exam_analysis(upload_id: str):
+    upload = store.get_upload(upload_id)
+    if not upload:
+        return fail("上传记录不存在")
+    analysis = store.get_latest_exam_analysis(upload_id)
+    if not analysis:
+        return fail("该样卷尚未完成分析，请先调用 /api/exams/{upload_id}/analyze")
+    return ok(dump_model(ExamAnalysisData(**analysis)), msg="ok", confidence=0.9)
 
 
 @app.get("/api/questions", response_model=BaseResponse, summary="分页查询题目列表")
@@ -610,7 +734,15 @@ def rag_query(
 def question_detail(question_id: str, mvp_only: bool = False):
     record = question_bank.get(question_id)
     if not record:
-        return fail("题目不存在")
+        context = store.find_generation_item(question_id)
+        if not context:
+            return fail("题目不存在")
+        if mvp_only:
+            return fail("题目不在 MVP 冻结题集中")
+        _, detail = _generation_detail_and_record(
+            context["job_id"], context["item"], context["index"]
+        )
+        return ok(dump_model(detail))
     if mvp_only and question_id not in question_bank.mvp_ids:
         return fail("题目不在 MVP 冻结题集中")
     item = question_bank.to_detail(record, store.latest_decisions())
@@ -652,27 +784,67 @@ def pending_reviews(
     question_type: Optional[str] = None,
 ):
     decisions = store.latest_decisions()
+    # 兼容旧前端审核页：优先合并最近一次 AI 生成批次中尚未审核的题目，
+    # 让 /api/reviews/pending -> /api/questions/{id}/review 真正审核当前批次。
+    combined_items = []
+    generated_pending_ids: set[str] = set()
+    generated_review_count = 0
+    latest_job = store.latest_generation_job()
+    if latest_job:
+        job_id = latest_job["job_id"]
+        latest_reviews = store.latest_generation_reviews(job_id)
+        generated_review_count = len(latest_reviews)
+        batch_decisions = {
+            str(qid): str(row.get("decision") or "")
+            for qid, row in latest_reviews.items()
+            if row.get("decision") in {"approve", "reject"}
+        }
+        normalized_type = question_bank._normalize_type_filter(question_type)
+        for index, item in enumerate(latest_job["result"].get("items") or [], start=1):
+            if not isinstance(item, dict) or item.get("is_placeholder"):
+                continue
+            question_id = str(item.get("question_id") or "")
+            if not question_id:
+                continue
+            review = latest_reviews.get(question_id)
+            if review and review.get("decision") in {"approve", "reject"}:
+                continue
+            record = _generation_item_to_record(item, index)
+            record["review_status"] = "pending_review"
+            record["review_decision"] = None
+            if subject and record.get("subject") != subject:
+                continue
+            if normalized_type and question_bank._question_type(record) != normalized_type:
+                continue
+            generated_pending_ids.add(question_id)
+            combined_items.append(
+                question_bank.to_list_item(record, batch_decisions)
+            )
     records = [
         record
         for record in question_bank.records
-        if decisions.get(record["id"]) not in {"approve", "reject"}
+        if record["id"] not in generated_pending_ids
+        and decisions.get(record["id"]) not in {"approve", "reject"}
         and (not subject or record["subject"] == subject)
         and (not question_type or record["question_type"] == question_type)
     ]
     records.sort(key=lambda record: (record["year"], record["question_number"]), reverse=True)
-    total = len(records)
+    combined_items.extend(
+        question_bank.to_list_item(record, decisions) for record in records
+    )
+    total = len(combined_items)
     start = (page - 1) * page_size
-    items = [
-        question_bank.to_list_item(record, decisions)
-        for record in records[start : start + page_size]
-    ]
+    items = combined_items[start : start + page_size]
     data = QuestionPageData(
         items=items,
         total=total,
         page=page,
         page_size=page_size,
         pages=(total + page_size - 1) // page_size,
-        stats={"latest_reviews": len(decisions)},
+        stats={
+            "latest_reviews": len(decisions) + generated_review_count,
+            "generation_pending": len(combined_items) - len(records),
+        },
     )
     return ok(dump_model(data))
 
@@ -683,6 +855,51 @@ def pending_reviews(
     summary="提交人工审核决定",
 )
 def review_question(question_id: str, req: ReviewCreateRequest):
+    context = store.find_generation_item(question_id)
+    if context:
+        item = context["item"]
+        if item.get("is_placeholder"):
+            return fail("占位题不能进入人工审核")
+        if req.decision.value in {"reject", "return"} and not (req.reason_code or req.comment):
+            return fail("拒绝或退回时必须填写原因")
+        # 新批次审核口径只保留 approve / reject；旧前端「退回修改」映射为 reject。
+        batch_decision = "approve" if req.decision.value == "approve" else "reject"
+        reason_code = req.reason_code or (
+            "return_to_revision" if req.decision.value == "return" else None
+        )
+        stored = store.add_generation_review(
+            job_id=context["job_id"],
+            question_id=question_id,
+            decision=batch_decision,
+            reason_code=reason_code,
+            comment=req.comment,
+            reviewer=req.reviewer,
+        )
+        if question_bank.get(question_id):
+            # 该题同时存在于冻结题库时，同步旧题库审核决策，避免旧前端待审队列重复出现。
+            store.add_review(
+                question_id=question_id,
+                decision=req.decision.value,
+                reason_code=reason_code,
+                comment=req.comment,
+                reviewer=req.reviewer,
+            )
+        question_ids = _generation_question_ids(context["job"]["result"])
+        payload = {
+            "review_id": stored["review_id"],
+            "question_id": stored["question_id"],
+            "decision": req.decision.value,
+            "reason_code": stored.get("reason_code"),
+            "comment": stored.get("comment"),
+            "reviewer": stored["reviewer"],
+            "created_at": stored["created_at"],
+            "job_id": context["job_id"],
+            "review_status": "approved" if batch_decision == "approve" else "rejected",
+            "review_summary": store.generation_review_summary(
+                context["job_id"], question_ids
+            ),
+        }
+        return ok(payload, msg="审核结果已保存", confidence=1.0)
     if not question_bank.get(question_id):
         return fail("题目不存在")
     if req.decision.value in {"reject", "return"} and not (req.reason_code or req.comment):
@@ -703,6 +920,11 @@ def review_question(question_id: str, req: ReviewCreateRequest):
     summary="查看题目审核历史",
 )
 def review_history(question_id: str):
+    context = store.find_generation_item(question_id)
+    if context:
+        rows = store.generation_review_history(context["job_id"], question_id)
+        if rows:
+            return ok(rows)
     if not question_bank.get(question_id):
         return fail("题目不存在")
     return ok(store.review_history(question_id))
@@ -751,6 +973,23 @@ def list_blind_reviews(
     summary="创建题目生成任务并返回候选结果",
 )
 def create_generation_request(req: GenerationConstraints):
+    if not req.knowledge_points and req.selected_kp_ids:
+        req = req.model_copy(
+            update={"knowledge_points": list(req.selected_kp_ids)}
+        )
+    type_aliases = {
+        "single_choice": "单选题",
+        "multiple_choice": "单选题",
+        "short_answer": "综合应用题",
+        "programming": "综合应用题",
+    }
+    normalized_types = [
+        type_aliases.get(str(item), str(item)) for item in (req.question_types or [])
+    ]
+    if not normalized_types:
+        normalized_types = ["单选题"]
+    if normalized_types != req.question_types:
+        req = req.model_copy(update={"question_types": normalized_types})
     job_id = f"generation-{uuid.uuid4().hex}"
     try:
         decisions = store.latest_decisions()
@@ -801,6 +1040,10 @@ def create_generation_request(req: GenerationConstraints):
 
     # 接口层最终防线：任何来源都不得返回占位题
     items = [item for item in items if not item.is_placeholder]
+    for item in items:
+        # v5 口径：validation_status=passed 仅代表自动校验，人工审核初始均为 pending
+        item.review_status = "pending_review"
+        item.review_decision = None
     if not items and not note:
         note = "生成失败：当前约束下没有可用题目，请放宽学科、知识点、难度或年份条件。"
 
@@ -817,6 +1060,8 @@ def create_generation_request(req: GenerationConstraints):
         note=note,
         created_at=utc_now(),
         source=source,
+        upload_id=req.upload_id,
+        analysis_id=req.analysis_id,
     )
     try:
         store.save_generation_job(
@@ -839,6 +1084,91 @@ def create_generation_request(req: GenerationConstraints):
     )
 
 
+def _generation_question_ids(result: dict) -> list[str]:
+    ids: list[str] = []
+    for item in result.get("items") or []:
+        if isinstance(item, dict):
+            question_id = item.get("question_id")
+            if question_id:
+                ids.append(str(question_id))
+    if not ids:
+        ids = [str(item) for item in (result.get("question_ids") or []) if item]
+    return ids
+
+
+def _enrich_generation_result(job_id: str, result: dict) -> dict:
+    enriched = copy.deepcopy(result)
+    latest = store.latest_generation_reviews(job_id)
+    for item in enriched.get("items") or []:
+        if not isinstance(item, dict):
+            continue
+        question_id = str(item.get("question_id") or "")
+        review = latest.get(question_id)
+        if review:
+            item["review_status"] = (
+                "approved" if review.get("decision") == "approve" else "rejected"
+            )
+            item["review_decision"] = review.get("decision")
+        else:
+            item["review_status"] = "pending_review"
+            item["review_decision"] = None
+    enriched["review_summary"] = store.generation_review_summary(
+        job_id,
+        _generation_question_ids(enriched),
+    )
+    return enriched
+
+
+@app.post(
+    "/api/generation/{job_id}/review",
+    response_model=BaseResponse,
+    summary="审核当前生成批次题目",
+)
+def review_generation_question(job_id: str, req: GenerationReviewRequest):
+    job = store.get_generation_job(job_id)
+    if not job:
+        return fail("生成任务不存在")
+    result = job.get("result") or {}
+    question_ids = _generation_question_ids(result)
+    if req.question_id not in question_ids:
+        return fail("题目不属于当前生成批次")
+    target_item = next(
+        (
+            item
+            for item in (result.get("items") or [])
+            if isinstance(item, dict)
+            and str(item.get("question_id") or "") == req.question_id
+        ),
+        None,
+    )
+    if target_item and target_item.get("is_placeholder"):
+        return fail("占位题不能进入人工审核")
+    decision = str(req.decision or "").strip().lower()
+    if decision not in {"approve", "reject"}:
+        return fail("decision 只允许 approve 或 reject")
+    if decision == "reject" and not (
+        (req.reason_code or "").strip() or (req.comment or "").strip()
+    ):
+        return fail("拒绝时必须填写 reason_code 或 comment")
+    if not (req.reviewer or "").strip():
+        return fail("reviewer 不能为空")
+    record = store.add_generation_review(
+        job_id=job_id,
+        question_id=req.question_id,
+        decision=decision,
+        reason_code=req.reason_code,
+        comment=req.comment,
+        reviewer=req.reviewer,
+    )
+    summary = store.generation_review_summary(job_id, question_ids)
+    data = {
+        **record,
+        "review_status": "approved" if decision == "approve" else "rejected",
+        "review_summary": summary,
+    }
+    return ok(data, msg="审核结果已保存", confidence=1.0)
+
+
 @app.get(
     "/api/generation/{job_id}",
     response_model=BaseResponse,
@@ -848,7 +1178,11 @@ def get_generation(job_id: str):
     job = store.get_generation_job(job_id)
     if not job:
         return fail("生成任务不存在")
-    return ok(job["result"], msg="ok", confidence=0.5)
+    return ok(
+        _enrich_generation_result(job_id, job["result"]),
+        msg="ok",
+        confidence=0.5,
+    )
 
 
 @app.post(
@@ -861,14 +1195,18 @@ def compose_preview(params: ComposeParameters):
         params = blueprint_service.apply_to_parameters(params)
     except ValueError as exc:
         return fail(str(exc))
-    result = question_bank.compose(params, store.latest_decisions())
+    decisions = store.latest_decisions()
+    result = question_bank.compose(params, decisions)
     if params.use_irt_calibration:
-        result = apply_irt_calibration_to_result(result)
+        result = apply_irt_calibration_to_result(result, params.difficulty_distribution)
+    stored_result = dump_model(result)
+    # P-08：保存预览时的题目快照，导出直接读取同一份快照，避免预览/导出不一致。
+    stored_result["export_items"] = _selected_export_items(result, decisions)
     store.save_paper(
         paper_id=result.paper_id,
         title=result.paper_title,
         parameters=dump_model(params),
-        result=dump_model(result),
+        result=stored_result,
     )
     hard_failures = [
         check
@@ -884,6 +1222,117 @@ def compose_preview(params: ComposeParameters):
     )
 
 
+def _selected_export_items(
+    result,
+    decisions: dict[str, str],
+    source_items: dict[str, dict] | None = None,
+) -> list[dict]:
+    """按预览 selected_items 顺序生成导出明细快照（过滤占位题）。"""
+    snapshots: list[dict] = []
+    for selected in result.selected_items:
+        question_id = str(selected.question_id)
+        detail: dict | None = None
+        if source_items and question_id in source_items:
+            detail = copy.deepcopy(source_items[question_id])
+        else:
+            record = question_bank.get(question_id)
+            if record and not record.get("is_placeholder"):
+                detail = dump_model(question_bank.to_detail(record, decisions))
+        if not detail or detail.get("is_placeholder"):
+            continue
+        snapshots.append(detail)
+    return snapshots
+
+
+def _generation_item_to_record(item: dict, index: int) -> dict:
+    """把生成批次的 QuestionDetail 转成组卷可用的题库行字典。"""
+    knowledge_points = item.get("knowledge_points") or []
+    kp_ids = [
+        str(kp.get("kp_id"))
+        for kp in knowledge_points
+        if isinstance(kp, dict) and kp.get("kp_id")
+    ]
+    primary_kp_id = str(item.get("primary_kp_id") or (kp_ids[0] if kp_ids else ""))
+    primary_kp_name = str(
+        item.get("primary_kp_name")
+        or next(
+            (
+                kp.get("kp_name", "")
+                for kp in knowledge_points
+                if isinstance(kp, dict)
+                and str(kp.get("kp_id") or "") == primary_kp_id
+            ),
+            "",
+        )
+    )
+    if not knowledge_points and primary_kp_id:
+        knowledge_points = [{"kp_id": primary_kp_id, "kp_name": primary_kp_name}]
+    if not kp_ids and primary_kp_id:
+        kp_ids = [primary_kp_id]
+    question_id = str(item.get("question_id") or "")
+    difficulty = item.get("difficulty") or item.get("difficulty_level")
+    misconception_tags = item.get("misconception_tags") or []
+    first_tag = misconception_tags[0] if misconception_tags and isinstance(misconception_tags[0], dict) else {}
+    misconception_tag_id = item.get("misconception_tag_id") or first_tag.get("tag_id")
+    misconception_tag = item.get("misconception_tag") or first_tag.get("tag_name")
+    return {
+        "id": question_id,
+        "question_id": question_id,
+        "year": int(item.get("year") or 0),
+        "question_number": int(item.get("question_number") or index),
+        "question_type": item.get("question_type") or "单选题",
+        "subject": item.get("subject") or "408 计算机学科专业基础",
+        "stem_text": item.get("stem_text") or item.get("stem_preview") or "",
+        "options": item.get("options") or [],
+        "answer": item.get("answer") or "",
+        "explanation_text": item.get("explanation_text") or item.get("analysis") or "",
+        "knowledge_points": knowledge_points,
+        "knowledge_point_ids": kp_ids,
+        "primary_kp_id": primary_kp_id,
+        "primary_kp_name": primary_kp_name,
+        "difficulty": difficulty,
+        "difficulty_level": difficulty,
+        "bloom_level": item.get("bloom_level") or "understand",
+        "tags": item.get("tags") or [],
+        "images": item.get("images") or [],
+        "answer_available": item.get("answer_available", True),
+        "is_placeholder": bool(item.get("is_placeholder")),
+        "source_type": item.get("source_type") or "kg_rag_generated",
+        "generation_status": item.get("generation_status") or "llm_cached",
+        "validation_status": item.get("validation_status") or "passed",
+        "review_status": "approved",
+        "review_decision": "approve",
+        "misconception_tag_id": misconception_tag_id,
+        "misconception_tag": misconception_tag,
+    }
+
+
+def _generation_detail_and_record(
+    job_id: str, item: dict, index: int
+) -> tuple[dict, Any]:
+    """把生成批次条目转成题库行与 QuestionDetail（供兼容审核/详情接口）。"""
+    latest_reviews = store.latest_generation_reviews(job_id)
+    decisions = {
+        str(qid): str(row.get("decision") or "")
+        for qid, row in latest_reviews.items()
+        if row.get("decision") in {"approve", "reject"}
+    }
+    record = _generation_item_to_record(item, index)
+    question_id = str(record["id"])
+    review = latest_reviews.get(question_id)
+    if review and review.get("decision") == "approve":
+        record["review_status"] = "approved"
+        record["review_decision"] = "approve"
+    elif review and review.get("decision") == "reject":
+        record["review_status"] = "rejected"
+        record["review_decision"] = "reject"
+    else:
+        record["review_status"] = "pending_review"
+        record["review_decision"] = None
+    detail = question_bank.to_detail(record, decisions)
+    return record, detail
+
+
 @app.post(
     "/api/papers/personalized-preview",
     response_model=BaseResponse,
@@ -895,6 +1344,8 @@ def personalized_preview(req: PersonalizedPracticeRequest):
         for kp_id, weight in req.weak_knowledge_weights.items()
         if kp_id in question_bank.kp_by_id
     }
+    if req.generation_job_id:
+        return _personalized_preview_from_generation_job(req, weights)
     if not weights:
         return fail("请至少提供一个有效知识点 ID 和权重")
     if req.subject:
@@ -925,14 +1376,17 @@ def personalized_preview(req: PersonalizedPracticeRequest):
         only_approved=req.only_approved,
         seed=req.seed,
     )
-    result = question_bank.compose(params, store.latest_decisions())
+    decisions = store.latest_decisions()
+    result = question_bank.compose(params, decisions)
     if params.use_irt_calibration:
-        result = apply_irt_calibration_to_result(result)
+        result = apply_irt_calibration_to_result(result, params.difficulty_distribution)
+    stored_result = dump_model(result)
+    stored_result["export_items"] = _selected_export_items(result, decisions)
     store.save_paper(
         paper_id=result.paper_id,
         title=result.paper_title,
         parameters=dump_model(params),
-        result=dump_model(result),
+        result=stored_result,
     )
     return BaseResponse(
         success=result.question_count_actual > 0,
@@ -941,6 +1395,129 @@ def personalized_preview(req: PersonalizedPracticeRequest):
             f"已生成 {result.question_count_actual} 道个性化练习题"
             if result.question_count_actual
             else "没有可用题目，请增加已审核题目或放宽条件"
+        ),
+        confidence=0.6,
+    )
+
+
+def _personalized_preview_from_generation_job(
+    req: PersonalizedPracticeRequest,
+    weights: dict[str, float],
+) -> BaseResponse:
+    job = store.get_generation_job(str(req.generation_job_id))
+    if not job:
+        return fail("生成任务不存在")
+    job_result = job.get("result") or {}
+    latest_reviews = store.latest_generation_reviews(str(req.generation_job_id))
+    approved_items: list[dict] = []
+    for item in job_result.get("items") or []:
+        if not isinstance(item, dict):
+            continue
+        question_id = str(item.get("question_id") or "")
+        review = latest_reviews.get(question_id)
+        if not review or review.get("decision") != "approve":
+            continue
+        if item.get("is_placeholder"):
+            continue
+        approved_items.append(copy.deepcopy(item))
+    if not approved_items:
+        return BaseResponse(
+            success=False,
+            data=None,
+            msg="当前生成批次没有 approved 题目，无法组卷",
+            confidence=0.0,
+        )
+    if req.weak_knowledge_weights and not weights:
+        return fail("请至少提供一个有效知识点 ID 和权重")
+    batch_decisions = {
+        str(item.get("question_id")): "approve" for item in approved_items
+    }
+    records = [
+        _generation_item_to_record(item, index)
+        for index, item in enumerate(approved_items, start=1)
+    ]
+    source_by_id: dict[str, dict] = {}
+    for item in approved_items:
+        question_id = str(item.get("question_id"))
+        snapshot = copy.deepcopy(item)
+        snapshot["review_status"] = "approved"
+        snapshot["review_decision"] = "approve"
+        source_by_id[question_id] = snapshot
+    if req.subject:
+        subject_ratios = {req.subject: 1.0}
+    else:
+        subject_ratios = {
+            "数据结构": 0.25,
+            "计算机组成原理": 0.25,
+            "操作系统": 0.25,
+            "计算机网络": 0.25,
+        }
+    params = ComposeParameters(
+        paper_title=req.paper_title,
+        total_score=req.total_score,
+        question_count=req.question_count,
+        subject_ratios=subject_ratios,
+        question_type_ratios={"单选题": 1.0},
+        difficulty_distribution={"easy": 0.3, "medium": 0.5, "hard": 0.2},
+        knowledge_point_ids=sorted(weights),
+        year_from=2009,
+        year_to=2025,
+        ratio_basis="question_count",
+        score_per_type={"单选题": 2},
+        time_limit=req.time_limit,
+        include_blind_test=req.include_blind_test,
+        include_fallback=req.include_fallback,
+        personalization_weights=weights,
+        only_approved=True,
+        seed=req.seed,
+    )
+    result = question_bank.compose(
+        params,
+        batch_decisions,
+        candidate_records=records,
+    )
+    if params.use_irt_calibration:
+        result = apply_irt_calibration_to_result(
+            result,
+            params.difficulty_distribution,
+            source_records={str(row["id"]): row for row in records},
+        )
+    result.constraint_report.append(
+        ConstraintCheck(
+            name="只使用 approved 题",
+            expected=True,
+            actual=True,
+            passed=True,
+            message="仅使用当前生成批次 approved 且非占位题组卷",
+        )
+    )
+    for selected_item in result.selected_items:
+        # v5 当前批次统一使用 single_choice；冻结题库旧接口仍保留中文标签。
+        selected_item.question_type = "single_choice"
+    result.generation_job_id = str(req.generation_job_id)
+    result.upload_id = job_result.get("upload_id") or job.get("request", {}).get("upload_id")
+    result.analysis_id = job_result.get("analysis_id") or job.get("request", {}).get("analysis_id")
+    stored_result = dump_model(result)
+    stored_result["export_items"] = _selected_export_items(
+        result,
+        batch_decisions,
+        source_items=source_by_id,
+    )
+    parameters_payload = dump_model(params)
+    parameters_payload["generation_job_id"] = str(req.generation_job_id)
+    store.save_paper(
+        paper_id=result.paper_id,
+        title=result.paper_title,
+        parameters=parameters_payload,
+        result=stored_result,
+    )
+    return BaseResponse(
+        success=result.question_count_actual > 0,
+        data=dump_model(result),
+        msg=(
+            f"已使用当前批次 {result.question_count_actual} 道 approved 题目完成个性化组卷"
+            if result.question_count_actual
+            else "当前批次没有可用 approved 题目"
         ),
         confidence=0.6,
     )

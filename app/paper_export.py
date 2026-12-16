@@ -97,6 +97,7 @@ def _paragraph(
 def _question_type_label(question_type: str) -> str:
     return {
         "单选题": "单项选择题",
+        "single_choice": "单项选择题",
         "综合应用题": "综合应用题",
         "multiple_choice": "单项选择题",
         "programming": "程序设计题",
@@ -229,11 +230,27 @@ def build_json(
 ) -> bytes:
     exported_questions = []
     answer_rows = []
+    hidden_fields = {
+        "answer",
+        "explanation_text",
+        "source_url",
+        "source",
+        "source_type",
+        "generation_status",
+        "validation_status",
+        "is_placeholder",
+        "generation_trace",
+        "review_status",
+        "review_decision",
+        "seed_priority",
+        "difficulty_source",
+        "bloom_level_source",
+    }
     for detail in details:
         question = {
             key: value
             for key, value in detail.items()
-            if key not in {"answer", "explanation_text", "source_url"}
+            if key not in hidden_fields
         }
         exported_questions.append(question)
         if include_answers:
@@ -250,6 +267,9 @@ def build_json(
         "paper": {
             "paper_id": paper.get("paper_id"),
             "title": paper.get("title"),
+            "generation_job_id": (paper.get("result") or {}).get("generation_job_id"),
+            "upload_id": (paper.get("result") or {}).get("upload_id"),
+            "analysis_id": (paper.get("result") or {}).get("analysis_id"),
             "parameters": paper.get("parameters"),
             "result_summary": {
                 key: (paper.get("result") or {}).get(key)
