@@ -980,7 +980,9 @@ $("#generate-form").addEventListener("submit", async event => {
   const misconceptionTags = $("#gen-misconception").value.split(/[,，\s]+/).filter(Boolean);
   const body = {
     subject: $("#gen-subject").value || null,
-    question_types: [$("#gen-type").value],
+    question_types: $$("#gen-type option:checked").map(option => option.value).length
+      ? $$("#gen-type option:checked").map(option => option.value)
+      : ["单选题"],
     knowledge_points: knowledge,
     misconception_tag_ids: misconceptionTags,
     difficulty: $("#gen-difficulty").value || null,
