@@ -917,9 +917,10 @@ def test_frontend_is_served():
     response = client.get("/app/")
     assert response.status_code == 200
     assert "408 智能测评工作台" in response.text
-    assert 'id="blind"' in response.text
-    assert 'id="generated-bank"' in response.text
-    assert "导出阶段实验表" in response.text
+    for page_id in ("upload", "analysis", "generate", "review", "compose"):
+        assert f'id="{page_id}"' in response.text
+    assert 'id="blind"' not in response.text
+    assert 'id="generated-bank"' not in response.text
 
 
 def test_mvp_question_subset_list_detail_and_filters():
