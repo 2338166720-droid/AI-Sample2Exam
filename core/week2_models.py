@@ -123,6 +123,9 @@ class GenerationConstraints(BaseModel):
     include_blind_test: bool = False
     include_fallback: bool = False
     seed: Optional[int] = None
+    # v5 主链路追溯字段（可选）
+    upload_id: Optional[str] = None
+    analysis_id: Optional[str] = None
 
     @model_validator(mode="after")
     def check_year_range(self):
@@ -145,6 +148,53 @@ class GenerationResult(BaseModel):
     created_at: str
     # P5 三级兜底来源：llm / cache / frozen；失败时为 None
     source: Optional[Literal["llm", "cache", "frozen"]] = None
+    # v5 主链路追溯字段（可选）
+    upload_id: Optional[str] = None
+    analysis_id: Optional[str] = None
+
+
+class KnowledgePointDistributionItem(BaseModel):
+    kp_id: str
+    kp_name: str
+    question_count: int
+    ratio: float
+
+
+class ExamAnalysisData(BaseModel):
+    """v5 样卷分析结果（POST analyze / GET analysis 共用）。"""
+
+    upload_id: str
+    analysis_id: str
+    status: Literal["completed", "failed"] = "completed"
+    question_count: int = 0
+    question_type_distribution: Dict[str, int] = Field(default_factory=dict)
+    knowledge_point_distribution: List[KnowledgePointDistributionItem] = Field(
+        default_factory=list
+    )
+    difficulty_distribution: Dict[str, int] = Field(default_factory=dict)
+    style_summary: str = ""
+    kp_candidates: List[KnowledgePointDistributionItem] = Field(default_factory=list)
+    subject: Optional[str] = None
+    created_at: Optional[str] = None
+
+
+class GenerationReviewRequest(BaseModel):
+    question_id: str
+    decision: str = Field(description="审核决定：approve 或 reject")
+    reason_code: Optional[str] = None
+    comment: Optional[str] = Field(default=None, max_length=2000)
+    reviewer: str = Field(default="teacher", max_length=80)
+
+
+class GenerationReviewRecord(BaseModel):
+    review_id: str
+    job_id: str
+    question_id: str
+    decision: Literal["approve", "reject"]
+    reason_code: Optional[str] = None
+    comment: Optional[str] = None
+    reviewer: str
+    created_at: str
 
 
 class ReviewCreateRequest(BaseModel):
@@ -240,6 +290,10 @@ class ComposeResult(BaseModel):
     constraint_report: List[ConstraintCheck]
     notes: List[str]
     created_at: str
+    # v5 追溯字段：口令批次组卷时回传
+    generation_job_id: Optional[str] = None
+    upload_id: Optional[str] = None
+    analysis_id: Optional[str] = None
 
 
 class ExportRequest(BaseModel):
@@ -344,6 +398,8 @@ class PersonalizedPracticeRequest(BaseModel):
     include_blind_test: bool = False
     include_fallback: bool = False
     seed: Optional[int] = None
+    # v5：只读取当前生成批次的 approved 题组卷
+    generation_job_id: Optional[str] = None
 
 
 class MetricsDashboardData(BaseModel):

@@ -45,6 +45,31 @@ class RuntimeStore:
                     created_at TEXT NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS exam_analyses (
+                    analysis_id TEXT PRIMARY KEY,
+                    upload_id TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    result_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_exam_analyses_upload
+                    ON exam_analyses(upload_id, created_at);
+
+                CREATE TABLE IF NOT EXISTS generation_review_records (
+                    review_id TEXT PRIMARY KEY,
+                    job_id TEXT NOT NULL,
+                    question_id TEXT NOT NULL,
+                    decision TEXT NOT NULL,
+                    reason_code TEXT,
+                    comment TEXT,
+                    reviewer TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_generation_review_job
+                    ON generation_review_records(job_id, question_id, created_at);
+
                 CREATE TABLE IF NOT EXISTS review_records (
                     review_id TEXT PRIMARY KEY,
                     question_id TEXT NOT NULL,
@@ -186,6 +211,80 @@ class RuntimeStore:
             )
         return upload_id
 
+    def get_upload(self, upload_id: str) -> dict[str, Any] | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM uploads WHERE upload_id = ?",
+                (upload_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def update_upload_status(self, upload_id: str, status: str) -> None:
+        with self._connect() as connection:
+            connection.execute(
+                "UPDATE uploads SET status = ? WHERE upload_id = ?",
+                (status, upload_id),
+            )
+
+    def save_exam_analysis(
+        self,
+        *,
+        analysis_id: str,
+        upload_id: str,
+        status: str,
+        result: dict[str, Any],
+    ) -> dict[str, Any]:
+        created_at = now_iso()
+        payload = {**result, "created_at": created_at}
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT OR REPLACE INTO exam_analyses(
+                    analysis_id, upload_id, status, result_json, created_at
+                ) VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    analysis_id,
+                    upload_id,
+                    status,
+                    json.dumps(payload, ensure_ascii=False),
+                    created_at,
+                ),
+            )
+        return payload
+
+    def get_latest_exam_analysis(self, upload_id: str) -> dict[str, Any] | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                """
+                SELECT result_json
+                FROM exam_analyses
+                WHERE upload_id = ?
+                ORDER BY created_at DESC, rowid DESC
+                LIMIT 1
+                """,
+                (upload_id,),
+            ).fetchone()
+        if not row:
+            return None
+        try:
+            return json.loads(row["result_json"])
+        except (TypeError, ValueError):
+            return None
+
+    def get_exam_analysis(self, analysis_id: str) -> dict[str, Any] | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT result_json FROM exam_analyses WHERE analysis_id = ?",
+                (analysis_id,),
+            ).fetchone()
+        if not row:
+            return None
+        try:
+            return json.loads(row["result_json"])
+        except (TypeError, ValueError):
+            return None
+
     def add_review(
         self,
         *,
@@ -317,6 +416,113 @@ class RuntimeStore:
             "request": json.loads(row["request_json"]),
             "result": json.loads(row["result_json"]),
             "created_at": row["created_at"],
+        }
+
+    def add_generation_review(
+        self,
+        *,
+        job_id: str,
+        question_id: str,
+        decision: str,
+        reason_code: str | None,
+        comment: str | None,
+        reviewer: str,
+    ) -> dict[str, Any]:
+        record = {
+            "review_id": f"greview-{uuid.uuid4().hex}",
+            "job_id": job_id,
+            "question_id": question_id,
+            "decision": decision,
+            "reason_code": reason_code,
+            "comment": comment,
+            "reviewer": reviewer,
+            "created_at": now_iso(),
+        }
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO generation_review_records(
+                    review_id, job_id, question_id, decision, reason_code,
+                    comment, reviewer, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    record["review_id"],
+                    record["job_id"],
+                    record["question_id"],
+                    record["decision"],
+                    record["reason_code"],
+                    record["comment"],
+                    record["reviewer"],
+                    record["created_at"],
+                ),
+            )
+        return record
+
+    def latest_generation_reviews(self, job_id: str) -> dict[str, dict[str, Any]]:
+        """返回当前批次每题最新一次审核记录。"""
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT review_id, job_id, question_id, decision, reason_code,
+                       comment, reviewer, created_at
+                FROM generation_review_records
+                WHERE job_id = ?
+                ORDER BY created_at DESC, rowid DESC
+                """,
+                (job_id,),
+            ).fetchall()
+        latest: dict[str, dict[str, Any]] = {}
+        for row in rows:
+            question_id = row["question_id"]
+            if question_id not in latest:
+                latest[question_id] = dict(row)
+        return latest
+
+    def generation_review_history(
+        self, job_id: str, question_id: str | None = None
+    ) -> list[dict[str, Any]]:
+        query = """
+            SELECT review_id, job_id, question_id, decision, reason_code,
+                   comment, reviewer, created_at
+            FROM generation_review_records
+            WHERE job_id = ?
+        """
+        params: list[Any] = [job_id]
+        if question_id:
+            query += " AND question_id = ?"
+            params.append(question_id)
+        query += " ORDER BY created_at DESC, rowid DESC"
+        with self._connect() as connection:
+            rows = connection.execute(query, params).fetchall()
+        return [dict(row) for row in rows]
+
+    def generation_review_summary(
+        self, job_id: str, question_ids: list[str]
+    ) -> dict[str, Any]:
+        latest = self.latest_generation_reviews(job_id)
+        approved = 0
+        rejected = 0
+        pending = 0
+        for question_id in question_ids:
+            record = latest.get(question_id)
+            if not record:
+                pending += 1
+            elif record["decision"] == "approve":
+                approved += 1
+            elif record["decision"] == "reject":
+                rejected += 1
+            else:
+                pending += 1
+        return {
+            "job_id": job_id,
+            "total": len(question_ids),
+            "approved": approved,
+            "rejected": rejected,
+            "pending": pending,
+            "approved_count": approved,
+            "rejected_count": rejected,
+            "pending_count": pending,
         }
 
     def reserve_export(

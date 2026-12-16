@@ -1084,3 +1084,342 @@ def test_compose_preview_allocates_mvp_subject_and_type_ratios():
         "hard": 0.2,
     }
     assert all(not item["is_placeholder"] for item in data["selected_items"])
+
+
+def _build_v5_sample_docx() -> bytes:
+    from docx import Document
+
+    document = Document()
+    document.add_paragraph("408 计算机学科专业基础模拟试卷")
+    document.add_paragraph("满分：100分 考试时间：120分钟")
+    rows = [
+        ("1. 关于滑动窗口协议的说法，正确的是（ ）。", "简单"),
+        ("2. 滑动窗口协议中发送窗口与接收窗口的关系分析，正确的是（ ）。", "中等"),
+        ("3. 滑动窗口协议流量控制机制，正确的是（ ）。", "困难"),
+        ("4. 以下关于滑动窗口协议的描述，正确的是（ ）。", "简单"),
+        ("5. 滑动窗口协议序号空间问题，正确的是（ ）。", "中等"),
+        ("6. 下列哪项属于排序算法比较的内容（ ）。", "简单"),
+        ("7. 关于排序算法比较的时间复杂度分析，正确的是（ ）。", "中等"),
+        ("8. 下列排序算法比较中稳定性描述，正确的是（ ）。", "困难"),
+        ("9. 排序算法比较的最坏情况分析，正确的是（ ）。", "中等"),
+        ("10. 排序算法比较的空间复杂度，正确的是（ ）。", "中等"),
+    ]
+    for stem, difficulty in rows:
+        document.add_paragraph(stem)
+        for label in "ABCD":
+            document.add_paragraph(f"{label}. 选项 {label}")
+        document.add_paragraph(f"难度：{difficulty}")
+    document.add_paragraph("参考答案与解析")
+    document.add_paragraph("1.A 2.B 3.C 4.D 5.A 6.B 7.C 8.D 9.A 10.B")
+    buffer = io.BytesIO()
+    document.save(buffer)
+    return buffer.getvalue()
+
+
+def _upload_and_analyze_v5_sample() -> tuple[str, str, dict]:
+    uploaded = client.post(
+        "/api/exams/upload",
+        data={"subject": "408 计算机学科专业基础"},
+        files={
+            "file": (
+                "v5_sample.docx",
+                _build_v5_sample_docx(),
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+        },
+    ).json()
+    assert uploaded["success"] is True
+    upload_id = uploaded["data"]["upload_id"]
+    analyzed = client.post(f"/api/exams/{upload_id}/analyze").json()
+    assert analyzed["success"] is True
+    return upload_id, analyzed["data"]["analysis_id"], analyzed["data"]
+
+
+def test_v5_analyze_persists_real_analysis_and_valid_kp_candidates():
+    from core.knowledge_points import KP_BY_ID
+
+    upload_id, analysis_id, analysis = _upload_and_analyze_v5_sample()
+    assert analysis_id.startswith("analysis-")
+    assert analysis["upload_id"] == upload_id
+    assert analysis["analysis_id"] == analysis_id
+    assert analysis["status"] == "completed"
+    assert analysis["question_count"] == 10
+    assert analysis["question_type_distribution"] == {"single_choice": 10}
+    assert sum(analysis["difficulty_distribution"].values()) == 10
+    assert set(analysis["difficulty_distribution"]) == {"easy", "medium", "hard"}
+    assert analysis["style_summary"]
+    assert analysis["kp_candidates"]
+    assert {row["kp_id"] for row in analysis["kp_candidates"]} == {
+        "KP-026",
+        "KP-087",
+    }
+    assert all(row["kp_id"] in KP_BY_ID for row in analysis["kp_candidates"])
+    assert sum(row["question_count"] for row in analysis["kp_candidates"]) == 10
+    assert all(row["ratio"] > 0 for row in analysis["kp_candidates"])
+
+    restored = client.get(f"/api/exams/{upload_id}/analysis").json()
+    assert restored["success"] is True
+    assert restored["data"]["analysis_id"] == analysis_id
+    assert restored["data"]["question_count"] == 10
+    assert restored["data"]["kp_candidates"] == analysis["kp_candidates"]
+
+    bad_upload = client.post(
+        "/api/exams/upload",
+        data={"subject": "数据结构"},
+        files={
+            "file": (
+                "broken.docx",
+                b"not-a-real-docx",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+        },
+    ).json()
+    bad_upload_id = bad_upload["data"]["upload_id"]
+    broken = client.post(f"/api/exams/{bad_upload_id}/analyze")
+    assert broken.status_code == 200
+    assert broken.json()["success"] is False
+    assert broken.json()["msg"]
+
+
+def test_v5_parse_agent_uses_text_content_instead_of_fixed_blueprint():
+    sample_text = (
+        "模拟试卷\n满分：80分\n"
+        "1. 关于二叉树遍历的描述，正确的是（ ）。\nA. 甲\nB. 乙\nC. 丙\nD. 丁\n难度：简单\n"
+        "2. TCP拥塞控制机制分析，正确的是（ ）。\nA. 甲\nB. 乙\nC. 丙\nD. 丁\n难度：困难\n"
+    )
+    parsed = client.post(
+        "/api/exam/parse",
+        json={"exam_text": sample_text, "subject": "408 计算机学科专业基础"},
+    ).json()
+    assert parsed["success"] is True
+    blueprint = parsed["data"]
+    assert blueprint["total_score"] == 80
+    assert blueprint["total_question_count"] == 2
+    assert set(blueprint["knowledge_scope"]) == {"二叉树遍历", "TCP拥塞控制"}
+    assert blueprint["difficulty_distribution"]["easy"] > 0
+    assert blueprint["difficulty_distribution"]["hard"] > 0
+
+
+def test_v5_generation_review_compose_export_full_flow():
+    upload_id, analysis_id, analysis = _upload_and_analyze_v5_sample()
+    kps = [row["kp_id"] for row in analysis["kp_candidates"]]
+    generated = client.post(
+        "/api/generation/request",
+        json={
+            "subject": None,
+            "question_types": ["单选题"],
+            "knowledge_points": kps,
+            "difficulty": None,
+            "misconception_tag_ids": [],
+            "year_from": 2009,
+            "year_to": 2025,
+            "count": 10,
+            "include_blind_test": False,
+            "include_fallback": False,
+            "seed": 2026,
+            "upload_id": upload_id,
+            "analysis_id": analysis_id,
+        },
+    ).json()
+    assert generated["success"] is True
+    data = generated["data"]
+    assert data["job_id"].startswith("generation-")
+    assert data["selected_count"] == 10
+    assert data["upload_id"] == upload_id
+    assert data["analysis_id"] == analysis_id
+    assert all(item["question_type"] == "单选题" for item in data["items"])
+    assert all(item["is_placeholder"] is False for item in data["items"])
+    assert all(item["review_status"] == "pending" for item in data["items"])
+    job_id = data["job_id"]
+    question_ids = data["question_ids"]
+
+    initial_job = client.get(f"/api/generation/{job_id}").json()["data"]
+    assert initial_job["review_summary"]["pending"] == 10
+    assert initial_job["review_summary"]["approved"] == 0
+    assert initial_job["upload_id"] == upload_id
+    assert initial_job["analysis_id"] == analysis_id
+
+    # 归属校验、拒绝原因校验、decision 枚举校验
+    rejected_other = client.post(
+        f"/api/generation/{job_id}/review",
+        json={"question_id": "not-in-batch", "decision": "approve"},
+    ).json()
+    assert rejected_other["success"] is False
+    rejected_no_reason = client.post(
+        f"/api/generation/{job_id}/review",
+        json={"question_id": question_ids[-1], "decision": "reject", "reviewer": "tester"},
+    ).json()
+    assert rejected_no_reason["success"] is False
+    invalid_decision = client.post(
+        f"/api/generation/{job_id}/review",
+        json={"question_id": question_ids[-1], "decision": "return"},
+    ).json()
+    assert invalid_decision["success"] is False
+
+    approved_ids = question_ids[:6]
+    rejected_ids = question_ids[6:]
+    for question_id in approved_ids:
+        response = client.post(
+            f"/api/generation/{job_id}/review",
+            json={
+                "question_id": question_id,
+                "decision": "approve",
+                "comment": "题目清晰，答案正确。",
+                "reviewer": "陈星洁",
+            },
+        ).json()
+        assert response["success"] is True
+        assert response["data"]["review_status"] == "approved"
+    for question_id in rejected_ids:
+        response = client.post(
+            f"/api/generation/{job_id}/review",
+            json={
+                "question_id": question_id,
+                "decision": "reject",
+                "reason_code": "stem_unclear",
+                "comment": "题干表述不清",
+                "reviewer": "陈星洁",
+            },
+        ).json()
+        assert response["success"] is True
+        assert response["data"]["review_status"] == "rejected"
+
+    reviewed_job = client.get(f"/api/generation/{job_id}").json()["data"]
+    assert reviewed_job["review_summary"]["approved"] == 6
+    assert reviewed_job["review_summary"]["rejected"] == 4
+    assert reviewed_job["review_summary"]["pending"] == 0
+    statuses = {item["question_id"]: item["review_status"] for item in reviewed_job["items"]}
+    assert all(statuses[qid] == "approved" for qid in approved_ids)
+    assert all(statuses[qid] == "rejected" for qid in rejected_ids)
+
+    # 同一题重复审核以最新一次为准
+    changed = client.post(
+        f"/api/generation/{job_id}/review",
+        json={"question_id": rejected_ids[0], "decision": "approve", "reviewer": "tester"},
+    ).json()
+    assert changed["success"] is True
+    assert client.get(f"/api/generation/{job_id}").json()["data"]["review_summary"][
+        "approved"
+    ] == 7
+    restored_reject = client.post(
+        f"/api/generation/{job_id}/review",
+        json={
+            "question_id": rejected_ids[0],
+            "decision": "reject",
+            "comment": "复核后仍拒绝",
+            "reviewer": "tester",
+        },
+    ).json()
+    assert restored_reject["success"] is True
+    assert client.get(f"/api/generation/{job_id}").json()["data"]["review_summary"][
+        "approved"
+    ] == 6
+
+    # 个性化组卷只读取当前批次 approved 题（即使调用方传 only_approved=false）
+    paper_response = client.post(
+        "/api/papers/personalized-preview",
+        json={
+            "paper_title": "v5 当前批次 approved 卷",
+            "question_count": 10,
+            "total_score": 20,
+            "time_limit": 30,
+            "weak_knowledge_weights": {kp_id: 0.5 for kp_id in kps},
+            "only_approved": False,
+            "seed": 2026,
+            "generation_job_id": job_id,
+        },
+    ).json()
+    assert paper_response["success"] is True
+    paper = paper_response["data"]
+    assert paper["generation_job_id"] == job_id
+    assert paper["upload_id"] == upload_id
+    assert paper["analysis_id"] == analysis_id
+    selected_ids = [item["question_id"] for item in paper["selected_items"]]
+    assert len(selected_ids) == 6
+    assert set(selected_ids) == set(approved_ids)
+    assert not (set(selected_ids) & set(rejected_ids))
+    assert all(not item["is_placeholder"] for item in paper["selected_items"])
+    paper_id = paper["paper_id"]
+    stored_paper = client.get(f"/api/papers/{paper_id}").json()
+    assert stored_paper["success"] is True
+
+    # 导出内容与预览顺序/题目/答案一致
+    exported_response = client.get(
+        f"/api/papers/{paper_id}/export",
+        params={"format": "json", "include_answers": "true"},
+    )
+    assert exported_response.status_code == 200
+    exported = json.loads(exported_response.content.decode("utf-8"))
+    assert [row["question_id"] for row in exported["questions"]] == selected_ids
+    assert len(exported["answers"]) == len(selected_ids) == 6
+    assert all(row["explanation"] for row in exported["answers"])
+    assert not (set(row["question_id"] for row in exported["questions"]) & set(rejected_ids))
+    assert all(not row.get("is_placeholder") for row in exported["questions"])
+
+
+def test_v5_personalized_compose_filters_placeholder_candidates():
+    from app.main import _generation_item_to_record
+    from app.question_bank import question_bank
+    from core.week2_models import ComposeParameters
+
+    item = client.post(
+        "/api/generation/request",
+        json={
+            "question_types": ["单选题"],
+            "knowledge_points": ["KP-026"],
+            "count": 1,
+            "seed": 1,
+        },
+    ).json()["data"]["items"][0]
+    placeholder = dict(item)
+    placeholder["question_id"] = "GEN-PLACEHOLDER-V5"
+    placeholder["is_placeholder"] = True
+    approved = dict(item)
+    approved["question_id"] = "GEN-APPROVED-V5"
+    approved["is_placeholder"] = False
+    records = [
+        _generation_item_to_record(placeholder, 1),
+        _generation_item_to_record(approved, 2),
+    ]
+    result = question_bank.compose(
+        ComposeParameters(
+            question_count=2,
+            total_score=10,
+            question_type_ratios={"单选题": 1.0},
+            only_approved=True,
+        ),
+        {"GEN-PLACEHOLDER-V5": "approve", "GEN-APPROVED-V5": "approve"},
+        candidate_records=records,
+    )
+    assert [row.question_id for row in result.selected_items] == ["GEN-APPROVED-V5"]
+
+
+def test_v5_compose_preview_export_matches_preview_order():
+    response = client.post(
+        "/api/paper/compose-preview",
+        json={
+            "paper_title": "v5 一致性测试卷",
+            "total_score": 20,
+            "question_count": 10,
+            "subject_ratios": {
+                "数据结构": 0.25,
+                "计算机组成原理": 0.25,
+                "操作系统": 0.25,
+                "计算机网络": 0.25,
+            },
+            "question_type_ratios": {"单选题": 1.0},
+            "difficulty_distribution": {"easy": 0.3, "medium": 0.5, "hard": 0.2},
+            "score_per_type": {"单选题": 2},
+            "seed": 2026,
+        },
+    ).json()
+    assert response["success"] is True
+    preview_ids = [item["question_id"] for item in response["data"]["selected_items"]]
+    paper_id = response["data"]["paper_id"]
+    exported = client.get(
+        f"/api/papers/{paper_id}/export",
+        params={"format": "json", "include_answers": "true"},
+    )
+    payload = json.loads(exported.content.decode("utf-8"))
+    assert [row["question_id"] for row in payload["questions"]] == preview_ids
+    assert len(payload["answers"]) == len(preview_ids)

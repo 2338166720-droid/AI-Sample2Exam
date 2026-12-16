@@ -558,6 +558,10 @@ class FrozenQuestionBank:
         from core.week2_models import GenerationConstraints
         from app.rag_service import rag_search
 
+        requested_types = {
+            self._normalize_type_filter(item) or str(item)
+            for item in (constraints.question_types or ["单选题"])
+        }
         rows = [
             record
             for record in self.records
@@ -573,7 +577,7 @@ class FrozenQuestionBank:
                 include_fallback=constraints.include_fallback,
             )
             and not record.get("is_placeholder")
-            and self._question_type(record) in constraints.question_types
+            and self._question_type(record) in requested_types
             and (
                 not constraints.knowledge_points
                 or bool(set(record.get("knowledge_point_ids") or []) & set(constraints.knowledge_points))
@@ -644,26 +648,45 @@ class FrozenQuestionBank:
             result[key] += 1
         return {key: value for key, value in result.items() if value > 0}
 
-    def compose(self, params: ComposeParameters, decisions: dict[str, str]) -> ComposeResult:
+    def compose(
+        self,
+        params: ComposeParameters,
+        decisions: dict[str, str],
+        *,
+        candidate_records: list[dict[str, Any]] | None = None,
+    ) -> ComposeResult:
         approved_ids = {
             question_id
             for question_id, decision in decisions.items()
             if decision == "approve"
         }
         explicit_pool_ids = set(params.question_pool_ids)
-        candidates = [
-            row
-            for row in self.records
-            if params.year_from <= row["year"] <= params.year_to
-            and (params.include_blind_test or row["year"] != 2026)
-            and (
-                params.include_fallback
-                or row.get("source_type") != "kg_rag_deterministic_fallback"
-            )
-            and not row.get("is_placeholder")
-            and (not params.only_approved or row["id"] in approved_ids)
-            and (not explicit_pool_ids or row["id"] in explicit_pool_ids)
-        ]
+        if candidate_records is not None:
+            # v5 当前生成批次：仅使用调用方传入的批次候选题，过滤占位题与未通过题。
+            candidates = [
+                row
+                for row in candidate_records
+                if not row.get("is_placeholder")
+                and (
+                    not params.only_approved
+                    or row["id"] in approved_ids
+                )
+                and (not explicit_pool_ids or row["id"] in explicit_pool_ids)
+            ]
+        else:
+            candidates = [
+                row
+                for row in self.records
+                if params.year_from <= row["year"] <= params.year_to
+                and (params.include_blind_test or row["year"] != 2026)
+                and (
+                    params.include_fallback
+                    or row.get("source_type") != "kg_rag_deterministic_fallback"
+                )
+                and not row.get("is_placeholder")
+                and (not params.only_approved or row["id"] in approved_ids)
+                and (not explicit_pool_ids or row["id"] in explicit_pool_ids)
+            ]
         candidate_types = {row["id"]: self._question_type(row) for row in candidates}
         subject_counts = self.allocate_counts(
             params.question_count,
@@ -864,9 +887,13 @@ class FrozenQuestionBank:
             coverage_rate=round(coverage_rate, 4),
             personalization_weights=params.personalization_weights,
             pool_restriction=(
-                "approved_only"
-                if params.only_approved
-                else ("explicit_question_pool" if params.question_pool_ids else None)
+                "generation_job_approved"
+                if candidate_records is not None
+                else (
+                    "approved_only"
+                    if params.only_approved
+                    else ("explicit_question_pool" if params.question_pool_ids else None)
+                )
             ),
             constraint_report=checks,
             notes=[
@@ -878,6 +905,11 @@ class FrozenQuestionBank:
                     f"已应用个性化权重：{params.personalization_weights}"
                     if params.personalization_weights
                     else "未设置个性化知识点权重。"
+                ),
+                *(
+                    ["仅使用当前生成批次 approved 题目组卷，已过滤 rejected 与占位题。"]
+                    if candidate_records is not None
+                    else []
                 ),
             ],
             created_at=utc_now(),
