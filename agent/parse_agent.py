@@ -30,6 +30,15 @@ _DIFFICULTY_MARKER_RE = re.compile(
 _ANSWER_SECTION_RE = re.compile(
     r"(?m)^[ \t]*(?:参考答案|答案与解析|答案及解析|参考答案与解析|参考答案及解析)"
 )
+_SECTION_SINGLE_RE = re.compile(
+    r"(?m)^[ \t]*[一二I1][ \t]*[、.．][ \t]*(?:单项选择题|单选题)"
+)
+_SECTION_COMPREHENSIVE_RE = re.compile(
+    r"(?m)^[ \t]*[二三II23][ \t]*[、.．][ \t]*(?:综合应用题|综合题|简答题)"
+)
+_QUESTION_RANGE_RE = re.compile(
+    r"第[ \t]*(\d{1,3})[ \t]*[〜~～\-—至][ \t]*(\d{1,3})[ \t]*小题"
+)
 _DEFAULT_KP_BY_SUBJECT = {
     "数据结构": "时间复杂度分析",
     "计算机组成原理": "计算机系统层次结构",
@@ -170,6 +179,87 @@ class ParseAgent(BaseAgent):
         return blocks
 
     @staticmethod
+    def _extract_section_blocks(body: str) -> list[tuple[str | None, str]]:
+        """按样卷分区抽题；返回 (固定题型, 题干块)。"""
+        section_matches: list[tuple[int, int, str]] = []
+        for match in _SECTION_SINGLE_RE.finditer(body):
+            section_matches.append((match.start(), match.end(), "single_choice"))
+        for match in _SECTION_COMPREHENSIVE_RE.finditer(body):
+            section_matches.append((match.start(), match.end(), "short_answer"))
+        if not section_matches:
+            return [(None, block) for block in ParseAgent._dedupe_blocks(body)]
+
+        section_matches.sort()
+        results: list[tuple[str | None, str]] = []
+        expected_number = 1
+        for index, (_, section_end, section_type) in enumerate(section_matches):
+            section_body = (
+                body[section_end : section_matches[index + 1][0]]
+                if index + 1 < len(section_matches)
+                else body[section_end:]
+            )
+            range_match = _QUESTION_RANGE_RE.search(section_body)
+            section_range = (
+                (int(range_match.group(1)), int(range_match.group(2)))
+                if range_match
+                else None
+            )
+            matches = list(_QUESTION_START_RE.finditer(section_body))
+            accepted_numbers: set[int] = set()
+            for position, match in enumerate(matches):
+                number_text = next(
+                    group for group in match.groups() if group is not None
+                )
+                number = int(number_text)
+                if section_range:
+                    if not (
+                        section_range[0] <= number <= section_range[1]
+                        and number not in accepted_numbers
+                    ):
+                        continue
+                elif number != expected_number:
+                    continue
+                end = (
+                    matches[position + 1].start()
+                    if position + 1 < len(matches)
+                    else len(section_body)
+                )
+                block = section_body[match.end() : end].strip()
+                if block:
+                    results.append((section_type, block))
+                    accepted_numbers.add(number)
+                    if not section_range:
+                        expected_number += 1
+        return results
+
+    @staticmethod
+    def _section_question_counts(body: str) -> Counter[str]:
+        """优先使用分区标题中的题号范围统计题量。"""
+        section_matches: list[tuple[int, int, str]] = []
+        for match in _SECTION_SINGLE_RE.finditer(body):
+            section_matches.append((match.start(), match.end(), "single_choice"))
+        for match in _SECTION_COMPREHENSIVE_RE.finditer(body):
+            section_matches.append((match.start(), match.end(), "short_answer"))
+        if not section_matches:
+            return Counter()
+        section_matches.sort()
+        counts: Counter[str] = Counter()
+        for index, (_, section_end, section_type) in enumerate(section_matches):
+            section_body = (
+                body[section_end : section_matches[index + 1][0]]
+                if index + 1 < len(section_matches)
+                else body[section_end:]
+            )
+            range_match = _QUESTION_RANGE_RE.search(section_body)
+            if range_match:
+                counts[section_type] += int(range_match.group(2)) - int(
+                    range_match.group(1)
+                ) + 1
+            else:
+                counts[section_type] += len(ParseAgent._dedupe_blocks(section_body))
+        return counts
+
+    @staticmethod
     def _detect_type(block: str) -> str:
         option_labels = {match.group(1) for match in _OPTION_RE.finditer(block)}
         if "多项选择" in block or "多选" in block:
@@ -301,7 +391,8 @@ class ParseAgent(BaseAgent):
             f"[{self.agent_name}] 接收样例卷：学科={subject}，文本长度={len(text)}"
         )
         body = self._main_body(text)
-        blocks = self._dedupe_blocks(body)
+        section_blocks = self._extract_section_blocks(body)
+        blocks = [block for _, block in section_blocks]
         if not blocks:
             # 没有标准题号时，尝试按问号行估算题量；仍无法识别则按 10 题兜底，
             # 但题型/难度/知识点分布仍从文本特征推断，不返回旧版固定模拟值。
@@ -310,32 +401,36 @@ class ParseAgent(BaseAgent):
             ]
             blocks = question_lines[:20] if question_lines else []
         if blocks:
-            question_count = len(blocks)
             type_counter: Counter[str] = Counter()
             difficulty_counter: Counter[str] = Counter()
             kp_counter: Counter[tuple[str, str]] = Counter()
-            unmatched = 0
-            for block in blocks:
-                type_counter[self._detect_type(block)] += 1
+            section_counts = self._section_question_counts(body)
+            block_type_counts: Counter[str] = Counter()
+            kp_counters_by_type: dict[str, Counter[tuple[str, str]]] = {}
+            for section_type, block in section_blocks:
+                question_type = section_type or self._detect_type(block)
+                block_type_counts[question_type] += 1
                 difficulty_counter[self._detect_difficulty(block)] += 1
                 matched_kp = self._match_kp(block)
                 if matched_kp:
                     kp_counter[matched_kp] += 1
-                else:
-                    unmatched += 1
-            if unmatched:
-                global_counts = self._global_kp_counts(body)
-                if global_counts:
-                    # 文本仅在卷首/卷尾标注知识点范围时，用全局命中仍可得到真实候选。
-                    primary_kp, primary_count = global_counts.most_common(1)[0]
-                    kp_counter[primary_kp] += unmatched
-                else:
-                    kp_counter[self._default_kp(subject)] += unmatched
+                    kp_counters_by_type.setdefault(question_type, Counter())[
+                        matched_kp
+                    ] += 1
+            if section_counts:
+                type_counter = section_counts
+            else:
+                type_counter = block_type_counts
+            question_count = sum(type_counter.values())
         else:
             question_count = 10
             type_counter = Counter({"single_choice": question_count})
             difficulty_counter = Counter({"easy": 3, "medium": 5, "hard": 2})
             kp_counter = Counter({self._default_kp(subject): question_count})
+            section_counts = type_counter
+            kp_counters_by_type = {
+                question_type: kp_counter for question_type in type_counter
+            }
 
         kp_rows = sorted(
             (
@@ -360,6 +455,54 @@ class ParseAgent(BaseAgent):
                     "ratio": 1.0,
                 }
             ]
+        knowledge_point_rows_by_type: dict[str, list[dict[str, Any]]] = {}
+        for question_type, section_total in section_counts.items():
+            counter = kp_counters_by_type.get(question_type, Counter())
+            rows = [
+                {
+                    "kp_id": kp_id,
+                    "kp_name": kp_name,
+                    "question_count": count,
+                    "ratio": round(count / section_total, 4)
+                    if section_total
+                    else 0.0,
+                }
+                for (kp_id, kp_name), count in counter.items()
+                if kp_id in KP_BY_ID
+            ]
+            rows.sort(key=lambda row: (-row["question_count"], row["kp_id"]))
+            row_total = sum(int(row["question_count"]) for row in rows)
+            if rows and row_total < section_total:
+                default_id, default_name = self._default_kp(subject)
+                for row in rows:
+                    if row["kp_id"] == default_id:
+                        row["question_count"] += section_total - row_total
+                        row["ratio"] = round(
+                            row["question_count"] / section_total, 4
+                        )
+                        break
+                else:
+                    rows.append(
+                        {
+                            "kp_id": default_id,
+                            "kp_name": default_name,
+                            "question_count": section_total - row_total,
+                            "ratio": round(
+                                (section_total - row_total) / section_total, 4
+                            ),
+                        }
+                    )
+            if not rows:
+                default_id, default_name = self._default_kp(subject)
+                rows = [
+                    {
+                        "kp_id": default_id,
+                        "kp_name": default_name,
+                        "question_count": section_total,
+                        "ratio": 1.0,
+                    }
+                ]
+            knowledge_point_rows_by_type[question_type] = rows
         difficulty_distribution = {
             level: int(difficulty_counter.get(level, 0))
             for level in ("easy", "medium", "hard")
@@ -370,7 +513,12 @@ class ParseAgent(BaseAgent):
             key=lambda level: difficulty_distribution.get(level, 0),
         )
         style_summary = (
-            f"该样卷共 {question_count} 题，题型以{_TYPE_LABELS.get(top_type, top_type)}为主，"
+            f"该样卷共 {question_count} 题，"
+            + "、".join(
+                f"{_TYPE_LABELS.get(question_type, question_type)} {count} 题"
+                for question_type, count in type_counter.most_common()
+            )
+            + "，"
             f"难度以{_DIFFICULTY_LABELS.get(top_difficulty, top_difficulty)}为主，"
             f"覆盖 {len(kp_rows)} 个知识点"
             + (
@@ -384,9 +532,11 @@ class ParseAgent(BaseAgent):
             "question_count": question_count,
             "question_type_distribution": dict(type_counter),
             "knowledge_point_distribution": kp_rows,
+            "knowledge_point_distribution_by_type": knowledge_point_rows_by_type,
             "difficulty_distribution": difficulty_distribution,
             "style_summary": style_summary,
             "kp_candidates": [dict(row) for row in kp_rows],
+            "kp_candidates_by_type": knowledge_point_rows_by_type,
         }
 
     def blueprint_from_analysis(

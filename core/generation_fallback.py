@@ -965,12 +965,6 @@ class GenerationFallback:
         requested_types = {
             _question_type_cn(item) for item in (req.question_types or ["单选题"])
         }
-        if "综合应用题" in requested_types:
-            if len(requested_types) > 1:
-                return [], "当前 MVP 的综合题与单选题不能混合生成，请分开提交"
-            llm_one = self._llm_comprehensive_one
-        else:
-            llm_one = self._llm_one
         if "综合应用题" not in requested_types and "单选题" not in requested_types:
             return [], "当前请求题型不包含单选题，跳过 LLM 实时单选题生成"
         if req.misconception_tag_ids and "综合应用题" not in requested_types:
@@ -983,20 +977,44 @@ class GenerationFallback:
                 "index": index,
                 "kp": kp_entries[index % len(kp_entries)],
                 "difficulty": req.difficulty or "medium",
+                "question_type": "short_answer"
+                if requested_types == {"综合应用题"}
+                else "single_choice",
             }
             for index in range(req.count)
         ]
+        if len(requested_types) > 1:
+            ordered_types = [
+                "short_answer"
+                if _question_type_cn(item) == "综合应用题"
+                else "single_choice"
+                for item in (req.question_types or [])
+            ]
+            for index, slot in enumerate(slots):
+                slot["question_type"] = ordered_types[
+                    index % len(ordered_types)
+                ]
+
+        def _dispatch_one(slot: dict[str, Any]) -> tuple[
+            Optional[QuestionDetail],
+            dict[str, Any],
+            Optional[dict[str, Any]],
+        ]:
+            if slot.get("question_type") == "short_answer":
+                return self._llm_comprehensive_one(slot, req, job_id)
+            return self._llm_one(slot, req, job_id)
+
         results: list[
             tuple[Optional[QuestionDetail], dict[str, Any], Optional[dict[str, Any]]]
         ] = []
         if len(slots) == 1:
-            results.append(llm_one(slots[0], req, job_id))
+            results.append(_dispatch_one(slots[0]))
         else:
             with ThreadPoolExecutor(
                 max_workers=min(self.max_workers, len(slots))
             ) as executor:
                 future_map = {
-                    executor.submit(llm_one, slot, req, job_id): slot
+                    executor.submit(_dispatch_one, slot): slot
                     for slot in slots
                 }
                 for future in as_completed(future_map):

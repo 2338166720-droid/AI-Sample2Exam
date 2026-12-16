@@ -807,6 +807,9 @@ function renderAnalysisData(data) {
   const kpDistribution = Array.isArray(data.knowledge_point_distribution)
     ? data.knowledge_point_distribution
     : [];
+  const kpByType = data.knowledge_point_distribution_by_type || {};
+  const singleKpRows = Array.isArray(kpByType.single_choice) ? kpByType.single_choice : [];
+  const comprehensiveKpRows = Array.isArray(kpByType.short_answer) ? kpByType.short_answer : [];
   $("#analysis-result").innerHTML = `
     <div class="stack">
       <div class="empty-state">${escapeHtml(data.style_summary || "暂无风格摘要")}</div>
@@ -822,12 +825,20 @@ function renderAnalysisData(data) {
         hard: "困难"
       })}
       <h3>知识点分布</h3>
-      ${kpDistribution.map(item => `
+      <h4>选择题知识点</h4>
+      ${singleKpRows.map(item => `
         <div class="health-row">
           <span>${escapeHtml(item.kp_id)} ${escapeHtml(item.kp_name)}</span>
           <strong>${item.question_count ?? 0} 题 · ${Math.round((item.ratio || 0) * 100)}%</strong>
         </div>
-      `).join("") || `<div class="empty-state">暂无知识点分布</div>`}
+      `).join("") || `<div class="empty-state">暂无选择题知识点分布</div>`}
+      <h4>综合题知识点</h4>
+      ${comprehensiveKpRows.map(item => `
+        <div class="health-row">
+          <span>${escapeHtml(item.kp_id)} ${escapeHtml(item.kp_name)}</span>
+          <strong>${item.question_count ?? 0} 题 · ${Math.round((item.ratio || 0) * 100)}%</strong>
+        </div>
+      `).join("") || `<div class="empty-state">暂无综合题知识点分布</div>`}
       <h3>选择薄弱知识点</h3>
       <div class="stack">
         ${candidates.map(item => `

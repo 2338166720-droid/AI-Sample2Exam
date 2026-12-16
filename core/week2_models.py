@@ -173,9 +173,15 @@ class ExamAnalysisData(BaseModel):
     knowledge_point_distribution: List[KnowledgePointDistributionItem] = Field(
         default_factory=list
     )
+    knowledge_point_distribution_by_type: Dict[
+        str, List[KnowledgePointDistributionItem]
+    ] = Field(default_factory=dict)
     difficulty_distribution: Dict[str, int] = Field(default_factory=dict)
     style_summary: str = ""
     kp_candidates: List[KnowledgePointDistributionItem] = Field(default_factory=list)
+    kp_candidates_by_type: Dict[str, List[KnowledgePointDistributionItem]] = Field(
+        default_factory=dict
+    )
     subject: Optional[str] = None
     created_at: Optional[str] = None
 
