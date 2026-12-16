@@ -6,6 +6,8 @@ const EMPTY_FLOW = {
   upload_id: "",
   analysis_id: "",
   selected_kp_ids: [],
+  selected_single_kp_ids: [],
+  selected_comprehensive_kp_ids: [],
   job_id: "",
   paper_id: ""
 };
@@ -18,6 +20,12 @@ function loadPersistedFlow() {
       analysis_id: String(parsed.analysis_id || ""),
       selected_kp_ids: Array.isArray(parsed.selected_kp_ids)
         ? parsed.selected_kp_ids.filter(Boolean)
+        : [],
+      selected_single_kp_ids: Array.isArray(parsed.selected_single_kp_ids)
+        ? parsed.selected_single_kp_ids.filter(Boolean)
+        : [],
+      selected_comprehensive_kp_ids: Array.isArray(parsed.selected_comprehensive_kp_ids)
+        ? parsed.selected_comprehensive_kp_ids.filter(Boolean)
         : [],
       job_id: String(parsed.job_id || ""),
       paper_id: String(parsed.paper_id || "")
@@ -91,12 +99,20 @@ function generationSourceLabel(source) {
 }
 
 function saveFlow(patch = {}) {
+  const nextSingle = Array.isArray(patch.selected_single_kp_ids)
+    ? patch.selected_single_kp_ids.filter(Boolean)
+    : state.flow.selected_single_kp_ids || [];
+  const nextComprehensive = Array.isArray(patch.selected_comprehensive_kp_ids)
+    ? patch.selected_comprehensive_kp_ids.filter(Boolean)
+    : state.flow.selected_comprehensive_kp_ids || [];
   state.flow = {
     ...state.flow,
     ...patch,
+    selected_single_kp_ids: nextSingle,
+    selected_comprehensive_kp_ids: nextComprehensive,
     selected_kp_ids: Array.isArray(patch.selected_kp_ids)
       ? patch.selected_kp_ids.filter(Boolean)
-      : state.flow.selected_kp_ids
+      : [...new Set([...nextSingle, ...nextComprehensive])]
   };
   localStorage.setItem(FLOW_STORAGE_KEY, JSON.stringify(state.flow));
   renderFlowStatus();
@@ -116,7 +132,12 @@ function renderFlowStatus() {
 }
 
 function resetFlowState() {
-  state.flow = { ...EMPTY_FLOW, selected_kp_ids: [] };
+  state.flow = {
+    ...EMPTY_FLOW,
+    selected_kp_ids: [],
+    selected_single_kp_ids: [],
+    selected_comprehensive_kp_ids: []
+  };
   state.analysis = null;
   state.currentBatch = null;
   localStorage.removeItem(FLOW_STORAGE_KEY);
@@ -743,6 +764,8 @@ $("#upload-form").addEventListener("submit", async event => {
       upload_id: data.upload_id || "",
       analysis_id: "",
       selected_kp_ids: [],
+      selected_single_kp_ids: [],
+      selected_comprehensive_kp_ids: [],
       job_id: "",
       paper_id: ""
     });
@@ -778,22 +801,45 @@ function renderDistributionBlock(title, values, labels = {}) {
 }
 
 function updateAnalysisSelection() {
-  const selected = $$("#analysis-result [data-kp-candidate]:checked").map(input => input.value);
+  const selectedSingle = $$("#analysis-result [data-single-kp-candidate]:checked").map(input => input.value);
+  const selectedComprehensive = $$("#analysis-result [data-comprehensive-kp-candidate]:checked").map(input => input.value);
   saveFlow({
-    selected_kp_ids: selected,
+    selected_single_kp_ids: selectedSingle,
+    selected_comprehensive_kp_ids: selectedComprehensive,
+    selected_kp_ids: [...new Set([...selectedSingle, ...selectedComprehensive])],
     job_id: "",
     paper_id: ""
   });
-  $("#analysis-to-generate").disabled = selected.length === 0 || !state.flow.analysis_id;
+  $("#analysis-to-generate").disabled =
+    (selectedSingle.length === 0 && selectedComprehensive.length === 0) ||
+    !state.flow.analysis_id;
 }
 
 function renderAnalysisData(data) {
   state.analysis = data;
-  const candidates = Array.isArray(data.kp_candidates) ? data.kp_candidates : [];
-  const selected = new Set(state.flow.selected_kp_ids || []);
-  const validSelected = candidates.filter(item => selected.has(item.kp_id)).map(item => item.kp_id);
-  if (validSelected.length !== (state.flow.selected_kp_ids || []).length) {
-    saveFlow({ selected_kp_ids: validSelected, job_id: "", paper_id: "" });
+  const candidatesByType = data.kp_candidates_by_type || {};
+  const fallbackCandidates = Array.isArray(data.kp_candidates) ? data.kp_candidates : [];
+  const singleCandidates = Array.isArray(candidatesByType.single_choice)
+    ? candidatesByType.single_choice
+    : fallbackCandidates;
+  const comprehensiveCandidates = Array.isArray(candidatesByType.short_answer)
+    ? candidatesByType.short_answer
+    : [];
+  const selectedSingle = new Set(state.flow.selected_single_kp_ids || []);
+  const selectedComprehensive = new Set(state.flow.selected_comprehensive_kp_ids || []);
+  const validSingle = singleCandidates.filter(item => selectedSingle.has(item.kp_id)).map(item => item.kp_id);
+  const validComprehensive = comprehensiveCandidates.filter(item => selectedComprehensive.has(item.kp_id)).map(item => item.kp_id);
+  if (
+    validSingle.length !== (state.flow.selected_single_kp_ids || []).length ||
+    validComprehensive.length !== (state.flow.selected_comprehensive_kp_ids || []).length
+  ) {
+    saveFlow({
+      selected_single_kp_ids: validSingle,
+      selected_comprehensive_kp_ids: validComprehensive,
+      selected_kp_ids: [...new Set([...validSingle, ...validComprehensive])],
+      job_id: "",
+      paper_id: ""
+    });
   }
   $("#analysis-upload-state").className = "pill success";
   $("#analysis-upload-state").textContent = "上传有效";
@@ -839,18 +885,29 @@ function renderAnalysisData(data) {
           <strong>${item.question_count ?? 0} 题 · ${Math.round((item.ratio || 0) * 100)}%</strong>
         </div>
       `).join("") || `<div class="empty-state">暂无综合题知识点分布</div>`}
-      <h3>选择薄弱知识点</h3>
+      <h3>选择题薄弱知识点</h3>
       <div class="stack">
-        ${candidates.map(item => `
+        ${singleCandidates.map(item => `
           <label class="check-row">
-            <input type="checkbox" data-kp-candidate value="${escapeHtml(item.kp_id)}" ${selected.has(item.kp_id) ? "checked" : ""}>
+            <input type="checkbox" data-single-kp-candidate value="${escapeHtml(item.kp_id)}" ${validSingle.includes(item.kp_id) ? "checked" : ""}>
             <span>${escapeHtml(item.kp_id)} ${escapeHtml(item.kp_name)} · ${item.question_count ?? 0} 题</span>
           </label>
-        `).join("") || `<div class="empty-state">没有可选择的知识点</div>`}
+        `).join("") || `<div class="empty-state">暂无可选选择题知识点</div>`}
+      </div>
+      <h3>综合题薄弱知识点</h3>
+      <div class="stack">
+        ${comprehensiveCandidates.map(item => `
+          <label class="check-row">
+            <input type="checkbox" data-comprehensive-kp-candidate value="${escapeHtml(item.kp_id)}" ${validComprehensive.includes(item.kp_id) ? "checked" : ""}>
+            <span>${escapeHtml(item.kp_id)} ${escapeHtml(item.kp_name)} · ${item.question_count ?? 0} 题</span>
+          </label>
+        `).join("") || `<div class="empty-state">暂无可选综合题知识点</div>`}
       </div>
     </div>
   `;
-  $("#analysis-to-generate").disabled = validSelected.length === 0;
+  $("#analysis-to-generate").disabled =
+    (validSingle.length === 0 && validComprehensive.length === 0) ||
+    !state.flow.analysis_id;
 }
 
 function renderAnalysisIdle(message = "") {
@@ -908,12 +965,14 @@ $("#run-analysis").addEventListener("click", async () => {
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ force: false })
+        body: JSON.stringify({ force: true })
       }
     );
     saveFlow({
       analysis_id: payload.data.analysis_id || "",
       selected_kp_ids: [],
+      selected_single_kp_ids: [],
+      selected_comprehensive_kp_ids: [],
       job_id: "",
       paper_id: ""
     });
@@ -929,13 +988,21 @@ $("#run-analysis").addEventListener("click", async () => {
 });
 
 $("#analysis-result").addEventListener("change", event => {
-  if (event.target.matches("[data-kp-candidate]")) updateAnalysisSelection();
+  if (
+    event.target.matches("[data-single-kp-candidate]") ||
+    event.target.matches("[data-comprehensive-kp-candidate]")
+  ) {
+    updateAnalysisSelection();
+  }
 });
 
 $("#analysis-to-generate").addEventListener("click", () => {
   updateAnalysisSelection();
-  if (!state.flow.analysis_id || !state.flow.selected_kp_ids.length) {
-    toast("请至少选择一个薄弱知识点", true);
+  if (
+    !state.flow.analysis_id ||
+    (!state.flow.selected_single_kp_ids.length && !state.flow.selected_comprehensive_kp_ids.length)
+  ) {
+    toast("请至少选择一个题型组的知识点", true);
     return;
   }
   showPage("generate");
@@ -943,12 +1010,16 @@ $("#analysis-to-generate").addEventListener("click", () => {
 
 function renderGenerationContext() {
   const flow = state.flow;
-  const ready = Boolean(flow.upload_id && flow.analysis_id && flow.selected_kp_ids.length);
+  const singleKps = flow.selected_single_kp_ids || [];
+  const comprehensiveKps = flow.selected_comprehensive_kp_ids || [];
+  const ready = Boolean(flow.upload_id && flow.analysis_id && (singleKps.length || comprehensiveKps.length));
   $("#generation-context").textContent = ready
-    ? `当前分析：${flow.analysis_id} · 已选薄弱知识点：${flow.selected_kp_ids.join("、")}`
-    : "请先完成样卷分析并至少选择一个薄弱知识点。";
-  $("#gen-knowledge").value = (flow.selected_kp_ids || []).join(",");
-  $("#gen-knowledge").readOnly = true;
+    ? `当前分析：${flow.analysis_id} · 选择题知识点：${singleKps.join("、") || "未选"} · 综合题知识点：${comprehensiveKps.join("、") || "未选"}`
+    : "请先完成样卷分析，并分别在选择题或综合题组选择知识点。";
+  $("#gen-single-knowledge").value = singleKps.join(",");
+  $("#gen-single-knowledge").readOnly = true;
+  $("#gen-comprehensive-knowledge").value = comprehensiveKps.join(",");
+  $("#gen-comprehensive-knowledge").readOnly = true;
   $("#generation-to-review").disabled = !flow.job_id;
   if (flow.job_id) {
     $("#generation-state").className = "pill success";
@@ -968,27 +1039,51 @@ function renderGenerationContext() {
 
 $("#generate-form").addEventListener("submit", async event => {
   event.preventDefault();
-  if (!state.flow.upload_id || !state.flow.analysis_id || !state.flow.selected_kp_ids.length) {
-    toast("请先完成样卷分析并选择薄弱知识点", true);
+  const singleKps = state.flow.selected_single_kp_ids || [];
+  const comprehensiveKps = state.flow.selected_comprehensive_kp_ids || [];
+  const singleCount = Math.max(0, Number($("#gen-single-count").value || 0));
+  const comprehensiveCount = Math.max(0, Number($("#gen-comprehensive-count").value || 0));
+  const totalCount = singleCount + comprehensiveCount;
+  if (
+    !state.flow.upload_id ||
+    !state.flow.analysis_id ||
+    (!singleKps.length && !comprehensiveKps.length) ||
+    totalCount < 1 ||
+    totalCount > 20
+  ) {
+    toast("请完成分析、选择知识点，并保证两类题量合计为 1–20", true);
     showPage("analysis");
     return;
   }
   $("#generation-state").className = "pill warning";
   $("#generation-state").textContent = "生成中";
   $("#generation-to-review").disabled = true;
-  const knowledge = [...state.flow.selected_kp_ids];
+  const knowledge = [...new Set([...singleKps, ...comprehensiveKps])];
   const misconceptionTags = $("#gen-misconception").value.split(/[,，\s]+/).filter(Boolean);
+  const questionTypes = [];
+  const questionTypeCounts = {};
+  const knowledgePointsByType = {};
+  if (singleCount > 0) {
+    questionTypes.push("单选题");
+    questionTypeCounts["单选题"] = singleCount;
+    knowledgePointsByType["单选题"] = singleKps;
+  }
+  if (comprehensiveCount > 0) {
+    questionTypes.push("综合应用题");
+    questionTypeCounts["综合应用题"] = comprehensiveCount;
+    knowledgePointsByType["综合应用题"] = comprehensiveKps;
+  }
   const body = {
     subject: $("#gen-subject").value || null,
-    question_types: $$("#gen-type option:checked").map(option => option.value).length
-      ? $$("#gen-type option:checked").map(option => option.value)
-      : ["单选题"],
+    question_types: questionTypes,
+    question_type_counts: questionTypeCounts,
     knowledge_points: knowledge,
+    knowledge_points_by_type: knowledgePointsByType,
     misconception_tag_ids: misconceptionTags,
     difficulty: $("#gen-difficulty").value || null,
     year_from: 2009,
     year_to: 2025,
-    count: Number($("#gen-count").value),
+    count: totalCount,
     include_blind_test: false,
     include_fallback: true,
     seed: 2026,
@@ -1027,7 +1122,8 @@ $("#generate-form").addEventListener("submit", async event => {
         <div class="health-row"><span>批次 ID</span><strong>${escapeHtml(data.job_id || "无")}</strong></div>
         <div class="health-row"><span>生成数量</span><strong>${items.length} 题</strong></div>
         <div class="health-row"><span>已通过 / 待审核 / 已拒绝</span><strong>${approved} / ${pending} / ${rejected}</strong></div>
-        <div class="result-list">${items.map(item => {
+        <h4>选择题结果</h4>
+        <div class="result-list">${items.filter(item => item.question_type !== "short_answer" && item.question_type !== "综合应用题").map(item => {
           const options = Array.isArray(item.options) ? item.options : [];
           return `
           <article>
@@ -1036,6 +1132,16 @@ $("#generate-form").addEventListener("submit", async event => {
             ${options.length ? `<details><summary>查看选项</summary><ol class="compact-list">${options.map(option => `<li>${escapeHtml(option.label || "")}. ${escapeHtml(option.text || "")}</li>`).join("")}</ol></details>` : ""}
           </article>
         `; }).join("") || `<div class="empty-state">当前没有可展示的题目，可放宽条件后重试。</div>`}</div>
+        <h4>综合题结果</h4>
+        <div class="result-list">${items.filter(item => item.question_type === "short_answer" || item.question_type === "综合应用题").map(item => {
+          const options = Array.isArray(item.options) ? item.options : [];
+          return `
+          <article>
+            ${flowQuestionMeta(item)}
+            <b>${escapeHtml(item.stem_preview || item.stem_text || item.stem || "题干缺失")}</b>
+            ${options.length ? `<details><summary>查看选项</summary><ol class="compact-list">${options.map(option => `<li>${escapeHtml(option.label || "")}. ${escapeHtml(option.text || "")}</li>`).join("")}</ol></details>` : ""}
+          </article>
+        `; }).join("") || `<div class="empty-state">当前没有可展示的综合题。</div>`}</div>
       </div>
     `;
   } catch (error) {

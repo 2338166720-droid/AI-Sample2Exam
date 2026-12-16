@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from utils.windows_ocr import ocr_pdf
+
 
 def extract_text_from_file(path: Path) -> str:
     """根据文件后缀提取纯文本；无法解析时抛出 ValueError，不返回 500。"""
@@ -18,6 +20,11 @@ def extract_text_from_file(path: Path) -> str:
                 for page in pdf.pages:
                     chunks.append(page.extract_text() or "")
             text = "\n".join(chunks)
+            if len(text.replace("\n", "").replace(" ", "").strip()) < 200:
+                try:
+                    text = ocr_pdf(path)
+                except Exception:
+                    pass
         except Exception as exc:
             raise ValueError(f"PDF 文本提取失败：{exc}") from exc
     elif suffix == ".docx":

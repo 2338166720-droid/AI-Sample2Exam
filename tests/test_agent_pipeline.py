@@ -90,12 +90,8 @@ def build_blueprint(**overrides) -> ExamBlueprint:
 # ---------- 1. 解析 Agent（上游入口） ----------
 def test_parse_agent_returns_valid_blueprint():
     resp = ParseAgent().run("样例卷纯文本内容（占位）")
-    assert resp.success is True
-    blueprint = resp.data
-    assert isinstance(blueprint, ExamBlueprint)
-    assert blueprint.total_score == 100
-    assert blueprint.total_question_count == 10
-    assert blueprint.knowledge_scope  # 非空
+    assert resp.success is False
+    assert "未能从样卷中识别题目结构" in resp.msg
 
 
 # ---------- 2. 适配层：蓝图 → 出题请求 ----------

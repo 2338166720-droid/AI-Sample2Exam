@@ -456,7 +456,9 @@ class GenerationFallback:
     # ------------------------------------------------------------------
     # 第一级：LLM 实时生成
     # ------------------------------------------------------------------
-    def _resolve_kp_entries(self, req: GenerationConstraints) -> list[dict[str, str]]:
+    def _resolve_kp_entries(
+        self, req: GenerationConstraints, kp_values: list[str] | None = None
+    ) -> list[dict[str, str]]:
         kp_by_id: dict[str, dict[str, Any]] = getattr(
             self.question_bank, "kp_by_id", {}
         ) or {}
@@ -473,9 +475,10 @@ class GenerationFallback:
                 "subject": str(row.get("subject") or req.subject or ""),
             }
 
-        if req.knowledge_points:
+        selected_values = kp_values if kp_values is not None else req.knowledge_points
+        if selected_values:
             entries: list[dict[str, str]] = []
-            for value in req.knowledge_points:
+            for value in selected_values:
                 raw = str(value)
                 row = kp_by_id.get(raw) or by_name.get(raw)
                 entries.append(normalize(row or {}, raw))
@@ -965,6 +968,11 @@ class GenerationFallback:
         requested_types = {
             _question_type_cn(item) for item in (req.question_types or ["单选题"])
         }
+        requested_type_order: list[str] = []
+        for item in (req.question_types or ["单选题"]):
+            normalized_type = _question_type_cn(item)
+            if normalized_type not in requested_type_order:
+                requested_type_order.append(normalized_type)
         if "综合应用题" not in requested_types and "单选题" not in requested_types:
             return [], "当前请求题型不包含单选题，跳过 LLM 实时单选题生成"
         if req.misconception_tag_ids and "综合应用题" not in requested_types:
@@ -972,28 +980,46 @@ class GenerationFallback:
         kp_entries = self._resolve_kp_entries(req)
         if not kp_entries:
             return [], "没有可用知识点配置"
-        slots = [
-            {
-                "index": index,
-                "kp": kp_entries[index % len(kp_entries)],
-                "difficulty": req.difficulty or "medium",
-                "question_type": "short_answer"
-                if requested_types == {"综合应用题"}
-                else "single_choice",
-            }
-            for index in range(req.count)
-        ]
-        if len(requested_types) > 1:
-            ordered_types = [
-                "short_answer"
-                if _question_type_cn(item) == "综合应用题"
-                else "single_choice"
-                for item in (req.question_types or [])
-            ]
-            for index, slot in enumerate(slots):
-                slot["question_type"] = ordered_types[
-                    index % len(ordered_types)
-                ]
+        type_counts = req.question_type_counts or {}
+        kp_by_type = req.knowledge_points_by_type or {}
+        slots: list[dict[str, Any]] = []
+        slot_index = 0
+        for question_type in requested_type_order:
+            if type_counts:
+                type_count = int(type_counts.get(question_type, 0))
+            elif len(requested_types) == 1:
+                type_count = req.count
+            else:
+                base_count = req.count // len(requested_types)
+                remainder = req.count % len(requested_types)
+                preceding_types = requested_type_order[: requested_type_order.index(question_type)]
+                type_count = base_count + (1 if len(preceding_types) < remainder else 0)
+            if type_count <= 0:
+                continue
+            type_kp_values = list(kp_by_type.get(question_type) or [])
+            type_kp_entries = (
+                self._resolve_kp_entries(req, type_kp_values)
+                if type_kp_values
+                else kp_entries
+            )
+            if not type_kp_entries:
+                continue
+            for local_index in range(type_count):
+                slots.append(
+                    {
+                        "index": slot_index,
+                        "kp": type_kp_entries[local_index % len(type_kp_entries)],
+                        "difficulty": req.difficulty or "medium",
+                        "question_type": (
+                            "short_answer"
+                            if question_type == "综合应用题"
+                            else "single_choice"
+                        ),
+                    }
+                )
+                slot_index += 1
+        if not slots:
+            return [], "没有可生成的题型槽位"
 
         def _dispatch_one(slot: dict[str, Any]) -> tuple[
             Optional[QuestionDetail],

@@ -990,6 +990,37 @@ def create_generation_request(req: GenerationConstraints):
         normalized_types = ["单选题"]
     if normalized_types != req.question_types:
         req = req.model_copy(update={"question_types": normalized_types})
+    if req.question_type_counts:
+        normalized_type_counts = {
+            type_aliases.get(str(key), str(key)): int(value)
+            for key, value in req.question_type_counts.items()
+            if int(value) > 0
+        }
+        normalized_kp_by_type = {
+            type_aliases.get(str(key), str(key)): [
+                str(item) for item in values or [] if str(item)
+            ]
+            for key, values in (req.knowledge_points_by_type or {}).items()
+            if type_aliases.get(str(key), str(key)) in normalized_type_counts
+        }
+        req = req.model_copy(
+            update={
+                "question_types": [
+                    key for key in normalized_types if key in normalized_type_counts
+                ],
+                "question_type_counts": normalized_type_counts,
+                "knowledge_points_by_type": normalized_kp_by_type,
+                "count": sum(normalized_type_counts.values()),
+                "knowledge_points": sorted(
+                    {
+                        item
+                        for values in normalized_kp_by_type.values()
+                        for item in values
+                    }
+                )
+                or req.knowledge_points,
+            }
+        )
     job_id = f"generation-{uuid.uuid4().hex}"
     try:
         decisions = store.latest_decisions()

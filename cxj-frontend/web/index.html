@@ -98,20 +98,18 @@
           <form id="generate-form" class="card form-card">
             <div class="form-grid">
               <div class="field"><label>科目</label><select id="gen-subject"><option value="">不限</option></select></div>
-              <div class="field"><label>题型（可多选）</label><select id="gen-type" multiple size="2">
-                <option value="单选题">单选题</option>
-                <option value="综合应用题">综合应用题</option>
-              </select></div>
-              <div class="field"><label>题目数量</label><input id="gen-count" type="number" min="1" max="20" value="5"></div>
               <div class="field"><label>难度</label><select id="gen-difficulty"><option value="">不限</option><option value="easy">简单</option><option value="medium">中等</option><option value="hard">困难</option></select></div>
             </div>
-            <div class="field">
-              <label>知识点 ID</label>
-              <input id="gen-knowledge" placeholder="例如 KP-006，多个用逗号分隔">
+            <div class="card generation-type-card">
+              <div class="section-head"><h3>选择题生成</h3><span class="pill">单选题</span></div>
+              <div class="field"><label>选择题知识点</label><input id="gen-single-knowledge" placeholder="在样卷分析中选择"></div>
+              <div class="field"><label>选择题数量</label><input id="gen-single-count" type="number" min="0" max="20" value="5"></div>
+              <div class="field"><label>误解标签（可选）</label><input id="gen-misconception" list="misconception-options" placeholder="例如 MIS-DS-006，可留空"></div>
             </div>
-            <div class="field">
-              <label>误解标签 ID</label>
-              <input id="gen-misconception" list="misconception-options" placeholder="例如 MIS-DS-006，可留空">
+            <div class="card generation-type-card">
+              <div class="section-head"><h3>综合题生成</h3><span class="pill">综合应用题</span></div>
+              <div class="field"><label>综合题知识点</label><input id="gen-comprehensive-knowledge" placeholder="在样卷分析中选择"></div>
+              <div class="field"><label>综合题数量</label><input id="gen-comprehensive-count" type="number" min="0" max="20" value="2"></div>
             </div>
             <label class="check-row"><input id="gen-blind" type="checkbox"><span>允许使用 2026 Blind Test</span></label>
             <button class="btn primary" type="submit">创建生成任务</button>
@@ -163,6 +161,6 @@
   </div>
   <datalist id="misconception-options"></datalist>
   <div id="toast" class="toast" role="status"></div>
-  <script src="./app.js?v=mvp-flow-v5-20261216-1"></script>
+  <script src="./app.js?v=mvp-flow-v5-20261216-2"></script>
 </body>
 </html>

@@ -40,7 +40,8 @@ def test_p7_compose_defaults_match_mvp_single_choice_pool():
 
 
 def test_p7_generation_ui_offers_single_and_comprehensive_and_has_favicon():
-    assert '<option value="单选题">单选题</option>' in INDEX_HTML
-    assert '<select id="gen-type" multiple size="2">' in INDEX_HTML
-    assert '<option value="综合应用题">综合应用题</option>' in INDEX_HTML
+    assert '<h3>选择题生成</h3>' in INDEX_HTML
+    assert '<h3>综合题生成</h3>' in INDEX_HTML
+    assert 'id="gen-single-count"' in INDEX_HTML
+    assert 'id="gen-comprehensive-count"' in INDEX_HTML
     assert 'rel="icon" href="data:,"' in INDEX_HTML

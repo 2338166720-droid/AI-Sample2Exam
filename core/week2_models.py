@@ -114,7 +114,9 @@ class UploadResult(BaseModel):
 class GenerationConstraints(BaseModel):
     subject: Optional[str] = None
     question_types: List[str] = Field(default_factory=lambda: ["单选题"])
+    question_type_counts: Optional[Dict[str, int]] = None
     knowledge_points: List[str] = Field(default_factory=list)
+    knowledge_points_by_type: Optional[Dict[str, List[str]]] = None
     difficulty: Optional[Literal["easy", "medium", "hard"]] = None
     misconception_tag_ids: List[str] = Field(default_factory=list)
     year_from: int = Field(default=2009, ge=2009, le=2026)

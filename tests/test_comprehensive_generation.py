@@ -11,7 +11,12 @@ class FakeQuestionBank:
             "kp_id": "KP-001",
             "kp_name": "时间复杂度分析",
             "subject": "数据结构",
-        }
+        },
+        "KP-002": {
+            "kp_id": "KP-002",
+            "kp_name": "队列的定义与操作",
+            "subject": "数据结构",
+        },
     }
 
 
@@ -33,6 +38,12 @@ class MixedLLMClient:
     def call(self, prompt, **kwargs):
         if "综合应用题" in prompt:
             raw = _comprehensive_raw()
+            if "队列的定义与操作" in prompt:
+                raw["primary_kp_id"] = "KP-002"
+                raw["primary_kp_name"] = "队列的定义与操作"
+                raw["knowledge_points"] = [
+                    {"kp_id": "KP-002", "kp_name": "队列的定义与操作"}
+                ]
         else:
             raw = {
                 "stem_text": "下列关于时间复杂度的说法，正确的是（ ）。",
@@ -160,3 +171,32 @@ def test_generation_supports_mixed_single_and_comprehensive(tmp_path):
     assert [item.question_type for item in items] == ["single_choice", "综合应用题"]
     assert items[0].options
     assert items[1].options == []
+
+
+def test_generation_honors_type_counts_and_knowledge_points_by_type(tmp_path):
+    fallback = GenerationFallback(
+        question_bank=FakeQuestionBank(),
+        llm_client=MixedLLMClient(),
+        trace_path=tmp_path / "trace.jsonl",
+        failure_path=tmp_path / "failures.jsonl",
+    )
+    req = GenerationConstraints(
+        question_types=["单选题", "综合应用题"],
+        question_type_counts={"单选题": 2, "综合应用题": 1},
+        knowledge_points=["KP-001"],
+        knowledge_points_by_type={
+            "单选题": ["KP-001"],
+            "综合应用题": ["KP-002"],
+        },
+        difficulty="medium",
+        count=3,
+        seed=2026,
+    )
+    items, reason = fallback._select_llm(req, "job-typed")
+    assert reason == ""
+    assert [item.question_type for item in items] == [
+        "single_choice",
+        "single_choice",
+        "综合应用题",
+    ]
+    assert [item.primary_kp_id for item in items] == ["KP-001", "KP-001", "KP-002"]
