@@ -1260,7 +1260,7 @@ def test_v5_generation_review_compose_export_full_flow():
     assert data["selected_count"] == 10
     assert data["upload_id"] == upload_id
     assert data["analysis_id"] == analysis_id
-    assert all(item["question_type"] == "单选题" for item in data["items"])
+    assert all(item["question_type"] == "single_choice" for item in data["items"])
     assert all(item["is_placeholder"] is False for item in data["items"])
     assert all(item["review_status"] == "pending_review" for item in data["items"])
     job_id = data["job_id"]
@@ -1288,6 +1288,14 @@ def test_v5_generation_review_compose_export_full_flow():
         json={"question_id": question_ids[-1], "decision": "return"},
     ).json()
     assert invalid_decision["success"] is False
+    missing_reviewer = client.post(
+        f"/api/generation/{job_id}/review",
+        json={"question_id": question_ids[0], "decision": "approve"},
+    ).json()
+    assert missing_reviewer["success"] is False
+    assert client.get(f"/api/generation/{job_id}").json()["data"]["review_summary"][
+        "pending"
+    ] == 10
 
     approved_ids = question_ids[:6]
     rejected_ids = question_ids[6:]
@@ -1765,7 +1773,7 @@ def test_v5_api_flow_matches_mock_fixture_contract():
     fixture_item_fields = set(batch_fixture["items"][0])
     for item in data["items"]:
         assert fixture_item_fields <= set(item)
-        assert item["question_type"] in {"单选题", "single_choice"}
+        assert item["question_type"] == "single_choice"
         assert len(item["options"]) == 4
         assert item["answer"] in {"A", "B", "C", "D"}
         assert item["review_status"] == "pending_review"
@@ -1831,6 +1839,10 @@ def test_v5_api_flow_matches_mock_fixture_contract():
     assert len(selected_ids) == 6
     assert set(selected_ids) == approved_ids
     assert not (set(selected_ids) & rejected_ids)
+    assert all(
+        item["question_type"] == "single_choice"
+        for item in preview_data["selected_items"]
+    )
     constraint_names = {row["name"] for row in preview_data["constraint_report"]}
     assert {"题量", "总分", "只使用 approved 题"} <= constraint_names
 
@@ -1842,15 +1854,63 @@ def test_v5_api_flow_matches_mock_fixture_contract():
     assert exported.status_code == 200
     exported_payload = json.loads(exported.content.decode("utf-8"))
     assert [row["question_id"] for row in exported_payload["questions"]] == selected_ids
+    assert exported_payload["paper"]["generation_job_id"] == job_id
+    assert exported_payload["paper"]["upload_id"] == upload_id
+    assert exported_payload["paper"]["analysis_id"] == analyzed["data"]["analysis_id"]
+    assert all(
+        row["question_type"] == "single_choice"
+        for row in exported_payload["questions"]
+    )
     assert len(exported_payload["answers"]) == 6
     for hidden_field in (
+        "answer",
+        "explanation_text",
+        "source",
         "source_type",
         "generation_status",
         "validation_status",
         "is_placeholder",
         "generation_trace",
+        "review_status",
+        "review_decision",
+        "seed_priority",
+        "difficulty_source",
+        "bloom_level_source",
     ):
         assert all(hidden_field not in row for row in exported_payload["questions"])
+
+    # 7. DOCX：可打开，题目/答案与预览一致
+    from docx import Document
+
+    docx_response = client.get(
+        f"/api/papers/{preview_data['paper_id']}/export",
+        params={"format": "docx", "include_answers": "true"},
+    )
+    assert docx_response.status_code == 200
+    assert "wordprocessingml.document" in docx_response.headers["content-type"]
+    exported_doc = Document(io.BytesIO(docx_response.content))
+    docx_text = "\n".join(paragraph.text for paragraph in exported_doc.paragraphs)
+    for row in exported_payload["questions"]:
+        assert row["stem_text"] in docx_text
+    assert "参考答案与解析" in docx_text
+    for row in exported_payload["answers"]:
+        assert f"答案：{row['answer']}" in docx_text
+
+
+def test_v5_generation_accepts_single_choice_type_alias():
+    response = client.post(
+        "/api/generation/request",
+        json={
+            "question_types": ["single_choice"],
+            "knowledge_points": ["KP-001"],
+            "count": 1,
+            "seed": 2026,
+        },
+    ).json()
+    assert response["success"] is True
+    data = response["data"]
+    assert data["requested"]["question_types"] == ["单选题"]
+    assert data["items"][0]["question_type"] == "single_choice"
 
 
 def test_v5_failure_fixture_contract_matches_failed_generation():

@@ -49,7 +49,7 @@
   - 审核记录写入独立表 `generation_review_records`，同一题多次审核按最新一条生效。
   - 响应返回审核记录、`review_status`（`approved` / `rejected`）与当前批次审核汇总。
 - `GET /api/generation/{job_id}`
-  - 返回结果叠加当前批次审核状态：每题 `review_status` 为 `approved` / `rejected` / `pending`，
+  - 返回结果叠加当前批次审核状态：每题 `review_status` 为 `approved` / `rejected` / `pending_review`，
     `review_decision` 为 `approve` / `reject` / `null`，并返回 `review_summary` 数量统计。
 
 ### 2.4 个性化组卷
@@ -68,7 +68,7 @@
 
 ```text
 OPENAI_API_KEY="" venv/Scripts/python.exe -m pytest tests -q
-219 passed, 1 warning in 55.47s
+220 passed, 1 warning in 28.90s
 ```
 
 v5 全链路冒烟（离线无 Key，DOCX 样例卷）：
@@ -119,7 +119,7 @@ GET export?format=docx → HTTP 200，可打开
 
 ```text
 OPENAI_API_KEY="" venv/Scripts/python.exe -m pytest tests -q
-219 passed, 1 warning in 55.47s
+220 passed, 1 warning in 28.90s
 ```
 
 冻结数据 SHA256 保持不变：
@@ -138,6 +138,47 @@ mvp_question_subset_v1.jsonl        a5768efcdddd4e40c4256b13d774ab678c9ca2ce752c
 - 覆盖 fixture 自检、上传响应字段、分析响应字段、生成 10 题字段、6 approved / 4 rejected 审核回放、
   当前批次 approved-only 组卷、预览与导出一致及失败响应字段。
 - 上传接口响应 `msg` 对齐 fixture 为 `ok`，`data.message` 为 `文件已保存`。
+
+## 4.2 最终全面审计与对齐补充（2026-12-16）
+
+对照 `mvp_flow_connection_diagram_v1.md`、`mvp_flow_integration_handoff_v5.md` 与
+`mvp_flow_v5/` 全量文件完成逐项审计后，补充以下对齐：
+
+- **题型口径统一**：当前生成批次 `POST /api/generation/request`、`GET /api/generation/{job_id}`、
+  当前批次 `POST /api/papers/personalized-preview` 的 `selected_items`、JSON 导出题目统一输出
+  `question_type=single_choice`（对齐 D-02 与 `generation_batch_questions.json`）；旧冻结题库查询
+  接口与旧链路仍保持原中文标签，不影响零改动接口。请求侧同时兼容 `question_types=["single_choice"]`
+  别名并归一为内部 `单选题`。
+- **审核字段必填**：`POST /api/generation/{job_id}/review` 补充 `reviewer` 非空校验（空值返回
+  `success=false`，不落库），契约要求的 `question_id` 归属、`decision` 枚举、`reject` 原因校验均已覆盖。
+- **分析 force 参数健壮性**：请求体 `force` 支持布尔及字符串 `true/false` 解析，仍支持
+  `?force=true`，默认复用已有完成分析。
+- **导出闭环**：DOCX 题型标题补充 `single_choice -> 单项选择题` 映射；JSON 导出 `paper` 元数据补充
+  `generation_job_id`、`upload_id`、`analysis_id` 追溯字段；导出题目继续过滤 `answer` /
+  `explanation_text` / `source` / `source_type` / `generation_status` / `validation_status` /
+  `is_placeholder` / `generation_trace` / `review_status` / `review_decision` / `seed_priority` /
+  `difficulty_source` / `bloom_level_source` 等内部字段。
+- **新增测试**：审核缺 `reviewer` 失败且不改变待审数；`single_choice` 请求别名；v5 批次 `question_type`
+  严格等于 `single_choice`；DOCX 导出可打开且题干/参考答案与 JSON 预览一致；JSON 导出保留完整
+  `upload_id -> analysis_id -> job_id -> paper_id` 追溯链。
+
+最终验证（Windows Git Bash，64 位 venv Python 3.12）：
+
+```text
+OPENAI_API_KEY="" venv/Scripts/python.exe -m pytest tests -q
+220 passed, 1 warning in 28.90s
+
+venv/Scripts/python.exe scripts/check_mvp_baseline.py   -> 52 / 52 PASS
+venv/Scripts/python.exe utils/hjy-week4/audit_baseline.py -> audit_passed=True
+```
+
+冻结文件 SHA256 保持不变：
+
+```text
+docs/integration/hjy-week4/mvp/mvp_question_subset_v1.jsonl  a5768efcdddd4e40c4256b13d774ab678c9ca2ce752c1b7ab2358e7950a46dd1
+data/frozen/408/mvp/demo_llm_generation_cache_v1.jsonl       cef03a7bd04425a07bd36723895d6fa8b06dc1c01fdcfbef93796e57122b88ec
+data/frozen/408/mvp/demo_llm_generation_trace_v1.jsonl       ce514274678d877bfc99e8445ac1564bb61772aec0ae6d20be30843aa54625a6
+```
 
 ## 5. 涉及文件
 

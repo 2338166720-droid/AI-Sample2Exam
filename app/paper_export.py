@@ -97,6 +97,7 @@ def _paragraph(
 def _question_type_label(question_type: str) -> str:
     return {
         "单选题": "单项选择题",
+        "single_choice": "单项选择题",
         "综合应用题": "综合应用题",
         "multiple_choice": "单项选择题",
         "programming": "程序设计题",
@@ -266,6 +267,9 @@ def build_json(
         "paper": {
             "paper_id": paper.get("paper_id"),
             "title": paper.get("title"),
+            "generation_job_id": (paper.get("result") or {}).get("generation_job_id"),
+            "upload_id": (paper.get("result") or {}).get("upload_id"),
+            "analysis_id": (paper.get("result") or {}).get("analysis_id"),
             "parameters": paper.get("parameters"),
             "result_summary": {
                 key: (paper.get("result") or {}).get(key)

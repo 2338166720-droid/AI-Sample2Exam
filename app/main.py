@@ -497,7 +497,8 @@ def analyze_exam(
     upload = store.get_upload(upload_id)
     if not upload:
         return fail("上传记录不存在")
-    body_force = bool(payload.get("force")) if isinstance(payload, dict) else False
+    raw_force = payload.get("force") if isinstance(payload, dict) else False
+    body_force = raw_force is True or str(raw_force).strip().lower() in {"1", "true", "yes"}
     effective_force = bool(force or body_force)
     if not effective_force:
         existing = store.get_latest_exam_analysis(upload_id)
@@ -976,6 +977,19 @@ def create_generation_request(req: GenerationConstraints):
         req = req.model_copy(
             update={"knowledge_points": list(req.selected_kp_ids)}
         )
+    type_aliases = {
+        "single_choice": "单选题",
+        "multiple_choice": "单选题",
+        "short_answer": "综合应用题",
+        "programming": "综合应用题",
+    }
+    normalized_types = [
+        type_aliases.get(str(item), str(item)) for item in (req.question_types or [])
+    ]
+    if not normalized_types:
+        normalized_types = ["单选题"]
+    if normalized_types != req.question_types:
+        req = req.model_copy(update={"question_types": normalized_types})
     job_id = f"generation-{uuid.uuid4().hex}"
     try:
         decisions = store.latest_decisions()
@@ -1136,6 +1150,8 @@ def review_generation_question(job_id: str, req: GenerationReviewRequest):
         (req.reason_code or "").strip() or (req.comment or "").strip()
     ):
         return fail("拒绝时必须填写 reason_code 或 comment")
+    if not (req.reviewer or "").strip():
+        return fail("reviewer 不能为空")
     record = store.add_generation_review(
         job_id=job_id,
         question_id=req.question_id,
@@ -1475,6 +1491,9 @@ def _personalized_preview_from_generation_job(
             message="仅使用当前生成批次 approved 且非占位题组卷",
         )
     )
+    for selected_item in result.selected_items:
+        # v5 当前批次统一使用 single_choice；冻结题库旧接口仍保留中文标签。
+        selected_item.question_type = "single_choice"
     result.generation_job_id = str(req.generation_job_id)
     result.upload_id = job_result.get("upload_id") or job.get("request", {}).get("upload_id")
     result.analysis_id = job_result.get("analysis_id") or job.get("request", {}).get("analysis_id")

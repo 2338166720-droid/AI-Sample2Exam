@@ -185,7 +185,7 @@ class GenerationReviewRequest(BaseModel):
     decision: str = Field(description="审核决定：approve 或 reject")
     reason_code: Optional[str] = None
     comment: Optional[str] = Field(default=None, max_length=2000)
-    reviewer: str = Field(default="teacher", max_length=80)
+    reviewer: str = Field(default="", max_length=80)
 
 
 class GenerationReviewRecord(BaseModel):

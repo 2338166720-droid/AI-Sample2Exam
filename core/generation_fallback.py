@@ -269,11 +269,13 @@ class GenerationFallback:
         source_label = (
             "llm_live" if source == "llm" else "llm_cached" if source == "cache" else "frozen_bank"
         )
+        raw_type = _question_type_cn(row.get("question_type") or "single_choice")
+        output_type = "single_choice" if raw_type == "单选题" else raw_type
         return QuestionDetail(
             question_id=str(row.get("question_id") or row.get("id") or ""),
             year=int(row.get("year") or 0),
             question_number=int(row.get("question_number") or 0),
-            question_type=_question_type_cn(row.get("question_type") or "single_choice"),
+            question_type=output_type,
             subject=str(row.get("subject") or ""),
             stem_preview=_stem_preview(stem),
             options=options,
@@ -433,6 +435,9 @@ class GenerationFallback:
                 continue
             if item.validation_status not in {None, "passed"}:
                 continue
+            # v5 生成批次单选题统一输出 single_choice；综合题保留原题型，冻结查询接口不变。
+            if item.question_type in {"单选题", "single_choice", "multiple_choice"}:
+                item.question_type = "single_choice"
             item.source = "frozen"  # type: ignore[attr-defined]
             result.append(item)
         return result
