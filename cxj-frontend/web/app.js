@@ -464,9 +464,12 @@ function questionMeta(item) {
 }
 
 function flowQuestionMeta(item, showReviewStatus = false) {
-  const typeLabel = item.question_type === "single_choice"
-    ? "单选题"
-    : item.question_type || "单选题";
+  const typeLabel = {
+    single_choice: "单选题",
+    multiple_choice: "单选题",
+    short_answer: "综合应用题",
+    programming: "综合应用题"
+  }[item.question_type] || item.question_type || "单选题";
   const kpLabel = [item.primary_kp_id, item.primary_kp_name].filter(Boolean).join(" ");
   const reviewLabel = {
     approved: "已通过",
@@ -807,7 +810,12 @@ function renderAnalysisData(data) {
   $("#analysis-result").innerHTML = `
     <div class="stack">
       <div class="empty-state">${escapeHtml(data.style_summary || "暂无风格摘要")}</div>
-      ${renderDistributionBlock("题型分布", data.question_type_distribution, { single_choice: "单选题" })}
+      ${renderDistributionBlock("题型分布", data.question_type_distribution, {
+        single_choice: "单选题",
+        multiple_choice: "单选题",
+        short_answer: "综合应用题",
+        programming: "综合应用题"
+      })}
       ${renderDistributionBlock("难度分布", data.difficulty_distribution, {
         easy: "简单",
         medium: "中等",

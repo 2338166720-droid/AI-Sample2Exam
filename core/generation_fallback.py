@@ -214,6 +214,13 @@ class GenerationFallback:
             return False
         if not _nonempty(row.get("explanation_text") or row.get("analysis")):
             return False
+        if _question_type_cn(row.get("question_type")) == "综合应用题":
+            return (
+                _nonempty(row.get("answer"))
+                and not row.get("options")
+                and _nonempty(row.get("primary_kp_id"))
+                and _nonempty(row.get("primary_kp_name"))
+            )
         if str(row.get("answer") or "").strip().upper() not in {"A", "B", "C", "D"}:
             return False
         if len(GenerationFallback._valid_options(row.get("options"))) != 4:
@@ -301,7 +308,11 @@ class GenerationFallback:
             blind_test=bool(row.get("year") == 2026),
             answer_available=True,
             stem_text=stem,
-            answer=str(row.get("answer") or "").strip().upper(),
+            answer=(
+                str(row.get("answer") or "").strip()
+                if _question_type_cn(row.get("question_type")) == "综合应用题"
+                else str(row.get("answer") or "").strip().upper()
+            ),
             explanation_text=explanation,
             images=[],
             image_resources=[],
@@ -506,7 +517,11 @@ class GenerationFallback:
             "primary_kp_id": kp["kp_id"],
             "primary_kp_name": kp["kp_name"],
             "subject": kp.get("subject") or req.subject or "数据结构",
-            "question_type": "single_choice",
+            "question_type": (
+                "short_answer"
+                if raw.get("question_type") == "short_answer"
+                else "single_choice"
+            ),
             "knowledge_points": [
                 {"kp_id": kp["kp_id"], "kp_name": kp["kp_name"]}
             ],
@@ -596,11 +611,15 @@ class GenerationFallback:
             "year": 0,
             "question_number": 0,
             "subject": str(raw.get("subject") or kp.get("subject") or ""),
-            "question_type": "single_choice",
+            "question_type": (
+                "short_answer"
+                if raw.get("question_type") == "short_answer"
+                else "single_choice"
+            ),
             "stem_text": stem,
             "stem": stem,
             "options": options,
-            "answer": str(raw.get("answer") or "").strip().upper(),
+            "answer": str(raw.get("answer") or "").strip(),
             "explanation_text": explanation,
             "analysis": explanation,
             "primary_kp_id": str(raw.get("primary_kp_id") or kp["kp_id"]),
@@ -622,6 +641,159 @@ class GenerationFallback:
             "misconception_tag_id": None,
             "misconception_tag": None,
         }
+
+    def _comprehensive_prompt(
+        self,
+        kp: dict[str, Any],
+        slot: dict[str, Any],
+        req: GenerationConstraints,
+    ) -> str:
+        payload = {
+            "subject": kp.get("subject") or req.subject or "",
+            "knowledge_point": {"kp_id": kp["kp_id"], "kp_name": kp["kp_name"]},
+            "difficulty": slot["difficulty"],
+            "seed": req.seed,
+        }
+        schema = {
+            "stem_text": "题干，包含完整背景、约束和需要完成的子任务",
+            "options": [],
+            "answer": "参考答案，必须给出完整推导或结论",
+            "explanation_text": "评分要点，说明关键概念、推导步骤和易错点",
+            "primary_kp_id": kp["kp_id"],
+            "primary_kp_name": kp["kp_name"],
+            "subject": kp.get("subject") or req.subject or "408 计算机学科专业基础",
+            "question_type": "short_answer",
+            "knowledge_points": [{"kp_id": kp["kp_id"], "kp_name": kp["kp_name"]}],
+            "difficulty_level": slot["difficulty"],
+            "bloom_level": "analyze",
+        }
+        return (
+            "请根据以下约束生成 1 道 408 综合应用题（short_answer），"
+            "只返回一个严格合法的 JSON 对象，不要 Markdown 代码块，不要额外字段。\n"
+            f"约束：\n- 知识点：{kp['kp_name']} ({kp['kp_id']})\n"
+            f"- 学科：{kp.get('subject') or ''}\n- 难度：{slot['difficulty']}\n"
+            f"- 请求摘要：{json.dumps(payload, ensure_ascii=False)}\n"
+            "JSON 字段必须恰好为以下 11 个键（不得缺失，不得多余）："
+            f"{json.dumps(schema, ensure_ascii=False)}\n"
+            "硬性要求：options 必须是空数组；answer 必须是完整参考答案；"
+            "explanation_text 必须给出可操作的评分要点；primary_kp_id 和 primary_kp_name "
+            "必须与约束一致；difficulty_level 必须与约束一致；bloom_level 必须是 analyze。"
+        )
+
+    @staticmethod
+    def _validate_comprehensive_raw(raw: Any, slot: dict[str, Any]) -> list[str]:
+        if not isinstance(raw, dict):
+            return ["LLM 返回不是 JSON 对象"]
+        keys = set(raw)
+        issues = [f"缺少字段 {key}" for key in sorted(RAW_FIELDS - keys)]
+        issues.extend(f"多余字段 {key}" for key in sorted(keys - RAW_FIELDS))
+        for key in (
+            "stem_text",
+            "answer",
+            "explanation_text",
+            "primary_kp_id",
+            "primary_kp_name",
+            "subject",
+        ):
+            if key in keys and not _nonempty(raw.get(key)):
+                issues.append(f"{key} 为空")
+        if raw.get("question_type") != "short_answer":
+            issues.append("question_type 必须为 short_answer")
+        if raw.get("difficulty_level") != slot["difficulty"]:
+            issues.append(f"difficulty_level 应为 {slot['difficulty']}")
+        if raw.get("bloom_level") != "analyze":
+            issues.append("bloom_level 必须为 analyze")
+        kp = slot["kp"]
+        if raw.get("primary_kp_id") != kp["kp_id"]:
+            issues.append("primary_kp_id 与约束不一致")
+        if raw.get("primary_kp_name") != kp["kp_name"]:
+            issues.append("primary_kp_name 与约束不一致")
+        if raw.get("options") != []:
+            issues.append("综合应用题 options 必须为空数组")
+        if len(str(raw.get("stem_text") or "")) < 30:
+            issues.append("综合应用题题干过短")
+        if len(str(raw.get("answer") or "")) < 30:
+            issues.append("综合应用题参考答案过短")
+        kps = raw.get("knowledge_points")
+        if not isinstance(kps, list) or not any(
+            isinstance(item, dict) and item.get("kp_id") == kp["kp_id"]
+            for item in kps
+        ):
+            issues.append("knowledge_points 未包含主知识点")
+        return issues
+
+    def _llm_comprehensive_one(
+        self,
+        slot: dict[str, Any],
+        req: GenerationConstraints,
+        job_id: str,
+    ) -> tuple[Optional[QuestionDetail], dict[str, Any], Optional[dict[str, Any]]]:
+        index = int(slot["index"])
+        kp = slot["kp"]
+        question_id = f"GEN-{uuid.uuid4().hex[:12].upper()}"
+        prompt = self._comprehensive_prompt(kp, slot, req)
+        started = time.perf_counter()
+        try:
+            client = self._llm_client or llm_client
+            response = client.call(
+                prompt,
+                system_prompt=SYSTEM_PROMPT,
+                temperature=0.35,
+                json_mode=True,
+            )
+        except Exception as exc:
+            response = {
+                "success": False,
+                "content": "",
+                "input_tokens": 0,
+                "output_tokens": 0,
+                "msg": str(exc),
+            }
+        elapsed = round(time.perf_counter() - started, 3)
+        raw: Any = None
+        if response.get("success"):
+            try:
+                raw = json.loads(str(response.get("content") or ""))
+            except json.JSONDecodeError:
+                raw = None
+        issues = self._validate_comprehensive_raw(raw, slot)
+        is_valid = bool(raw) and not issues
+        trace = {
+            "trace_id": f"p5-trace-{uuid.uuid4().hex}",
+            "question_index": index,
+            "request_id": job_id,
+            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "source": "llm",
+            "knowledge_point": kp["kp_name"],
+            "primary_kp_id": kp["kp_id"],
+            "difficulty": slot["difficulty"],
+            "prompt": {"system": SYSTEM_PROMPT, "user": prompt},
+            "prompt_version": "mvp_p5_comprehensive_agent_v1",
+            "raw_response": str(response.get("content") or ""),
+            "tokens": {
+                "input": response.get("input_tokens", 0),
+                "output": response.get("output_tokens", 0),
+            },
+            "elapsed_seconds": elapsed,
+            "success": is_valid,
+            "validation": {"is_valid": is_valid, "fail_reasons": issues},
+            "error": None,
+            "final_question_id": None,
+            "cache_source": "live",
+            "used_for_response": False,
+        }
+        if not is_valid:
+            trace["error"] = "；".join(issues) or str(
+                response.get("msg") or "LLM 未返回有效综合题"
+            )
+            return None, trace, self._failure_record(trace, req, question_id)
+        assert isinstance(raw, dict)
+        row = self._raw_to_record(raw, slot, question_id)
+        row["question_id"] = question_id
+        row["id"] = question_id
+        trace["final_question_id"] = question_id
+        detail = self._record_to_detail(row, source="llm", trace=trace)
+        return detail, trace, None
 
     def _get_question_agent(self) -> QuestionAgent:
         """取得复用当前 LLM 客户端的真实出题 Agent。"""
@@ -793,9 +965,15 @@ class GenerationFallback:
         requested_types = {
             _question_type_cn(item) for item in (req.question_types or ["单选题"])
         }
-        if "单选题" not in requested_types:
+        if "综合应用题" in requested_types:
+            if len(requested_types) > 1:
+                return [], "当前 MVP 的综合题与单选题不能混合生成，请分开提交"
+            llm_one = self._llm_comprehensive_one
+        else:
+            llm_one = self._llm_one
+        if "综合应用题" not in requested_types and "单选题" not in requested_types:
             return [], "当前请求题型不包含单选题，跳过 LLM 实时单选题生成"
-        if req.misconception_tag_ids:
+        if req.misconception_tag_ids and "综合应用题" not in requested_types:
             return [], "请求包含误解标签过滤，跳过 LLM 实时生成，交由缓存/冻结题库兜底"
         kp_entries = self._resolve_kp_entries(req)
         if not kp_entries:
@@ -812,13 +990,13 @@ class GenerationFallback:
             tuple[Optional[QuestionDetail], dict[str, Any], Optional[dict[str, Any]]]
         ] = []
         if len(slots) == 1:
-            results.append(self._llm_one(slots[0], req, job_id))
+            results.append(llm_one(slots[0], req, job_id))
         else:
             with ThreadPoolExecutor(
                 max_workers=min(self.max_workers, len(slots))
             ) as executor:
                 future_map = {
-                    executor.submit(self._llm_one, slot, req, job_id): slot
+                    executor.submit(llm_one, slot, req, job_id): slot
                     for slot in slots
                 }
                 for future in as_completed(future_map):

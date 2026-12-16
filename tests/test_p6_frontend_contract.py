@@ -39,6 +39,7 @@ def test_p7_compose_defaults_match_mvp_single_choice_pool():
     assert 'id="flow-paper-time" type="number" min="5" value="30"' in INDEX_HTML
 
 
-def test_p7_generation_ui_only_offers_single_choice_and_has_favicon():
-    assert '<select id="gen-type"><option value="单选题">单选题（MVP）</option></select>' in INDEX_HTML
+def test_p7_generation_ui_offers_single_and_comprehensive_and_has_favicon():
+    assert '<option value="单选题">单选题</option>' in INDEX_HTML
+    assert '<option value="综合应用题">综合应用题</option>' in INDEX_HTML
     assert 'rel="icon" href="data:,"' in INDEX_HTML

@@ -98,7 +98,10 @@
           <form id="generate-form" class="card form-card">
             <div class="form-grid">
               <div class="field"><label>科目</label><select id="gen-subject"><option value="">不限</option></select></div>
-              <div class="field"><label>题型</label><select id="gen-type"><option value="单选题">单选题（MVP）</option></select></div>
+              <div class="field"><label>题型</label><select id="gen-type">
+                <option value="单选题">单选题</option>
+                <option value="综合应用题">综合应用题</option>
+              </select></div>
               <div class="field"><label>题目数量</label><input id="gen-count" type="number" min="1" max="20" value="5"></div>
               <div class="field"><label>难度</label><select id="gen-difficulty"><option value="">不限</option><option value="easy">简单</option><option value="medium">中等</option><option value="hard">困难</option></select></div>
             </div>
