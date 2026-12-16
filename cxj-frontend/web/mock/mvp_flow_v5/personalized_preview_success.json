@@ -1,0 +1,28 @@
+{
+  "success": true,
+  "data": {
+    "paper_id": "paper-v5-demo-001",
+    "paper_title": "408 薄弱知识点个性化练习",
+    "question_count_requested": 6,
+    "question_count_actual": 6,
+    "total_score_requested": 12,
+    "total_score_actual": 12,
+    "selected_items": [
+      { "question_id": "GEN-V5-0001", "stem_preview": "下列代码段的时间复杂度是？" },
+      { "question_id": "GEN-V5-0002", "stem_preview": "顺序栈中 top 指向栈顶元素，栈空时的判断条件是？" },
+      { "question_id": "GEN-V5-0004", "stem_preview": "系统出现死锁的必要条件不包括？" },
+      { "question_id": "GEN-V5-0005", "stem_preview": "某进程访问序列为 1,2,3,4,1,2，物理块数为 3，采用 FIFO 的缺页次数是？" },
+      { "question_id": "GEN-V5-0007", "stem_preview": "TCP 建立连接需要的三次握手顺序是？" },
+      { "question_id": "GEN-V5-0010", "stem_preview": "Cache 命中率提高后，平均访问时间通常会？" }
+    ],
+    "knowledge_coverage": ["KP-001", "KP-006", "KP-057", "KP-068", "KP-079", "KP-013"],
+    "coverage_rate": 1.0,
+    "constraint_report": [
+      { "name": "题量", "expected": 6, "actual": 6, "passed": true },
+      { "name": "总分", "expected": 12, "actual": 12, "passed": true },
+      { "name": "只使用 approved 题", "expected": true, "actual": true, "passed": true }
+    ]
+  },
+  "msg": "组卷完成",
+  "confidence": 0.8
+}

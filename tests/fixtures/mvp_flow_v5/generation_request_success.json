@@ -1,0 +1,25 @@
+{
+  "success": true,
+  "data": {
+    "job_id": "generation-v5-demo-001",
+    "status": "completed",
+    "mode": "llm_live",
+    "question_ids": [
+      "GEN-V5-0001",
+      "GEN-V5-0002",
+      "GEN-V5-0003",
+      "GEN-V5-0004",
+      "GEN-V5-0005",
+      "GEN-V5-0006",
+      "GEN-V5-0007",
+      "GEN-V5-0008",
+      "GEN-V5-0009",
+      "GEN-V5-0010"
+    ],
+    "selected_count": 10,
+    "note": "已生成 10 道单选题",
+    "source": "llm"
+  },
+  "msg": "生成完成",
+  "confidence": 0.8
+}
