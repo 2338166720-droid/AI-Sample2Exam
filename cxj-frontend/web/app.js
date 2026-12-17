@@ -48,7 +48,6 @@ const state = {
   facets: null,
   lastPaper: null,
   detailCache: {},
-  blindPapersLoaded: false,
   generatedFacetsLoaded: false,
   generatedPage: 1,
   metricsSnapshot: null,
@@ -96,12 +95,47 @@ function visibleQuestions(items) {
   return Array.isArray(items) ? items.filter(isVisibleQuestion) : [];
 }
 
+function knowledgePointNameById(kpId, fallbackName = "") {
+  if (fallbackName) return fallbackName;
+  const pools = [
+    state.analysis?.kp_candidates,
+    Object.values(state.analysis?.kp_candidates_by_type || {}).flat(),
+    state.analysis?.knowledge_point_distribution,
+    Object.values(state.analysis?.knowledge_point_distribution_by_type || {}).flat(),
+    state.facets?.knowledge_points
+  ];
+  for (const pool of pools) {
+    const item = (pool || []).find(candidate => candidate.kp_id === kpId);
+    if (item?.kp_name) return item.kp_name;
+  }
+  return kpId ? "" : "";
+}
+
+function questionNumbersLabel(numbers) {
+  const source = Array.isArray(numbers) ? numbers.filter(Number.isFinite) : [];
+  return source.length ? `（来源：第 ${source.join("、")} 题）` : "（来源：待精确解析）";
+}
+
+function misconceptionIdByInput(value) {
+  const input = String(value || "").trim();
+  if (!input) return "";
+  const tags = state.facets?.misconception_tags || [];
+  const matched = tags.find(tag => tag.tag_id === input || tag.tag_name === input);
+  return matched?.tag_id || (/^MIS-/i.test(input) ? input : "");
+}
+
 function generationSourceLabel(source) {
   return {
     llm: "实时 LLM 生成",
     cache: "LLM 缓存题",
     frozen: "冻结题库"
   }[source] || "无可用来源";
+}
+
+function setGenerationReviewButtons(disabled) {
+  $$(".generation-review-button").forEach(button => {
+    button.disabled = disabled;
+  });
 }
 
 function saveFlow(patch = {}) {
@@ -400,7 +434,6 @@ function showPage(pageId, updateHash = true) {
   if (pageId === "review") loadPendingReviews();
   if (pageId === "compose") loadFlowComposePage();
   if (pageId === "metrics") loadMetrics();
-  if (pageId === "blind") loadBlindPage();
   if (pageId === "generated-bank") loadGeneratedBankPage();
 }
 
@@ -442,7 +475,7 @@ async function loadFacets() {
   const misconceptionOptions = $("#misconception-options");
   if (misconceptionOptions) {
     misconceptionOptions.innerHTML = (state.facets.misconception_tags || [])
-      .map(tag => `<option value="${escapeHtml(tag.tag_id)}">${escapeHtml(tag.tag_name)}</option>`)
+      .map(tag => `<option value="${escapeHtml(tag.tag_name)}"></option>`)
       .join("");
   }
 }
@@ -480,8 +513,8 @@ function questionMeta(item) {
       <span>${escapeHtml(item.subject)}</span>
       <span>${item.year ? `${item.year}-${String(item.question_number).padStart(3, "0")}` : escapeHtml(item.question_id)}</span>
       <span>${escapeHtml(item.question_type)}</span>
-      ${item.primary_kp_id ? `<span>${escapeHtml(item.primary_kp_id)} ${escapeHtml(item.primary_kp_name || "")}</span>` : ""}
-      ${knowledgePoints.map(kp => `<span>${escapeHtml(kp.kp_id)} ${escapeHtml(kp.kp_name)}</span>`).join("")}
+      ${item.primary_kp_id ? `<span>${escapeHtml(knowledgePointNameById(item.primary_kp_id, item.primary_kp_name))}</span>` : ""}
+      ${knowledgePoints.map(kp => `<span>${escapeHtml(knowledgePointNameById(kp.kp_id, kp.kp_name))}</span>`).join("")}
       ${misconceptionTags.map(tag => `<span>${escapeHtml(tag.tag_id)} ${escapeHtml(tag.tag_name)}</span>`).join("")}
       ${difficulty ? `<span>${escapeHtml(difficulty)}</span>` : `<span class="warn">难度 unlabeled</span>`}
       ${bloomLevel ? `<span>Bloom ${escapeHtml(bloomLevel)}</span>` : `<span class="warn">Bloom unlabeled</span>`}
@@ -490,7 +523,6 @@ function questionMeta(item) {
       ${item.source ? `<span class="good">${escapeHtml(generationSourceLabel(item.source))}</span>` : ""}
       ${item.is_placeholder ? `<span class="warn">占位题</span>` : ""}
       ${item.seed_priority ? `<span class="good">种子 ${escapeHtml(item.seed_priority)}</span>` : ""}
-      ${item.blind_test ? `<span class="warn">Blind Test</span>` : ""}
       ${item.review_decision ? `<span class="good">审核：${escapeHtml(item.review_decision)}</span>` : ""}
       ${item.has_images ? `<span class="${item.images_available ? "" : "warn"}">${item.images_available ? "含图" : "缺图"}</span>` : ""}
     </div>
@@ -504,7 +536,7 @@ function flowQuestionMeta(item, showReviewStatus = false) {
     short_answer: "综合应用题",
     programming: "综合应用题"
   }[item.question_type] || item.question_type || "单选题";
-  const kpLabel = [item.primary_kp_id, item.primary_kp_name].filter(Boolean).join(" ");
+  const kpLabel = knowledgePointNameById(item.primary_kp_id, item.primary_kp_name);
   const reviewLabel = {
     approved: "已通过",
     rejected: "已拒绝",
@@ -556,9 +588,9 @@ function renderQuestionDetail(item) {
     ` : `<p><b>选项：</b>字段缺失</p>`}
     <p><b>答案：</b>${escapeHtml(item.answer || "缺失")}</p>
     <p><b>解析：</b>${escapeHtml(item.explanation_text || "解析字段缺失")}</p>
-    <p><b>知识点：</b>${knowledgePoints.map(kp => `${escapeHtml(kp.kp_id)} ${escapeHtml(kp.kp_name)}`).join("；") || "未标注"}</p>
+    <p><b>知识点：</b>${knowledgePoints.map(kp => escapeHtml(knowledgePointNameById(kp.kp_id, kp.kp_name))).join("；") || "未标注"}</p>
     <p><b>标签：</b>${tags.map(escapeHtml).join("；") || "无"}</p>
-    <p><b>主知识点：</b>${escapeHtml(item.primary_kp_id || "未标注")} ${escapeHtml(item.primary_kp_name || "")}</p>
+    <p><b>主知识点：</b>${escapeHtml(knowledgePointNameById(item.primary_kp_id, item.primary_kp_name) || "未标注")}</p>
     <p><b>误解标签：</b>${misconceptionTags.map(tag => `${escapeHtml(tag.tag_id)} ${escapeHtml(tag.tag_name)}`).join("；") || "无"}</p>
     <p><b>难度 / Bloom：</b>${difficulty ? escapeHtml(difficulty) : "unlabeled"} / ${bloomLevel ? escapeHtml(bloomLevel) : "unlabeled"}</p>
     <p><b>来源 / 生成：</b>${escapeHtml(item.source_type || "unknown")} / ${escapeHtml(item.generation_status || "unknown")}</p>
@@ -699,7 +731,7 @@ async function loadQuestions(page = state.page) {
   $("#prev-page").disabled = data.page <= 1;
   $("#next-page").disabled = data.page >= data.pages;
   $("#question-list").innerHTML = items.length ? items.map(item => `
-    <article class="question-item ${item.blind_test ? "blind" : ""}" data-question-id="${escapeHtml(item.question_id)}">
+    <article class="question-item" data-question-id="${escapeHtml(item.question_id)}">
       ${questionMeta(item)}
       <h3>${escapeHtml(item.stem_preview)}</h3>
       <div class="question-actions">
@@ -869,9 +901,6 @@ function renderAnalysisData(data) {
   const kpDistribution = Array.isArray(data.knowledge_point_distribution)
     ? data.knowledge_point_distribution
     : [];
-  const kpByType = data.knowledge_point_distribution_by_type || {};
-  const singleKpRows = Array.isArray(kpByType.single_choice) ? kpByType.single_choice : [];
-  const comprehensiveKpRows = Array.isArray(kpByType.short_answer) ? kpByType.short_answer : [];
   $("#analysis-result").innerHTML = `
     <div class="stack">
       <div class="empty-state">${escapeHtml(data.style_summary || "暂无风格摘要")}</div>
@@ -886,36 +915,23 @@ function renderAnalysisData(data) {
         medium: "中等",
         hard: "困难"
       })}
-      <h3>知识点分布</h3>
-      <h4>选择题知识点</h4>
-      ${singleKpRows.map(item => `
-        <div class="health-row">
-          <span>${escapeHtml(item.kp_id)} ${escapeHtml(item.kp_name)}</span>
-          <strong>${item.question_count ?? 0} 题 · ${Math.round((item.ratio || 0) * 100)}%</strong>
-        </div>
-      `).join("") || `<div class="empty-state">暂无选择题知识点分布</div>`}
-      <h4>综合题知识点</h4>
-      ${comprehensiveKpRows.map(item => `
-        <div class="health-row">
-          <span>${escapeHtml(item.kp_id)} ${escapeHtml(item.kp_name)}</span>
-          <strong>${item.question_count ?? 0} 题 · ${Math.round((item.ratio || 0) * 100)}%</strong>
-        </div>
-      `).join("") || `<div class="empty-state">暂无综合题知识点分布</div>`}
-      <h3>选择题薄弱知识点</h3>
+      <h3>选择题知识点（勾选后生成）</h3>
       <div class="stack">
         ${singleCandidates.map(item => `
-          <label class="check-row">
+          <label class="health-row kp-select-row">
             <input type="checkbox" data-single-kp-candidate value="${escapeHtml(item.kp_id)}" ${validSingle.includes(item.kp_id) ? "checked" : ""}>
-            <span>${escapeHtml(item.kp_id)} ${escapeHtml(item.kp_name)} · ${item.question_count ?? 0} 题</span>
+            <span class="kp-label"><strong class="kp-name">${escapeHtml(item.kp_name || knowledgePointNameById(item.kp_id))}</strong><small class="kp-source">${escapeHtml(questionNumbersLabel(item.question_numbers))}</small> · ${item.question_count ?? 0} 题</span>
+            <strong>${Math.round((item.ratio || 0) * 100)}%</strong>
           </label>
         `).join("") || `<div class="empty-state">暂无可选选择题知识点</div>`}
       </div>
-      <h3>综合题薄弱知识点</h3>
+      <h3>综合题知识点（勾选后生成）</h3>
       <div class="stack">
         ${comprehensiveCandidates.map(item => `
-          <label class="check-row">
+          <label class="health-row kp-select-row">
             <input type="checkbox" data-comprehensive-kp-candidate value="${escapeHtml(item.kp_id)}" ${validComprehensive.includes(item.kp_id) ? "checked" : ""}>
-            <span>${escapeHtml(item.kp_id)} ${escapeHtml(item.kp_name)} · ${item.question_count ?? 0} 题</span>
+            <span class="kp-label"><strong class="kp-name">${escapeHtml(item.kp_name || knowledgePointNameById(item.kp_id))}</strong><small class="kp-source">${escapeHtml(questionNumbersLabel(item.question_numbers))}</small> · ${item.question_count ?? 0} 题</span>
+            <strong>${Math.round((item.ratio || 0) * 100)}%</strong>
           </label>
         `).join("") || `<div class="empty-state">暂无可选综合题知识点</div>`}
       </div>
@@ -1104,16 +1120,24 @@ function renderGenerationContext() {
   const flow = state.flow;
   const singleKps = flow.selected_single_kp_ids || [];
   const comprehensiveKps = flow.selected_comprehensive_kp_ids || [];
-  const ready = Boolean(flow.upload_id && flow.analysis_id && (singleKps.length || comprehensiveKps.length));
+  const singleNames = singleKps.map(kpId => knowledgePointNameById(kpId)).filter(Boolean);
+  const comprehensiveNames = comprehensiveKps.map(kpId => knowledgePointNameById(kpId)).filter(Boolean);
+  const hasManualSingle = Boolean($("#gen-single-manual-knowledge")?.value.trim());
+  const hasManualComprehensive = Boolean($("#gen-comprehensive-manual-knowledge")?.value.trim());
+  const ready = Boolean(
+    flow.upload_id
+    && flow.analysis_id
+    && (singleKps.length || comprehensiveKps.length || hasManualSingle || hasManualComprehensive)
+  );
   $("#generation-context").textContent = ready
-    ? `当前分析：${flow.analysis_id} · 选择题知识点：${singleKps.join("、") || "未选"} · 综合题知识点：${comprehensiveKps.join("、") || "未选"}`
+    ? `当前分析：${flow.analysis_id} · 选择题知识点：${singleNames.join("、") || "未选/可手动输入"} · 综合题知识点：${comprehensiveNames.join("、") || "未选/可手动输入"}`
     : "请先完成样卷分析，并分别在选择题或综合题组选择知识点。";
-  $("#gen-single-knowledge").value = singleKps.join(",");
+  $("#gen-single-knowledge").value = singleNames.join("、") || "未选";
   $("#gen-single-knowledge").readOnly = true;
-  $("#gen-comprehensive-knowledge").value = comprehensiveKps.join(",");
+  $("#gen-comprehensive-knowledge").value = comprehensiveNames.join("、") || "未选";
   $("#gen-comprehensive-knowledge").readOnly = true;
   const jobIds = currentFlowJobIds();
-  $("#generation-to-review").disabled = jobIds.length === 0;
+  setGenerationReviewButtons(jobIds.length === 0);
   if (jobIds.length) {
     $("#generation-state").className = "pill success";
     $("#generation-state").textContent = "已有批次";
@@ -1135,31 +1159,36 @@ async function generateQuestionsByType(questionType) {
   const kps = isSingle
     ? state.flow.selected_single_kp_ids || []
     : state.flow.selected_comprehensive_kp_ids || [];
+  const manualKnowledge = ($(isSingle ? "#gen-single-manual-knowledge" : "#gen-comprehensive-manual-knowledge")).value.trim();
+  const knowledgeValues = [...kps, manualKnowledge].filter(Boolean);
   const count = Math.max(0, Number(($(isSingle ? "#gen-single-count" : "#gen-comprehensive-count")).value || 0));
-  if (!state.flow.upload_id || !state.flow.analysis_id || !kps.length || count < 1 || count > 40) {
-    toast("请完成分析，选择当前题型知识点，并设置 1–40 道题量", true);
+  if (!state.flow.upload_id || !state.flow.analysis_id || !knowledgeValues.length || count < 1 || count > 40) {
+    toast("请完成分析，选择或手动输入当前题型知识点，并设置 1–40 道题量", true);
     showPage("analysis");
     return;
   }
   $("#generation-state").className = "pill warning";
   $("#generation-state").textContent = isSingle ? "单选生成中" : "综合生成中";
-  $("#generation-to-review").disabled = true;
+  setGenerationReviewButtons(true);
   const questionTypeName = isSingle ? "单选题" : "综合应用题";
   const misconceptionTags = isSingle
-    ? $("#gen-misconception").value.split(/[,，\s]+/).filter(Boolean)
+    ? $("#gen-misconception")
+        .value
+        .split(/[,，\s]+/)
+        .map(misconceptionIdByInput)
+        .filter(Boolean)
     : [];
   const body = {
     subject: $("#gen-subject").value || null,
     question_types: [questionTypeName],
     question_type_counts: { [questionTypeName]: count },
-    knowledge_points: kps,
-    knowledge_points_by_type: { [questionTypeName]: kps },
+    knowledge_points: knowledgeValues,
+    knowledge_points_by_type: { [questionTypeName]: knowledgeValues },
     misconception_tag_ids: misconceptionTags,
     difficulty: $("#gen-difficulty").value || null,
     year_from: 2009,
     year_to: 2025,
     count,
-    include_blind_test: false,
     include_fallback: true,
     seed: 2026,
     upload_id: state.flow.upload_id,
@@ -1181,16 +1210,16 @@ async function generateQuestionsByType(questionType) {
       saveFlow({ ...nextFlowJobIds(questionType, data.job_id), paper_id: "" });
       const allItems = await collectGenerationItems();
       renderGenerationResult(allItems, currentFlowJobIds(), statusMessage);
-      $("#generation-to-review").disabled = false;
+      setGenerationReviewButtons(false);
     } else {
       const allItems = await collectGenerationItems().catch(() => []);
       renderGenerationResult(allItems, currentFlowJobIds(), statusMessage, true);
-      $("#generation-to-review").disabled = currentFlowJobIds().length === 0;
+      setGenerationReviewButtons(currentFlowJobIds().length === 0);
     }
   } catch (error) {
     const allItems = await collectGenerationItems().catch(() => []);
     renderGenerationResult(allItems, currentFlowJobIds(), error.message, true);
-    $("#generation-to-review").disabled = currentFlowJobIds().length === 0;
+    setGenerationReviewButtons(currentFlowJobIds().length === 0);
   }
 }
 
@@ -1206,14 +1235,6 @@ $("#generate-form").addEventListener("submit", event => {
   toast("请分别点击“生成单选题”或“生成综合题”", true);
 });
 
-$("#generation-to-review").addEventListener("click", () => {
-  if (!currentFlowJobIds().length) {
-    toast("当前没有可审核的生成批次", true);
-    return;
-  }
-  showPage("review");
-});
-
 async function loadPendingReviews() {
   const jobIds = currentFlowJobIds();
   if (!jobIds.length) {
@@ -1227,10 +1248,12 @@ async function loadPendingReviews() {
       </div>
     `;
     $("#review-to-compose").disabled = true;
+    $("#review-to-compose-top").disabled = true;
     return;
   }
   $("#review-meta").textContent = `正在读取 ${jobIds.length} 个生成批次…`;
   $("#review-to-compose").disabled = true;
+  $("#review-to-compose-top").disabled = true;
   $("#approve-all-review").disabled = true;
   try {
     const payloads = await Promise.all(jobIds.map(jobId =>
@@ -1263,17 +1286,19 @@ async function loadPendingReviews() {
     const comprehensives = items.filter(isComprehensiveQuestion);
     state.currentBatch = { job_ids: jobIds, items };
     $("#review-stats").innerHTML = [
-      ["生成批次", jobIds.length, "单选与综合批次已合并审核"],
-      ["单选题", singles.length, "可单独审核"],
-      ["综合题", comprehensives.length, "可单独审核"],
-      ["已通过", approved, "可进入个性化组卷"],
-      ["已拒绝", rejected, "不会进入组卷"],
-      ["待审核", pending, pending === 0 ? "审核已完成" : "全部审核后进入组卷"]
+      ["生成批次", jobIds.length, "合并审核"],
+      ["单选题", singles.length, "单独审核"],
+      ["综合题", comprehensives.length, "单独审核"],
+      ["已通过", approved, "可组卷"],
+      ["已拒绝", rejected, "不组卷"],
+      ["待审核", pending, pending === 0 ? "已完成" : "待处理"]
     ].map(([label, value, note]) => `
       <article class="stat"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><small>${escapeHtml(note)}</small></article>
     `).join("");
     $("#review-meta").textContent = `当前审核集共 ${items.length} 题 · 已通过 ${approved} · 已拒绝 ${rejected} · 待审核 ${pending}`;
-    $("#review-to-compose").disabled = !(pending === 0 && approved > 0);
+    const canCompose = pending === 0 && approved > 0;
+    $("#review-to-compose").disabled = !canCompose;
+    $("#review-to-compose-top").disabled = !canCompose;
     $("#approve-all-review").disabled = pending === 0;
     $("#approve-all-review").textContent = pending === 0 ? "无待审核题" : "一键全部通过";
     $("#review-list").innerHTML = items.map(item => {
@@ -1300,6 +1325,7 @@ async function loadPendingReviews() {
     $("#review-meta").textContent = `生成批次读取失败`;
     $("#review-list").innerHTML = `<div class="error-box">${escapeHtml(error.message)}</div>`;
     $("#approve-all-review").disabled = true;
+    $("#review-to-compose-top").disabled = true;
   }
 }
 
@@ -1370,9 +1396,11 @@ document.addEventListener("click", async event => {
 
 $("#refresh-review").addEventListener("click", loadPendingReviews);
 $("#approve-all-review").addEventListener("click", approveAllPendingReviews);
-$("#review-to-compose").addEventListener("click", () => {
-  if ($("#review-to-compose").disabled) return;
-  showPage("compose");
+["#review-to-compose", "#review-to-compose-top"].forEach(selector => {
+  $(selector)?.addEventListener("click", () => {
+    if ($(selector).disabled) return;
+    showPage("compose");
+  });
 });
 
 function renderFlowPaperResult(data, persisted = false) {
@@ -1605,7 +1633,6 @@ $("#flow-compose-form").addEventListener("submit", async event => {
           "单选题": Math.max(0, Number($("#flow-paper-single-score").value || 2)),
           "综合应用题": Math.max(0, Number($("#flow-paper-comprehensive-score").value || 10))
         },
-        include_blind_test: false,
         include_fallback: false,
         seed: 2026
       }),
@@ -1678,7 +1705,6 @@ $("#compose-form")?.addEventListener("submit", async event => {
     year_to: Number($("#paper-year-to").value),
     ratio_basis: $("#ratio-basis").value,
     time_limit: Number($("#paper-time").value),
-    include_blind_test: $("#compose-blind").checked,
     seed: 2026
   };
   if (
@@ -1704,7 +1730,6 @@ $("#compose-form")?.addEventListener("submit", async event => {
     const irtDistribution = Object.entries(data.irt_difficulty_distribution || {});
     const notes = Array.isArray(data.notes) ? data.notes : [];
     state.lastPaper = data;
-    state.blindPapersLoaded = false;
     $("#compose-state").className = payload.success ? "pill success" : "pill warning";
     $("#compose-state").textContent = payload.success ? "完成" : "有冲突";
     $("#compose-result").innerHTML = `
@@ -1755,7 +1780,6 @@ $("#personalized-generate")?.addEventListener("click", async () => {
         weak_knowledge_weights: weights,
         subject: null,
         only_approved: $("#compose-only-approved").checked,
-        include_blind_test: false,
         seed: 2026
       }),
       allowFailure: true
@@ -1764,7 +1788,6 @@ $("#personalized-generate")?.addEventListener("click", async () => {
     if (!data) throw new Error(payload.msg || "个性化组卷失败");
     const selectedItems = visibleQuestions(data.selected_items);
     state.lastPaper = data;
-    state.blindPapersLoaded = false;
     $("#compose-state").className = payload.success ? "pill success" : "pill warning";
     $("#compose-state").textContent = payload.success ? `${selectedItems.length} 道` : "题目不足";
     $("#compose-result").innerHTML = `
@@ -1845,7 +1868,7 @@ function generatedBankMeta(item) {
     <div class="meta">
       <span>${escapeHtml(item.subject)}</span>
       <span>${escapeHtml(item.question_type_label)}</span>
-      <span>${escapeHtml(item.primary_kp_id)} ${escapeHtml(item.primary_kp_name)}</span>
+      <span>${escapeHtml(knowledgePointNameById(item.primary_kp_id, item.primary_kp_name))}</span>
       ${difficulty ? `<span>${escapeHtml(difficulty)}</span>` : `<span class="warn">难度未标注</span>`}
       ${bloomLevel ? `<span>Bloom ${escapeHtml(bloomLevel)}</span>` : `<span class="warn">Bloom 未标注</span>`}
       ${item.misconception_tag ? `<span>${escapeHtml(item.misconception_tag)}</span>` : ""}
@@ -1953,85 +1976,6 @@ $("#generated-bank-filters")?.addEventListener("submit", event => {
 $("#generated-prev")?.addEventListener("click", () => loadGeneratedBank(state.generatedPage - 1).catch(error => toast(error.message, true)));
 $("#generated-next")?.addEventListener("click", () => loadGeneratedBank(state.generatedPage + 1).catch(error => toast(error.message, true)));
 $("#refresh-generated-bank")?.addEventListener("click", loadGeneratedBankPage);
-
-async function loadBlindPapers() {
-  const payload = await api("/api/papers?limit=100");
-  const papers = payload.data || [];
-  $("#blind-paper").innerHTML = papers.length
-    ? papers.map(paper => `<option value="${escapeHtml(paper.paper_id)}">${escapeHtml(paper.title)} · ${escapeHtml(paper.created_at)}</option>`).join("")
-    : `<option value="">请先在组卷页面生成一套试卷</option>`;
-  state.blindPapersLoaded = true;
-}
-
-async function loadBlindSummary() {
-  const payload = await api("/api/reviews/blind/summary");
-  const data = payload.data;
-  $("#blind-state").className = data.total ? "pill success" : "pill";
-  $("#blind-state").textContent = data.total ? `${data.total} 份盲评` : "暂无盲评";
-  const value = score => score == null ? "N/A" : Number(score).toFixed(2);
-  $("#blind-summary").innerHTML = `
-    <div class="health-row"><span>有效样本</span><strong>${data.total}</strong></div>
-    <div class="health-row"><span>整卷接受度</span><strong>${value(data.mean_overall_acceptance)} / 5</strong></div>
-    <div class="health-row"><span>题意清晰度</span><strong>${value(data.mean_clarity)} / 5</strong></div>
-    <div class="health-row"><span>难度适配</span><strong>${value(data.mean_difficulty_fit)} / 5</strong></div>
-    <div class="health-row"><span>题目质量</span><strong>${value(data.mean_item_quality)} / 5</strong></div>
-    <div class="health-row"><span>结构相似度</span><strong>${value(data.mean_structure_similarity)} / 5</strong></div>
-    <h3>处理建议分布</h3>
-    ${Object.entries(data.recommendation_distribution || {}).map(([key, count]) => {
-      const label = { accept: "直接接受", revise: "修改后接受", reject: "暂不使用" }[key] || key;
-      return `<div class="health-row"><span>${escapeHtml(label)}</span><strong>${count}</strong></div>`;
-    }).join("") || `<div class="empty-state">提交第一份盲评后显示分布。</div>`}
-  `;
-}
-
-async function loadBlindPage() {
-  $("#blind-state").className = "pill warning";
-  $("#blind-state").textContent = "加载中";
-  try {
-    if (!state.blindPapersLoaded) await loadBlindPapers();
-    await loadBlindSummary();
-  } catch (error) {
-    $("#blind-state").className = "pill error";
-    $("#blind-state").textContent = "加载失败";
-    $("#blind-summary").innerHTML = `<div class="error-box">${escapeHtml(error.message)}</div>`;
-  }
-}
-
-$("#blind-form")?.addEventListener("submit", async event => {
-  event.preventDefault();
-  const paperId = $("#blind-paper").value;
-  if (!paperId) {
-    toast("请先生成一套可评阅试卷", true);
-    return;
-  }
-  const body = {
-    paper_id: paperId,
-    reviewer_alias: $("#blind-alias").value.trim(),
-    familiarity: $("#blind-familiarity").value,
-    structure_similarity: Number($("#blind-structure").value),
-    clarity: Number($("#blind-clarity").value),
-    difficulty_fit: Number($("#blind-difficulty-fit").value),
-    item_quality: Number($("#blind-quality").value),
-    overall_acceptance: Number($("#blind-acceptance").value),
-    recommendation: $("#blind-recommendation").value,
-    comment: $("#blind-comment").value.trim() || null
-  };
-  try {
-    await api("/api/reviews/blind", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body)
-    });
-    toast("匿名盲评已保存");
-    $("#blind-comment").value = "";
-    await loadBlindSummary();
-    loadMetrics();
-  } catch (error) {
-    toast(error.message, true);
-  }
-});
-
-$("#refresh-blind")?.addEventListener("click", loadBlindPage);
 
 $("#prewarm-cache")?.addEventListener("click", async event => {
   const button = event.currentTarget;
@@ -2153,7 +2097,7 @@ function renderGeneratedQuestionMetrics(snapshot) {
     distribution("生成来源", data.source_distribution),
     `<details><summary>每个知识点题量</summary>${
       (data.knowledge_point_counts || []).map(item => `
-        <div class="health-row"><span>${escapeHtml(item.primary_kp_id)}</span><strong>${item.count}</strong></div>
+        <div class="health-row"><span>${escapeHtml(knowledgePointNameById(item.primary_kp_id))}</span><strong>${item.count}</strong></div>
       `).join("") || '<div class="empty-state">暂无知识点统计</div>'
     }</details>`
   ].join("");

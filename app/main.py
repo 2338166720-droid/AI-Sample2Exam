@@ -29,6 +29,7 @@ from app.paper_order import order_items_by_ids, order_items_by_sample_structure,
 from app.exam_analysis import extract_text_from_file
 from app.generated_question_bank import generated_question_bank
 from core.generation_fallback import generation_fallback
+from core.knowledge_input import resolve_kp_values
 from utils.cache import result_cache
 from core.api_models import (
     BaseResponse,
@@ -992,6 +993,11 @@ def create_generation_request(req: GenerationConstraints):
         normalized_types = ["单选题"]
     if normalized_types != req.question_types:
         req = req.model_copy(update={"question_types": normalized_types})
+    if req.knowledge_points:
+        resolved_points = resolve_kp_values(req.knowledge_points)
+        req = req.model_copy(
+            update={"knowledge_points": [item.kp_id for item in resolved_points]}
+        )
     if req.question_type_counts:
         normalized_type_counts = {
             type_aliases.get(str(key), str(key)): int(value)
@@ -1004,6 +1010,10 @@ def create_generation_request(req: GenerationConstraints):
             ]
             for key, values in (req.knowledge_points_by_type or {}).items()
             if type_aliases.get(str(key), str(key)) in normalized_type_counts
+        }
+        normalized_kp_by_type = {
+            key: [item.kp_id for item in resolve_kp_values(values)]
+            for key, values in normalized_kp_by_type.items()
         }
         req = req.model_copy(
             update={

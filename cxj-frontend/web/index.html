@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI-Sample2Exam · 智能测评工作台</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./styles.css?v=mvp-flow-v5-20261217-7">
+  <link rel="stylesheet" href="./styles.css?v=mvp-flow-v5-20261218-3">
 </head>
 <body>
   <header class="topbar">
@@ -73,18 +73,23 @@
         <div class="page-head">
           <div><p class="eyebrow">Analysis</p><h1>02 样卷分析</h1><p>分析当前上传样例卷，展示题型、难度和知识点分布，并选择下一轮生成的薄弱知识点。</p></div>
         </div>
-        <div class="grid two">
+        <div class="stack page-stack">
           <article class="card">
             <div class="section-head"><h2>当前样例卷</h2><span id="analysis-upload-state" class="pill">等待上传</span></div>
             <div id="analysis-upload-info" class="stack"></div>
             <div class="question-actions">
               <button class="btn primary" id="run-analysis" type="button">分析样例卷</button>
-              <button class="btn" id="analysis-to-generate" type="button" disabled>确认薄弱点并进入 AI 生成</button>
             </div>
           </article>
           <article class="card">
             <div class="section-head"><h2>分析结果</h2><span id="analysis-state" class="pill">尚未分析</span></div>
             <div id="analysis-result" class="empty-state">上传样例卷后点击“分析样例卷”。</div>
+          </article>
+          <article class="card flow-next-card">
+            <div class="flow-next-row">
+              <p>已选薄弱知识点会同步到 AI 生成题目，也可以在生成页手动补充知识点。</p>
+              <button class="btn primary" id="analysis-to-generate" type="button" disabled>确认薄弱点并进入 AI 生成</button>
+            </div>
           </article>
         </div>
       </section>
@@ -94,7 +99,7 @@
           <div><p class="eyebrow">Generation</p><h1>AI 生成题目</h1><p>根据样卷分析选中的薄弱知识点生成候选题，完成后进入当前批次人工审核。</p></div>
         </div>
         <div id="generation-context" class="list-meta">请先完成样卷分析并选择薄弱知识点。</div>
-        <div class="grid two generation-layout">
+        <div class="stack page-stack">
           <form id="generate-form" class="card form-card">
             <div class="form-grid">
               <div class="field"><label>科目</label><select id="gen-subject"><option value="">不限</option></select></div>
@@ -102,26 +107,30 @@
             </div>
             <div class="card generation-type-card">
               <div class="section-head"><h3>选择题生成</h3><span class="pill">单选题</span></div>
-              <div class="field"><label>选择题知识点</label><input id="gen-single-knowledge" placeholder="在样卷分析中选择"></div>
+              <div class="field"><label>样卷选择题知识点</label><input id="gen-single-knowledge" placeholder="在样卷分析中选择" readonly></div>
+              <div class="field"><label>选择题补充知识点</label><input id="gen-single-manual-knowledge" placeholder="例如：我想要考察数据结构B+树的知识点"></div>
               <div class="field"><label>选择题数量</label><input id="gen-single-count" type="number" min="0" max="40" value="5"></div>
-              <div class="field"><label>误解标签（可选）</label><input id="gen-misconception" list="misconception-options" placeholder="例如 MIS-DS-006，可留空"></div>
+              <div class="field"><label>误解标签（可选）</label><input id="gen-misconception" list="misconception-options" placeholder="选择误解标签，可留空"></div>
             </div>
             <div class="card generation-type-card">
               <div class="section-head"><h3>综合题生成</h3><span class="pill">综合应用题</span></div>
-              <div class="field"><label>综合题知识点</label><input id="gen-comprehensive-knowledge" placeholder="在样卷分析中选择"></div>
+              <div class="field"><label>样卷综合题知识点</label><input id="gen-comprehensive-knowledge" placeholder="在样卷分析中选择" readonly></div>
+              <div class="field"><label>综合题补充知识点</label><input id="gen-comprehensive-manual-knowledge" placeholder="例如：计算机组成原理的编码知识点"></div>
               <div class="field"><label>综合题数量</label><input id="gen-comprehensive-count" type="number" min="0" max="40" value="2"></div>
             </div>
-            <label class="check-row"><input id="gen-blind" type="checkbox"><span>允许使用 2026 Blind Test</span></label>
             <div class="question-actions">
               <button class="btn primary" type="button" data-generate-type="single_choice">生成单选题</button>
               <button class="btn" type="button" data-generate-type="short_answer">生成综合题</button>
+              <button class="btn primary generation-review-button" type="button" data-go="review" disabled>进入人工审核</button>
             </div>
           </form>
           <article class="card">
             <div class="section-head"><h2>生成结果</h2><span id="generation-state" class="pill">未运行</span></div>
             <div id="generation-result" class="empty-state">生成后显示任务 ID、模式与候选题目。</div>
             <div class="question-actions">
-              <button class="btn primary" id="generation-to-review" type="button" disabled>进入人工审核</button>
+              <button class="btn primary" type="button" data-generate-type="single_choice">生成单选题</button>
+              <button class="btn" type="button" data-generate-type="short_answer">生成综合题</button>
+              <button class="btn primary generation-review-button" type="button" data-go="review" disabled>进入人工审核</button>
             </div>
           </article>
         </div>
@@ -133,9 +142,10 @@
           <div class="question-actions">
             <button class="btn primary" id="approve-all-review" type="button" disabled>一键全部通过</button>
             <button class="btn" id="refresh-review" type="button">刷新当前批次</button>
+            <button class="btn primary" id="review-to-compose-top" type="button" disabled>进入组卷与导出</button>
           </div>
         </div>
-        <div class="stats" id="review-stats"></div>
+        <div class="stats review-stats" id="review-stats"></div>
         <div class="list-meta" id="review-meta">正在加载…</div>
         <div id="review-list" class="question-list"></div>
         <div class="question-actions">
@@ -169,6 +179,6 @@
   </div>
   <datalist id="misconception-options"></datalist>
   <div id="toast" class="toast" role="status"></div>
-  <script src="./app.js?v=mvp-flow-v5-20261217-3"></script>
+  <script src="./app.js?v=mvp-flow-v5-20261218-3"></script>
 </body>
 </html>

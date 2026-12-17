@@ -216,18 +216,20 @@ class ParseAgent(BaseAgent):
         return blocks
 
     @staticmethod
-    def _extract_section_blocks(body: str) -> list[tuple[str | None, str]]:
-        """按样卷分区抽题；返回 (固定题型, 题干块)。"""
+    def _extract_section_blocks(
+        body: str,
+    ) -> list[tuple[str | None, str, int | None]]:
+        """按样卷分区抽题；返回 (固定题型, 题干块, 题号)。"""
         section_matches: list[tuple[int, int, str]] = []
         for match in _SECTION_SINGLE_RE.finditer(body):
             section_matches.append((match.start(), match.end(), "single_choice"))
         for match in _SECTION_COMPREHENSIVE_RE.finditer(body):
             section_matches.append((match.start(), match.end(), "short_answer"))
         if not section_matches:
-            return [(None, block) for block in ParseAgent._dedupe_blocks(body)]
+            return [(None, block, None) for block in ParseAgent._dedupe_blocks(body)]
 
         section_ranges = ParseAgent._section_ranges(body)
-        results: list[tuple[str | None, str]] = []
+        results: list[tuple[str | None, str, int | None]] = []
         expected_number = 1
         for index, (_, section_end, section_type, section_range) in enumerate(section_ranges):
             section_body = (
@@ -257,7 +259,7 @@ class ParseAgent(BaseAgent):
                 )
                 block = section_body[match.end() : end].strip()
                 if block:
-                    results.append((section_type, block))
+                    results.append((section_type, block, number))
                     accepted_numbers.add(number)
                     if not section_range:
                         expected_number += 1
@@ -399,6 +401,13 @@ class ParseAgent(BaseAgent):
                     "kp_name": default_name,
                     "question_count": question_count,
                     "ratio": 1.0,
+                    "question_numbers": sorted(
+                        {
+                            number
+                            for numbers in type_source_numbers.values()
+                            for number in numbers
+                        }
+                    ),
                 }
             ]
         total_hits = sum(counter.values())
@@ -467,7 +476,7 @@ class ParseAgent(BaseAgent):
         )
         body = self._main_body(text)
         section_blocks = self._extract_section_blocks(body)
-        blocks = [block for _, block in section_blocks]
+        blocks = [block for _, block, _ in section_blocks]
         if not blocks:
             # 没有标准题号时，仅按样卷里真实出现的问句行分析，不做固定题量兜底。
             question_lines = [
@@ -481,16 +490,30 @@ class ParseAgent(BaseAgent):
             section_counts = self._section_question_counts(body)
             block_type_counts: Counter[str] = Counter()
             kp_counters_by_type: dict[str, Counter[tuple[str, str]]] = {}
-            for section_type, block in section_blocks:
+            kp_source_numbers: dict[tuple[str, str], set[int]] = {}
+            type_source_numbers: dict[str, set[int]] = {}
+            type_matched_numbers: dict[str, set[int]] = {}
+            for section_type, block, question_number in section_blocks:
                 question_type = section_type or self._detect_type(block)
                 block_type_counts[question_type] += 1
                 difficulty_counter[self._detect_difficulty(block)] += 1
+                if question_number is not None:
+                    type_source_numbers.setdefault(question_type, set()).add(
+                        question_number
+                    )
                 matched_kp = self._match_kp(block)
                 if matched_kp:
                     kp_counter[matched_kp] += 1
                     kp_counters_by_type.setdefault(question_type, Counter())[
                         matched_kp
                     ] += 1
+                    if question_number is not None:
+                        kp_source_numbers.setdefault(matched_kp, set()).add(
+                            question_number
+                        )
+                        type_matched_numbers.setdefault(question_type, set()).add(
+                            question_number
+                        )
             if section_counts:
                 type_counter = section_counts
             else:
@@ -498,6 +521,7 @@ class ParseAgent(BaseAgent):
             if section_counts and len(section_blocks) < sum(section_counts.values()) * 0.6:
                 kp_counter = Counter()
                 kp_counters_by_type = {}
+                kp_source_numbers = {}
                 for question_type, section_total in section_counts.items():
                     rows = self._kp_rows_for_text(body, subject, section_total)
                     for row in rows:
@@ -517,6 +541,9 @@ class ParseAgent(BaseAgent):
                     "kp_name": kp_name,
                     "question_count": count,
                     "ratio": round(count / question_count, 4) if question_count else 0.0,
+                    "question_numbers": sorted(
+                        kp_source_numbers.get((kp_id, kp_name), set())
+                    ),
                 }
                 for (kp_id, kp_name), count in kp_counter.items()
                 if kp_id in KP_BY_ID
@@ -544,6 +571,9 @@ class ParseAgent(BaseAgent):
                     "ratio": round(count / section_total, 4)
                     if section_total
                     else 0.0,
+                    "question_numbers": sorted(
+                        kp_source_numbers.get((kp_id, kp_name), set())
+                    ),
                 }
                 for (kp_id, kp_name), count in counter.items()
                 if kp_id in KP_BY_ID
@@ -555,6 +585,13 @@ class ParseAgent(BaseAgent):
                 for row in rows:
                     if row["kp_id"] == default_id:
                         row["question_count"] += section_total - row_total
+                        row["question_numbers"] = sorted(
+                            set(row.get("question_numbers") or [])
+                            | (
+                                type_source_numbers.get(question_type, set())
+                                - type_matched_numbers.get(question_type, set())
+                            )
+                        )
                         row["ratio"] = round(
                             row["question_count"] / section_total, 4
                         )
@@ -565,6 +602,10 @@ class ParseAgent(BaseAgent):
                             "kp_id": default_id,
                             "kp_name": default_name,
                             "question_count": section_total - row_total,
+                            "question_numbers": sorted(
+                                type_source_numbers.get(question_type, set())
+                                - type_matched_numbers.get(question_type, set())
+                            ),
                             "ratio": round(
                                 (section_total - row_total) / section_total, 4
                             ),
@@ -578,6 +619,9 @@ class ParseAgent(BaseAgent):
                         "kp_name": default_name,
                         "question_count": section_total,
                         "ratio": 1.0,
+                        "question_numbers": sorted(
+                            type_source_numbers.get(question_type, set())
+                        ),
                     }
                 ]
             knowledge_point_rows_by_type[question_type] = rows

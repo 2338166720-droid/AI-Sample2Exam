@@ -162,6 +162,7 @@ class KnowledgePointDistributionItem(BaseModel):
     kp_name: str
     question_count: int
     ratio: float
+    question_numbers: List[int] = Field(default_factory=list)
 
 
 class ExamAnalysisData(BaseModel):

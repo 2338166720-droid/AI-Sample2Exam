@@ -26,6 +26,8 @@ from pathlib import Path
 from typing import Any, Optional
 
 from agent.question_agent import QuestionAgent
+from core.knowledge_input import resolve_kp_values
+from core.knowledge_points import KP_SUBJECT
 from core.schemas import DifficultyLevel, MCQuestion
 from core.week2_models import (
     GenerationConstraints,
@@ -484,10 +486,13 @@ class GenerationFallback:
         selected_values = kp_values if kp_values is not None else req.knowledge_points
         if selected_values:
             entries: list[dict[str, str]] = []
-            for value in selected_values:
-                raw = str(value)
-                row = kp_by_id.get(raw) or by_name.get(raw)
-                entries.append(normalize(row or {}, raw))
+            for resolved in resolve_kp_values(selected_values):
+                row = kp_by_id.get(resolved.kp_id) or by_name.get(resolved.kp_name)
+                normalized = normalize(row or {}, resolved.kp_id)
+                normalized["subject"] = normalized["subject"] or KP_SUBJECT.get(
+                    resolved.kp_id, ""
+                )
+                entries.append(normalized)
             return entries
         candidates = [
             row
