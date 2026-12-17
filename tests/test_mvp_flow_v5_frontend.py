@@ -53,6 +53,8 @@ def test_v5_flow_state_and_endpoints_are_wired():
     assert "/api/generation/${encodeURIComponent(jobId)}/review" in APP_JS
     assert "generation_job_ids: jobIds" in APP_JS
     assert "knowledge_points: kps" in APP_JS
+    assert "/api/papers/${encodeURIComponent(paperId)}/order" in APP_JS
+    assert 'data-save-paper-order=' in APP_JS
     assert "only_approved: true" in APP_JS
     assert 'get("mockFlow") === "1"' in APP_JS
     assert "/api/reviews/pending" not in APP_JS

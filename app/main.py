@@ -25,6 +25,7 @@ from app.blueprint_service import blueprint_service
 from app.rag_service import rag_search
 from app.runtime_store import RuntimeStore
 from app.paper_export import build_docx, build_json, sanitize_filename
+from app.paper_order import order_items_by_ids, order_items_by_sample_structure, reorder_paper_result
 from app.exam_analysis import extract_text_from_file
 from app.generated_question_bank import generated_question_bank
 from core.generation_fallback import generation_fallback
@@ -62,6 +63,7 @@ from core.week2_models import (
     GenerationResult,
     GenerationReviewRequest,
     MetricsDashboardData,
+    PaperOrderRequest,
     PersonalizedPracticeRequest,
     QuestionPageData,
     RagSearchData,
@@ -1230,6 +1232,8 @@ def compose_preview(params: ComposeParameters):
     result = question_bank.compose(params, decisions)
     if params.use_irt_calibration:
         result = apply_irt_calibration_to_result(result, params.difficulty_distribution)
+    result.selected_items = order_items_by_sample_structure(result.selected_items)
+    result.notes.append("展示顺序已按样卷结构：单选题在前，综合题在后。")
     stored_result = dump_model(result)
     # P-08：保存预览时的题目快照，导出直接读取同一份快照，避免预览/导出不一致。
     stored_result["export_items"] = _selected_export_items(result, decisions)
@@ -1558,6 +1562,8 @@ def _personalized_preview_from_generation_job(
             selected_item.question_type = "single_choice"
         elif selected_item.question_type in {"综合应用题", "programming"}:
             selected_item.question_type = "short_answer"
+    result.selected_items = order_items_by_sample_structure(result.selected_items)
+    result.notes.append("展示顺序已按样卷结构：单选题在前，综合题在后。")
     stored_result = dump_model(result)
     stored_result["export_items"] = _selected_export_items(
         result,
@@ -1596,6 +1602,45 @@ def paper_detail(paper_id: str):
     if not paper:
         return fail("试卷不存在")
     return ok(paper)
+
+
+@app.post(
+    "/api/papers/{paper_id}/order",
+    response_model=BaseResponse,
+    summary="调整试卷题目展示与导出顺序",
+)
+def order_paper(paper_id: str, payload: PaperOrderRequest):
+    paper = store.get_paper(paper_id)
+    if not paper:
+        return fail("试卷不存在")
+    result = paper.get("result") or {}
+    if not result.get("selected_items"):
+        return fail("当前试卷没有可排序题目")
+    try:
+        ordered_result = reorder_paper_result(
+            result,
+            order_mode=payload.order_mode,
+            question_order=payload.question_order,
+        )
+    except ValueError as exc:
+        return fail(str(exc))
+
+    ordered_parameters = dict(paper.get("parameters") or {})
+    ordered_parameters["question_order_mode"] = payload.order_mode
+    ordered_parameters["custom_question_order"] = (
+        list(payload.question_order) if payload.order_mode == "custom" else []
+    )
+    store.save_paper(
+        paper_id=paper_id,
+        title=paper.get("title") or "",
+        parameters=ordered_parameters,
+        result=ordered_result,
+    )
+    updated_paper = store.get_paper(paper_id)
+    return ok(
+        updated_paper,
+        msg="已按样卷结构排序" if payload.order_mode == "sample_structure" else "已保存自定义排序",
+    )
 
 
 @app.get(

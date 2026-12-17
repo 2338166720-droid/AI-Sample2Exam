@@ -313,6 +313,11 @@ class ExportRequest(BaseModel):
     include_rubric: bool = False
 
 
+class PaperOrderRequest(BaseModel):
+    order_mode: Literal["sample_structure", "custom"] = "custom"
+    question_order: List[str] = Field(default_factory=list)
+
+
 class ExportReservation(BaseModel):
     export_id: str
     paper_id: str

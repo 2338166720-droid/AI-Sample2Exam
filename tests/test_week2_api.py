@@ -1513,6 +1513,40 @@ def test_personalized_preview_combines_single_and_comprehensive_jobs():
         "single_choice",
         "short_answer",
     }
+    assert [item["question_type"] for item in paper["selected_items"]] == [
+        "single_choice",
+        "short_answer",
+    ]
+    selected_ids = [item["question_id"] for item in paper["selected_items"]]
+    custom_order = list(reversed(selected_ids))
+    order_response = client.post(
+        f"/api/papers/{paper['paper_id']}/order",
+        json={"order_mode": "custom", "question_order": custom_order},
+    )
+    assert order_response.status_code == 200
+    order_payload = order_response.json()
+    assert order_payload["success"] is True
+    ordered_result = order_payload["data"]["result"]
+    assert [item["question_id"] for item in ordered_result["selected_items"]] == custom_order
+    assert [item["question_id"] for item in ordered_result["export_items"]] == custom_order
+    assert order_payload["data"]["parameters"]["question_order_mode"] == "custom"
+    assert order_payload["data"]["parameters"]["custom_question_order"] == custom_order
+
+    export_response = client.get(
+        f"/api/papers/{paper['paper_id']}/export",
+        params={"format": "json", "include_answers": True},
+    )
+    assert export_response.status_code == 200
+    export_payload = json.loads(export_response.content)
+    assert [item["question_id"] for item in export_payload["questions"]] == custom_order
+    assert [item["question_id"] for item in export_payload["answers"]] == custom_order
+
+    invalid_order_response = client.post(
+        f"/api/papers/{paper['paper_id']}/order",
+        json={"order_mode": "custom", "question_order": ["not-in-paper"]},
+    )
+    assert invalid_order_response.status_code == 200
+    assert invalid_order_response.json()["success"] is False
     assert paper["total_score_actual"] == 12
     score_check = next(item for item in paper["constraint_report"] if item["name"] == "总分")
     assert score_check["passed"] is True

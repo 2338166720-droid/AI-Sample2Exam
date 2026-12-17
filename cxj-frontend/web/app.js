@@ -1356,12 +1356,24 @@ function renderFlowPaperResult(data, persisted = false) {
       ${constraints.length ? `<div>${constraints.map(item => `
         <div class="constraint-row"><span>${escapeHtml(item.name)}</span><span>${escapeHtml(item.message || "")}</span><span class="pill ${item.passed ? "success" : "warning"}">${item.passed ? "通过" : "未满足"}</span></div>
       `).join("")}</div>` : ""}
-      <div class="result-list">${selectedItems.slice(0, 10).map(item => `
-        <article>
-          ${flowQuestionMeta(item)}
-          <b>${escapeHtml(item.stem_preview || item.stem_text || "题干缺失")}</b>
-        </article>
-      `).join("") || `<div class="empty-state">当前试卷没有可展示的题目。</div>`}</div>
+      <div class="section-head"><h4>题目顺序</h4><span>默认按样卷结构排序</span></div>
+      <div class="question-actions">
+        <button class="btn" type="button" data-paper-order="sample_structure" data-order-paper="${escapeHtml(paperId)}">按样卷结构排序</button>
+        <button class="btn primary" type="button" data-save-paper-order="${escapeHtml(paperId)}">保存自定义排序</button>
+      </div>
+      <div class="result-list" id="paper-order-list">
+        ${selectedItems.map((item, index) => `
+          <article class="order-row" data-question-id="${escapeHtml(item.question_id)}">
+            <div>
+              <b>${index + 1}. ${escapeHtml(item.stem_preview || item.stem_text || "题干缺失")}</b>
+            </div>
+            <div class="question-actions">
+              <button class="btn small" type="button" data-paper-order-move="up" ${index === 0 ? "disabled" : ""}>上移</button>
+              <button class="btn small" type="button" data-paper-order-move="down" ${index === selectedItems.length - 1 ? "disabled" : ""}>下移</button>
+            </div>
+          </article>
+        `).join("") || `<div class="empty-state">当前试卷没有可展示的题目。</div>`}
+      </div>
       <div class="question-actions export-actions">
         <button class="btn primary" type="button" data-export-paper="${escapeHtml(paperId)}" data-export-format="docx" data-include-answers="true">下载 Word 含答案</button>
         <button class="btn" type="button" data-export-paper="${escapeHtml(paperId)}" data-export-format="docx" data-include-answers="false">下载 Word 学生卷</button>
@@ -1370,6 +1382,50 @@ function renderFlowPaperResult(data, persisted = false) {
     </div>
   `;
 }
+
+document.addEventListener("click", async event => {
+  const moveButton = event.target.closest("[data-paper-order-move]");
+  if (moveButton) {
+    const row = moveButton.closest(".order-row");
+    if (!row) return;
+    if (moveButton.dataset.paperOrderMove === "up" && row.previousElementSibling) {
+      row.previousElementSibling.before(row);
+    } else if (moveButton.dataset.paperOrderMove === "down" && row.nextElementSibling) {
+      row.nextElementSibling.after(row);
+    }
+    document.querySelectorAll("#paper-order-list .order-row").forEach((item, index) => {
+      const title = item.querySelector("b");
+      if (title) title.textContent = `${index + 1}. ${title.textContent.replace(/^\d+\.\s*/, "")}`;
+    });
+    return;
+  }
+
+  const sampleButton = event.target.closest("[data-paper-order]");
+  const saveButton = event.target.closest("[data-save-paper-order]");
+  if (!sampleButton && !saveButton) return;
+  const paperId = (sampleButton || saveButton)?.dataset.orderPaper || (sampleButton || saveButton)?.dataset.savePaperOrder;
+  if (!paperId) return;
+  try {
+    const body = sampleButton
+      ? { order_mode: "sample_structure" }
+      : {
+          order_mode: "custom",
+          question_order: [...document.querySelectorAll("#paper-order-list .order-row")]
+            .map(item => item.dataset.questionId)
+            .filter(Boolean)
+        };
+    const payload = await api(`/api/papers/${encodeURIComponent(paperId)}/order`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    if (!payload.success || !payload.data) throw new Error(payload.msg || "排序保存失败");
+    renderFlowPaperResult(payload.data);
+    toast(payload.msg || "排序已保存");
+  } catch (error) {
+    toast(error.message, true);
+  }
+});
 
 async function loadFlowComposePage() {
   const jobIds = currentFlowJobIds();
