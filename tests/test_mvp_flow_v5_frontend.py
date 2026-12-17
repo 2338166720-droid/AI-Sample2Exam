@@ -32,6 +32,8 @@ def test_v5_flow_nav_order_and_analysis_page():
     assert 'data-page="dashboard"' not in INDEX_HTML
     assert 'id="analysis"' in INDEX_HTML
     assert 'id="run-analysis"' in INDEX_HTML
+    assert 'id="approve-all-review"' in INDEX_HTML
+    assert 'approveAllPendingReviews' in APP_JS
     assert 'id="analysis-to-generate"' in INDEX_HTML
     assert 'id="gen-year-from"' not in INDEX_HTML
     assert 'id="gen-year-to"' not in INDEX_HTML

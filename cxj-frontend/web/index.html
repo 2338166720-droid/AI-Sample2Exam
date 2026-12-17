@@ -103,13 +103,13 @@
             <div class="card generation-type-card">
               <div class="section-head"><h3>选择题生成</h3><span class="pill">单选题</span></div>
               <div class="field"><label>选择题知识点</label><input id="gen-single-knowledge" placeholder="在样卷分析中选择"></div>
-              <div class="field"><label>选择题数量</label><input id="gen-single-count" type="number" min="0" max="20" value="5"></div>
+              <div class="field"><label>选择题数量</label><input id="gen-single-count" type="number" min="0" max="40" value="5"></div>
               <div class="field"><label>误解标签（可选）</label><input id="gen-misconception" list="misconception-options" placeholder="例如 MIS-DS-006，可留空"></div>
             </div>
             <div class="card generation-type-card">
               <div class="section-head"><h3>综合题生成</h3><span class="pill">综合应用题</span></div>
               <div class="field"><label>综合题知识点</label><input id="gen-comprehensive-knowledge" placeholder="在样卷分析中选择"></div>
-              <div class="field"><label>综合题数量</label><input id="gen-comprehensive-count" type="number" min="0" max="20" value="2"></div>
+              <div class="field"><label>综合题数量</label><input id="gen-comprehensive-count" type="number" min="0" max="40" value="2"></div>
             </div>
             <label class="check-row"><input id="gen-blind" type="checkbox"><span>允许使用 2026 Blind Test</span></label>
             <div class="question-actions">
@@ -130,7 +130,10 @@
       <section class="page" id="review">
         <div class="page-head">
           <div><p class="eyebrow">Teacher review</p><h1>04 人工审核</h1><p>只审核当前生成批次；拒绝时必须填写原因，通过和拒绝结果会保存到当前批次。</p></div>
-          <button class="btn" id="refresh-review">刷新当前批次</button>
+          <div class="question-actions">
+            <button class="btn primary" id="approve-all-review" type="button" disabled>一键全部通过</button>
+            <button class="btn" id="refresh-review" type="button">刷新当前批次</button>
+          </div>
         </div>
         <div class="stats" id="review-stats"></div>
         <div class="list-meta" id="review-meta">正在加载…</div>
@@ -166,6 +169,6 @@
   </div>
   <datalist id="misconception-options"></datalist>
   <div id="toast" class="toast" role="status"></div>
-  <script src="./app.js?v=mvp-flow-v5-20261217-2"></script>
+  <script src="./app.js?v=mvp-flow-v5-20261217-3"></script>
 </body>
 </html>

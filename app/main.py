@@ -1063,7 +1063,8 @@ def create_generation_request(req: GenerationConstraints):
         note = outcome.note
         if items and source:
             for item in items:
-                item.source = source  # type: ignore[attr-defined]
+                if not item.source:
+                    item.source = source  # type: ignore[attr-defined]
     except Exception as exc:
         logger.exception(f"[generation] 三级兜底调度异常：{exc}")
         items = []

@@ -359,7 +359,12 @@ class GenerationFallback:
             return False
         return True
 
-    def _select_cache(self, req: GenerationConstraints) -> list[QuestionDetail]:
+    def _select_cache(
+        self,
+        req: GenerationConstraints,
+        *,
+        desired_count: int | None = None,
+    ) -> list[QuestionDetail]:
         rows = _read_jsonl(self.cache_path)
         if not rows:
             return []
@@ -369,10 +374,11 @@ class GenerationFallback:
             if trace.get("final_question_id")
         }
         matched = [row for row in rows if self._cache_matches(row, req)]
-        if len(matched) < req.count:
+        needed = max(1, int(desired_count or req.count))
+        if len(matched) < needed:
             return []
         rng = random.Random(req.seed) if req.seed is not None else random.Random()
-        chosen = rng.sample(matched, req.count)
+        chosen = rng.sample(matched, needed)
         items: list[QuestionDetail] = []
         for row in chosen:
             question_id = str(row.get("question_id") or row.get("id") or "")
@@ -759,7 +765,10 @@ class GenerationFallback:
                 raw = json.loads(str(response.get("content") or ""))
             except json.JSONDecodeError:
                 raw = None
-        issues = self._validate_comprehensive_raw(raw, slot)
+        if not response.get("success"):
+            issues = [str(response.get("msg") or "LLM 调用失败")]
+        else:
+            issues = self._validate_comprehensive_raw(raw, slot)
         is_valid = bool(raw) and not issues
         trace = {
             "trace_id": f"p5-trace-{uuid.uuid4().hex}",
@@ -1081,14 +1090,16 @@ class GenerationFallback:
                 items.append(detail)
             if failure:
                 failures.append(failure)
-        accepted = len(items) == req.count
+        accepted = bool(items)
         for trace in traces:
             trace["used_for_response"] = bool(accepted and trace.get("success"))
         self._append_jsonl(self.trace_path, traces)
         self._append_jsonl(self.failure_path, failures)
-        if accepted:
+        if not accepted:
+            return [], "LLM 未生成有效题，降级到缓存题"
+        if len(items) == req.count:
             return items, ""
-        return [], f"LLM 有效题 {len(items)}/{req.count}，降级到缓存题"
+        return items, f"LLM 部分成功：有效题 {len(items)}/{req.count}"
 
     def generate(
         self,
@@ -1111,11 +1122,119 @@ class GenerationFallback:
                 }
             )
             if llm_items:
+                live_items = llm_items[: req.count]
+                if len(live_items) == req.count:
+                    return FallbackOutcome(
+                        items=live_items,
+                        source="llm",
+                        mode="llm_live_generation",
+                        note="LLM 实时生成成功。",
+                        attempts=attempts,
+                    )
+
+                remaining = req.count - len(live_items)
+                fallback_items: list[QuestionDetail] = []
+                fallback_sources: list[str] = []
+                try:
+                    cache_candidates = self._select_cache(
+                        req, desired_count=remaining
+                    )
+                    attempts.append(
+                        {
+                            "tier": "cache",
+                            "source": "cache",
+                            "count": len(cache_candidates),
+                            "success": bool(cache_candidates),
+                            "reason": (
+                                "ok"
+                                if cache_candidates
+                                else "缓存可用题不足或不可用"
+                            ),
+                        }
+                    )
+                    if cache_candidates:
+                        fallback_items.extend(cache_candidates)
+                        fallback_sources.append("缓存题")
+                except Exception as exc:
+                    logger.warning(f"[generation_fallback] 缓存补齐失败：{exc}")
+                    attempts.append(
+                        {
+                            "tier": "cache",
+                            "source": "cache",
+                            "count": 0,
+                            "success": False,
+                            "reason": f"异常：{exc}",
+                        }
+                    )
+
+                if len(fallback_items) < remaining:
+                    try:
+                        frozen_candidates = self._select_frozen(req, decisions)
+                        attempts.append(
+                            {
+                                "tier": "frozen",
+                                "source": "frozen",
+                                "count": len(frozen_candidates),
+                                "success": bool(frozen_candidates),
+                                "reason": (
+                                    "ok"
+                                    if frozen_candidates
+                                    else "冻结题库无满足约束题目"
+                                ),
+                            }
+                        )
+                        if frozen_candidates:
+                            fallback_items.extend(frozen_candidates)
+                            fallback_sources.append("冻结题库")
+                    except Exception as exc:
+                        logger.warning(
+                            f"[generation_fallback] 冻结题库补齐失败：{exc}"
+                        )
+                        attempts.append(
+                            {
+                                "tier": "frozen",
+                                "source": "frozen",
+                                "count": 0,
+                                "success": False,
+                                "reason": f"异常：{exc}",
+                            }
+                        )
+
+                seen_ids = {
+                    str(item.question_id or item.id or "") for item in live_items
+                }
+                combined_items = list(live_items)
+                for item in fallback_items:
+                    if len(combined_items) >= req.count:
+                        break
+                    question_id = str(item.question_id or item.id or "")
+                    if not question_id or question_id in seen_ids:
+                        continue
+                    combined_items.append(item)
+                    seen_ids.add(question_id)
+
+                filled = len(combined_items) - len(live_items)
+                if filled:
+                    note = (
+                        f"LLM 部分成功：有效题 {len(live_items)}/{req.count}；"
+                        f"已用 {'/'.join(fallback_sources)} 补齐 {filled} 道。"
+                    )
+                    return FallbackOutcome(
+                        items=combined_items[: req.count],
+                        source="llm",
+                        mode="llm_partial_fallback",
+                        note=note,
+                        attempts=attempts,
+                    )
+
                 return FallbackOutcome(
-                    items=llm_items[: req.count],
+                    items=live_items,
                     source="llm",
                     mode="llm_live_generation",
-                    note="LLM 实时生成成功。",
+                    note=(
+                        f"LLM 部分成功：有效题 {len(live_items)}/{req.count}；"
+                        "缓存与冻结题库无可补齐题目。"
+                    ),
                     attempts=attempts,
                 )
         except Exception as exc:

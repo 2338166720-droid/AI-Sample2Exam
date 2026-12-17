@@ -222,7 +222,7 @@ curl -L -o exam.docx \
 | 生成总是 `source=frozen` 而不是 `llm` | 检查 `.env` 是否有 `OPENAI_API_KEY`、base_url 是否可达、服务日志是否有超时；检查 `data/runtime/mvp_generation/p5_live_failure_samples_v1.jsonl`；标签/非单选题请求按设计跳过 LLM |
 | `source=cache` 不出现 | 请求条件过窄导致缓存匹配数不足 `count`（缓存 15 题），按设计降级 frozen；放宽条件或看 `outcome.attempts` 日志 |
 | 生成 `success=false` | 三级均无结果；放宽 subject/knowledge_points/difficulty/year；确认 `is_placeholder` 不可被绕过 |
-| 组卷返回 422 | 检查比例之和 1.0±0.02、`year_from <= year_to`、`question_count` 1–100（预览）/1–20（生成）、枚举值 |
+| 组卷返回 422 | 检查比例之和 1.0±0.02、`year_from <= year_to`、`question_count` 1–100（预览）/1–40（生成）、枚举值 |
 | 组卷预览 `success=false` 但有 data | 题量或总分硬约束未满足，查看 `constraint_report`，调整题量/分值 |
 | 严格组卷返回空 | 自定义题池全是占位题或题型不匹配；不传 `question_pool` 使用 184 可用池 |
 | 导出 404 / 422 | 确认 `paper_id` 来自组卷响应且已保存；检查 `selected_items` 非空且非占位；导出用 GET 不是 POST |

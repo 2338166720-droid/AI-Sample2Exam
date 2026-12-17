@@ -58,6 +58,43 @@ class ValidLLM:
         }
 
 
+class PartialLLM:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def call(self, prompt: str, system_prompt: str = "", json_mode: bool = False):
+        self.calls += 1
+        if self.calls == 1:
+            raw = {
+                "stem": "关于时间复杂度分析的测试题干（ ）。",
+                "options": [
+                    {"label": "A", "text": "O(n)"},
+                    {"label": "B", "text": "O(n^2)"},
+                    {"label": "C", "text": "O(log n)"},
+                    {"label": "D", "text": "O(1)"},
+                ],
+                "answer": "B",
+                "analysis": "最高阶项为 n^2，忽略常数系数后为 O(n^2)，故选 B。",
+                "difficulty": 3,
+                "misconception_tag_id": "MIS-DS-001",
+                "misconception_tag": "时间复杂度分析复杂度误判",
+            }
+            return {
+                "success": True,
+                "content": json.dumps(raw, ensure_ascii=False),
+                "input_tokens": 100,
+                "output_tokens": 80,
+                "msg": "ok",
+            }
+        return {
+            "success": False,
+            "content": "",
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "msg": "timeout",
+        }
+
+
 def _fallback(tmp_path: Path, llm) -> GenerationFallback:
     return GenerationFallback(
         llm_client=llm,
@@ -122,6 +159,31 @@ def test_llm_failure_falls_back_to_cache_and_persists_failure(tmp_path):
     ]
     assert len(failures) == 5
     assert all(row["stage"] == "P5_generation_llm" for row in failures)
+
+
+def test_llm_partial_success_keeps_live_and_fills_remaining(tmp_path):
+    llm = PartialLLM()
+    fb = GenerationFallback(
+        llm_client=llm,
+        trace_path=tmp_path / "trace.jsonl",
+        failure_path=tmp_path / "failures.jsonl",
+        max_workers=1,
+    )
+    req = GenerationConstraints(
+        knowledge_points=["KP-001"],
+        difficulty="medium",
+        count=2,
+        seed=42,
+    )
+    outcome = fb.generate(req, {})
+    assert outcome.success is True
+    assert outcome.source == "llm"
+    assert outcome.mode == "llm_partial_fallback"
+    assert len(outcome.items) == 2
+    assert "部分成功" in outcome.note
+    assert outcome.items[0].source == "llm"
+    assert outcome.items[0].validation_status == "passed"
+    assert outcome.items[1].source in {"cache", "frozen"}
 
 
 def test_cache_insufficient_falls_back_to_frozen_without_placeholders(tmp_path):

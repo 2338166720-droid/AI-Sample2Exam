@@ -121,7 +121,7 @@ class GenerationConstraints(BaseModel):
     misconception_tag_ids: List[str] = Field(default_factory=list)
     year_from: int = Field(default=2009, ge=2009, le=2026)
     year_to: int = Field(default=2025, ge=2009, le=2026)
-    count: int = Field(default=5, ge=1, le=20)
+    count: int = Field(default=5, ge=1, le=40)
     include_blind_test: bool = False
     include_fallback: bool = False
     seed: Optional[int] = None

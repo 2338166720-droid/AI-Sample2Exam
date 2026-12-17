@@ -1136,8 +1136,8 @@ async function generateQuestionsByType(questionType) {
     ? state.flow.selected_single_kp_ids || []
     : state.flow.selected_comprehensive_kp_ids || [];
   const count = Math.max(0, Number(($(isSingle ? "#gen-single-count" : "#gen-comprehensive-count")).value || 0));
-  if (!state.flow.upload_id || !state.flow.analysis_id || !kps.length || count < 1 || count > 20) {
-    toast("请完成分析，选择当前题型知识点，并设置 1–20 道题量", true);
+  if (!state.flow.upload_id || !state.flow.analysis_id || !kps.length || count < 1 || count > 40) {
+    toast("请完成分析，选择当前题型知识点，并设置 1–40 道题量", true);
     showPage("analysis");
     return;
   }
@@ -1231,6 +1231,7 @@ async function loadPendingReviews() {
   }
   $("#review-meta").textContent = `正在读取 ${jobIds.length} 个生成批次…`;
   $("#review-to-compose").disabled = true;
+  $("#approve-all-review").disabled = true;
   try {
     const payloads = await Promise.all(jobIds.map(jobId =>
       api(`/api/generation/${encodeURIComponent(jobId)}`)
@@ -1273,6 +1274,8 @@ async function loadPendingReviews() {
     `).join("");
     $("#review-meta").textContent = `当前审核集共 ${items.length} 题 · 已通过 ${approved} · 已拒绝 ${rejected} · 待审核 ${pending}`;
     $("#review-to-compose").disabled = !(pending === 0 && approved > 0);
+    $("#approve-all-review").disabled = pending === 0;
+    $("#approve-all-review").textContent = pending === 0 ? "无待审核题" : "一键全部通过";
     $("#review-list").innerHTML = items.map(item => {
       const options = Array.isArray(item.options) ? item.options : [];
       return `
@@ -1296,6 +1299,44 @@ async function loadPendingReviews() {
   } catch (error) {
     $("#review-meta").textContent = `生成批次读取失败`;
     $("#review-list").innerHTML = `<div class="error-box">${escapeHtml(error.message)}</div>`;
+    $("#approve-all-review").disabled = true;
+  }
+}
+
+async function approveAllPendingReviews() {
+  const pendingItems = (state.currentBatch?.items || [])
+    .filter(item => item.review_status === "pending_review")
+    .filter(item => item._generation_job_id && item.question_id);
+  if (!pendingItems.length) {
+    toast("当前没有待审核题", true);
+    return;
+  }
+  const button = $("#approve-all-review");
+  button.disabled = true;
+  let completed = 0;
+  try {
+    for (const item of pendingItems) {
+      button.textContent = `通过中 ${completed + 1}/${pendingItems.length}`;
+      await api(`/api/generation/${encodeURIComponent(item._generation_job_id)}/review`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question_id: item.question_id,
+          decision: "approve",
+          reason_code: null,
+          comment: null,
+          reviewer: "陈星洁"
+        })
+      });
+      completed += 1;
+    }
+    saveFlow({ paper_id: "" });
+    toast(`已全部通过 ${completed} 题`);
+  } catch (error) {
+    toast(error.message, true);
+  } finally {
+    button.textContent = "一键全部通过";
+    await loadPendingReviews();
   }
 }
 
@@ -1328,6 +1369,7 @@ document.addEventListener("click", async event => {
 });
 
 $("#refresh-review").addEventListener("click", loadPendingReviews);
+$("#approve-all-review").addEventListener("click", approveAllPendingReviews);
 $("#review-to-compose").addEventListener("click", () => {
   if ($("#review-to-compose").disabled) return;
   showPage("compose");
