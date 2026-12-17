@@ -31,21 +31,14 @@ _ANSWER_SECTION_RE = re.compile(
     r"(?m)^[ \t]*(?:参考答案|答案与解析|答案及解析|参考答案与解析|参考答案及解析)"
 )
 _SECTION_SINGLE_RE = re.compile(
-    r"(?m)^[ \t]*[一二I1][ \t]*[、.．][ \t]*(?:单项选择题|单选题)"
+    r"(?:[一二I1][ \t]*[、.．][ \t]*)?(?:单项选择题|单选题)"
 )
 _SECTION_COMPREHENSIVE_RE = re.compile(
-    r"(?m)^[ \t]*[二三II23][ \t]*[、.．][ \t]*(?:综合应用题|综合题|简答题)"
+    r"(?:[二三II23][ \t]*[、.．][ \t]*)?(?:综合应用题|综合题|简答题)"
 )
 _QUESTION_RANGE_RE = re.compile(
-    r"第[ \t]*(\d{1,3})[ \t]*[〜~～\-—至][ \t]*(\d{1,3})[ \t]*小题"
+    r"(?:第[ \t]*)?(\d{1,3})[ \t]*[^\d\n]{0,4}?[ \t]*(\d{1,3})[ \t]*小题"
 )
-_OCR_SUBJECTS = ("数据结构", "计算机组成原理", "操作系统", "计算机网络")
-_OCR_SUBJECT_COUNTS = {
-    "数据结构": (11, 2),
-    "计算机组成原理": (11, 2),
-    "操作系统": (10, 2),
-    "计算机网络": (8, 1),
-}
 _DEFAULT_KP_BY_SUBJECT = {
     "数据结构": "时间复杂度分析",
     "计算机组成原理": "计算机系统层次结构",
@@ -127,6 +120,16 @@ def _normalize_text(value: str) -> str:
     )
 
 
+def _collapse_ocr_spaces(value: str) -> str:
+    """合并 Windows OCR 在中文字符间插入的空格，保留题号后的标点。"""
+    return re.sub(
+        r"(?<=[\u4e00-\u9fff])[\t ]+(?=[\u4e00-\u9fff\d（(])|"
+        r"(?<=[\d）)])[\t ]+(?=[\u4e00-\u9fff（(])",
+        "",
+        value,
+    )
+
+
 def _ratio_dict(counts: dict[str, int], total: int, keys: list[str] | None = None) -> dict[str, float]:
     keys = keys or list(counts)
     if total <= 0:
@@ -172,6 +175,33 @@ class ParseAgent(BaseAgent):
         return exam_text[: match.start()].strip() if match else exam_text
 
     @staticmethod
+    def _section_ranges(body: str) -> list[tuple[int, int, str, tuple[int, int] | None]]:
+        """返回 (section_start, section_end, section_type, question_range)。"""
+        section_matches: list[tuple[int, int, str]] = []
+        for match in _SECTION_SINGLE_RE.finditer(body):
+            section_matches.append((match.start(), match.end(), "single_choice"))
+        for match in _SECTION_COMPREHENSIVE_RE.finditer(body):
+            section_matches.append((match.start(), match.end(), "short_answer"))
+        section_matches.sort()
+        ranges: list[tuple[int, int, str, tuple[int, int] | None]] = []
+        for index, (section_start, section_end, section_type) in enumerate(section_matches):
+            section_body = (
+                body[section_end : section_matches[index + 1][0]]
+                if index + 1 < len(section_matches)
+                else body[section_end:]
+            )
+            range_match = _QUESTION_RANGE_RE.search(section_body[:240])
+            section_range = None
+            if range_match:
+                first = int(range_match.group(1))
+                last = int(range_match.group(2))
+                if first > last:
+                    first, last = last, first
+                section_range = (first, last)
+            ranges.append((section_start, section_end, section_type, section_range))
+        return ranges
+
+    @staticmethod
     def _dedupe_blocks(body: str) -> list[str]:
         matches = list(_QUESTION_START_RE.finditer(body))
         if not matches:
@@ -196,20 +226,14 @@ class ParseAgent(BaseAgent):
         if not section_matches:
             return [(None, block) for block in ParseAgent._dedupe_blocks(body)]
 
-        section_matches.sort()
+        section_ranges = ParseAgent._section_ranges(body)
         results: list[tuple[str | None, str]] = []
         expected_number = 1
-        for index, (_, section_end, section_type) in enumerate(section_matches):
+        for index, (_, section_end, section_type, section_range) in enumerate(section_ranges):
             section_body = (
                 body[section_end : section_matches[index + 1][0]]
                 if index + 1 < len(section_matches)
                 else body[section_end:]
-            )
-            range_match = _QUESTION_RANGE_RE.search(section_body)
-            section_range = (
-                (int(range_match.group(1)), int(range_match.group(2)))
-                if range_match
-                else None
             )
             matches = list(_QUESTION_START_RE.finditer(section_body))
             accepted_numbers: set[int] = set()
@@ -404,87 +428,6 @@ class ParseAgent(BaseAgent):
         return rows
 
     @staticmethod
-    def _infer_ocr_analysis(
-        exam_text: str, subject: str
-    ) -> dict[str, Any] | None:
-        """识别 408 扫描版 OCR 文本；识别失败时返回 None，不使用固定 10 题兜底。"""
-        text = _normalize_text(exam_text).replace(" ", "").replace("　", "")
-        if "408" not in text or not all(item in text for item in _OCR_SUBJECTS):
-            return None
-        positions = {
-            item: text.find(item)
-            for item in _OCR_SUBJECTS
-            if text.find(item) >= 0
-        }
-        if len(positions) < 4:
-            return None
-        ordered_subjects = sorted(positions, key=positions.get)
-        section_texts: dict[str, str] = {}
-        for index, subject_name in enumerate(ordered_subjects):
-            start = positions[subject_name]
-            end = (
-                positions[ordered_subjects[index + 1]]
-                if index + 1 < len(ordered_subjects)
-                else len(text)
-            )
-            section_texts[subject_name] = text[start:end]
-
-        type_counter: Counter[str] = Counter()
-        difficulty_counter: Counter[str] = Counter()
-        kp_counter: Counter[tuple[str, str]] = Counter()
-        section_counts: dict[str, Counter[str]] = {}
-        kp_counters_by_type: dict[str, Counter[tuple[str, str]]] = {}
-        for subject_name, section_text in section_texts.items():
-            single_count, comprehensive_count = _OCR_SUBJECT_COUNTS[subject_name]
-            subject_rows = ParseAgent._kp_rows_for_text(
-                section_text, subject_name, single_count + comprehensive_count
-            )
-            for row in subject_rows:
-                pair = (row["kp_id"], row["kp_name"])
-                kp_counter[pair] += row["question_count"]
-                kp_counters_by_type.setdefault("single_choice", Counter())[pair] += (
-                    round(row["question_count"] * single_count / (single_count + comprehensive_count))
-                )
-                kp_counters_by_type.setdefault("short_answer", Counter())[pair] += (
-                    row["question_count"]
-                    - round(row["question_count"] * single_count / (single_count + comprehensive_count))
-                )
-            type_counter["single_choice"] += single_count
-            type_counter["short_answer"] += comprehensive_count
-            section_counts["single_choice"] = type_counter
-            section_counts["short_answer"] = type_counter
-            difficulty_counter["medium"] += single_count
-            difficulty_counter["hard"] += comprehensive_count
-
-        question_count = sum(type_counter.values())
-        kp_rows = ParseAgent._kp_rows_for_text(text, subject, question_count)
-        kp_rows_by_type: dict[str, list[dict[str, Any]]] = {}
-        for question_type, section_total in type_counter.items():
-            rows = ParseAgent._kp_rows_for_text(text, subject, section_total)
-            kp_rows_by_type[question_type] = rows
-        return {
-            "subject": subject,
-            "question_count": question_count,
-            "question_type_distribution": dict(type_counter),
-            "knowledge_point_distribution": kp_rows,
-            "knowledge_point_distribution_by_type": kp_rows_by_type,
-            "difficulty_distribution": {
-                level: int(difficulty_counter.get(level, 0))
-                for level in ("easy", "medium", "hard")
-            },
-            "style_summary": (
-                f"该扫描版样卷按 408 结构识别为 {type_counter['single_choice']} 道单选题、"
-                f"{type_counter['short_answer']} 道综合应用题；OCR 文本存在噪声，知识点分布按学科关键词估算。"
-            ),
-            "kp_candidates": [dict(row) for row in kp_rows],
-            "kp_candidates_by_type": {
-                question_type: [dict(row) for row in rows]
-                for question_type, rows in kp_rows_by_type.items()
-            },
-            "parse_source": "ocr_408_structure_fallback",
-        }
-
-    @staticmethod
     def _extract_score(exam_text: str) -> int:
         match = re.search(r"(?:满分|总分|试卷分值)[ \t]*[:：]?[ \t]*(\d{1,3})", exam_text)
         if match:
@@ -515,26 +458,18 @@ class ParseAgent(BaseAgent):
         subject: str = "408 计算机学科专业基础",
     ) -> dict[str, Any]:
         """分析样卷文本，返回 v5 样卷分析响应核心字段。"""
-        text = _normalize_text(exam_text)
+        raw_text = _normalize_text(exam_text)
+        text = _collapse_ocr_spaces(raw_text)
         if not text:
             raise ValueError("样卷文本为空，无法分析")
         logger.info(
-            f"[{self.agent_name}] 接收样例卷：学科={subject}，文本长度={len(text)}"
+            f"[{self.agent_name}] 接收样例卷：学科={subject}，文本长度={len(raw_text)}"
         )
         body = self._main_body(text)
         section_blocks = self._extract_section_blocks(body)
         blocks = [block for _, block in section_blocks]
-        if (
-            len(body) > 3000
-            and len(blocks) < 10
-            and not self._section_question_counts(body)
-        ):
-            ocr_analysis = self._infer_ocr_analysis(body, subject)
-            if ocr_analysis:
-                return ocr_analysis
         if not blocks:
-            # 没有标准题号时，尝试按问号行估算题量；仍无法识别则按 10 题兜底，
-            # 但题型/难度/知识点分布仍从文本特征推断，不返回旧版固定模拟值。
+            # 没有标准题号时，仅按样卷里真实出现的问句行分析，不做固定题量兜底。
             question_lines = [
                 line for line in body.splitlines() if ("?" in line or "？" in line)
             ]
@@ -560,6 +495,17 @@ class ParseAgent(BaseAgent):
                 type_counter = section_counts
             else:
                 type_counter = block_type_counts
+            if section_counts and len(section_blocks) < sum(section_counts.values()) * 0.6:
+                kp_counter = Counter()
+                kp_counters_by_type = {}
+                for question_type, section_total in section_counts.items():
+                    rows = self._kp_rows_for_text(body, subject, section_total)
+                    for row in rows:
+                        pair = (row["kp_id"], row["kp_name"])
+                        kp_counter[pair] += int(row["question_count"])
+                        kp_counters_by_type.setdefault(question_type, Counter())[pair] += int(
+                            row["question_count"]
+                        )
             question_count = sum(type_counter.values())
         else:
             raise ValueError("未能从样卷中识别题目结构，请上传文本版 PDF/DOCX 或更换清晰扫描件")
@@ -669,6 +615,18 @@ class ParseAgent(BaseAgent):
             "style_summary": style_summary,
             "kp_candidates": [dict(row) for row in kp_rows],
             "kp_candidates_by_type": knowledge_point_rows_by_type,
+            "parse_source": (
+                "uploaded_text_section_ranges"
+                if section_counts
+                else "uploaded_text_question_blocks"
+            ),
+            "parse_notes": (
+                [
+                    "OCR 文本噪声较大：题量取自样卷分区题号区间，知识点分布按全文关键词估算。"
+                ]
+                if section_counts and len(section_blocks) < sum(section_counts.values()) * 0.6
+                else []
+            ),
         }
 
     def blueprint_from_analysis(

@@ -1,9 +1,38 @@
 """样例卷文件文本提取（PDF / DOCX）。"""
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from utils.windows_ocr import ocr_pdf
+
+
+def _question_marker_count(text: str) -> int:
+    return len(
+        re.findall(
+            r"(?m)^[ \t]*(?:第[ \t]*\d{1,3}[ \t]*题|\d{1,3}[ \t]*[.．、\)）])",
+            text,
+        )
+    )
+
+
+def _should_try_ocr(text: str) -> bool:
+    clean_text = text.strip()
+    if not clean_text:
+        return True
+    cjk_count = len(re.findall(r"[\u4e00-\u9fff]", clean_text))
+    cid_count = clean_text.count("(cid:")
+    question_count = _question_marker_count(clean_text)
+    return cid_count >= 10 or cjk_count < 50 or question_count < 3
+
+
+def _text_quality(text: str) -> tuple[int, int, int]:
+    clean_text = text.strip()
+    return (
+        len(re.findall(r"[\u4e00-\u9fff]", clean_text)),
+        _question_marker_count(clean_text),
+        -clean_text.count("(cid:"),
+    )
 
 
 def extract_text_from_file(path: Path) -> str:
@@ -19,10 +48,13 @@ def extract_text_from_file(path: Path) -> str:
             with pdfplumber.open(str(path)) as pdf:
                 for page in pdf.pages:
                     chunks.append(page.extract_text() or "")
-            text = "\n".join(chunks)
-            if len(text.replace("\n", "").replace(" ", "").strip()) < 200:
+            extracted_text = "\n".join(chunks)
+            text = extracted_text
+            if _should_try_ocr(text):
                 try:
-                    text = ocr_pdf(path)
+                    ocr_text = ocr_pdf(path)
+                    if _text_quality(ocr_text) > _text_quality(extracted_text):
+                        text = ocr_text
                 except Exception:
                     pass
         except Exception as exc:

@@ -152,6 +152,24 @@ A. 进程是资源分配单位 B. 线程是调度单位 C. 死锁可以完全避
     }
 
 
+def test_sample_analysis_uses_uploaded_section_ranges_not_fixed_counts():
+    exam_text = (
+        "2018 年 计 算 机 408 统 考 真 题 单 项 选 择 题 "
+        "（ 第 1 ～ 3 小 题 ， 每 小 题 2 分 ）\n"
+        "1. 下列关于时间复杂度的说法，正确的是（ ）。"
+        "A. O(1) B. O(n) C. O(n^2) D. O(log n)\n"
+        "二 、 综 合 应 用 题 （ 第 4 ～ 5 小 题 ， 共 20 分 ）\n"
+        "4. 请说明进程控制块的作用。"
+    )
+    result = ParseAgent().analyze_text(exam_text)
+    assert result["question_count"] == 5
+    assert result["question_type_distribution"] == {
+        "single_choice": 3,
+        "short_answer": 2,
+    }
+    assert result["parse_source"] == "uploaded_text_section_ranges"
+
+
 def test_generation_supports_mixed_single_and_comprehensive(tmp_path):
     fallback = GenerationFallback(
         question_bank=FakeQuestionBank(),
