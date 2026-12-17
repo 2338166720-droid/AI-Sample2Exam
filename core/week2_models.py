@@ -300,8 +300,8 @@ class ComposeResult(BaseModel):
     constraint_report: List[ConstraintCheck]
     notes: List[str]
     created_at: str
-    # v5 追溯字段：口令批次组卷时回传
     generation_job_id: Optional[str] = None
+    generation_job_ids: List[str] = Field(default_factory=list)
     upload_id: Optional[str] = None
     analysis_id: Optional[str] = None
 
@@ -399,8 +399,8 @@ class RagSearchData(BaseModel):
 class PersonalizedPracticeRequest(BaseModel):
     student_id: str = Field(default="demo-student", max_length=80)
     paper_title: str = "408 薄弱知识点个性化练习"
-    question_count: int = Field(default=10, ge=1, le=30)
-    total_score: int = Field(default=20, ge=1, le=100)
+    question_count: int = Field(default=10, ge=1, le=100)
+    total_score: int = Field(default=20, ge=1, le=300)
     time_limit: int = Field(default=30, ge=5, le=120)
     weak_knowledge_weights: Dict[str, float] = Field(default_factory=dict)
     subject: Optional[str] = None
@@ -408,8 +408,9 @@ class PersonalizedPracticeRequest(BaseModel):
     include_blind_test: bool = False
     include_fallback: bool = False
     seed: Optional[int] = None
-    # v5：只读取当前生成批次的 approved 题组卷
+    score_per_type: Dict[str, float] = Field(default_factory=dict)
     generation_job_id: Optional[str] = None
+    generation_job_ids: List[str] = Field(default_factory=list)
 
 
 class MetricsDashboardData(BaseModel):

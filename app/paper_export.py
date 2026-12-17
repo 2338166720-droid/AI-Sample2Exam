@@ -142,7 +142,14 @@ def build_docx(
                     bold=True,
                 )
             )
-        score = score_per_type.get(question_type, score_per_type.get("单选题", 2))
+        normalized_type = (
+            "单选题"
+            if question_type in {"single_choice", "multiple_choice", "单选题"}
+            else "综合应用题"
+            if question_type in {"short_answer", "综合应用题"}
+            else question_type
+        )
+        score = score_per_type.get(normalized_type, score_per_type.get("单选题", 2))
         paragraphs.append(
             _paragraph(
                 f"{number}. （{score} 分）{detail.get('stem_text', '')}",

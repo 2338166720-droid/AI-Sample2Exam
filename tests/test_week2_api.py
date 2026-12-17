@@ -1444,6 +1444,80 @@ def test_v5_personalized_compose_filters_placeholder_candidates():
     assert [row.question_id for row in result.selected_items] == ["GEN-APPROVED-V5"]
 
 
+def test_personalized_preview_combines_single_and_comprehensive_jobs():
+    single_job = client.post(
+        "/api/generation/request",
+        json={
+            "question_types": ["单选题"],
+            "knowledge_points": ["KP-026"],
+            "count": 1,
+            "seed": 7,
+        },
+    ).json()["data"]
+    single_item = single_job["items"][0]
+    assert single_item["question_type"] == "single_choice"
+    main_module.store.add_generation_review(
+        job_id=single_job["job_id"],
+        question_id=single_item["question_id"],
+        decision="approve",
+        reason_code=None,
+        comment=None,
+        reviewer="tester",
+    )
+    comprehensive_item = dict(single_item)
+    comprehensive_item.update(
+        {
+            "question_id": "GEN-MIXED-COMP-001",
+            "question_type": "short_answer",
+            "stem_text": "请说明冒泡排序的核心过程并推导最坏时间复杂度。",
+            "options": [],
+            "answer": "依次比较相邻元素并交换，最坏比较 n(n-1)/2 次，时间复杂度 O(n^2)。",
+            "explanation_text": "评分要点：相邻比较、交换过程、最坏次数和复杂度。",
+        }
+    )
+    comprehensive_job_id = "generation-test-mixed-comp"
+    main_module.store.save_generation_job(
+        job_id=comprehensive_job_id,
+        status="completed",
+        mode="llm_live_generation",
+        request={"question_types": ["综合应用题"]},
+        result={"items": [comprehensive_item]},
+    )
+    main_module.store.add_generation_review(
+        job_id=comprehensive_job_id,
+        question_id=comprehensive_item["question_id"],
+        decision="approve",
+        reason_code=None,
+        comment=None,
+        reviewer="tester",
+    )
+    response = client.post(
+        "/api/papers/personalized-preview",
+        json={
+            "paper_title": "混合题型组卷",
+            "question_count": 2,
+            "total_score": 12,
+            "time_limit": 20,
+            "weak_knowledge_weights": {"KP-026": 1.0},
+            "only_approved": True,
+            "seed": 2026,
+            "generation_job_id": single_job["job_id"],
+            "generation_job_ids": [single_job["job_id"], comprehensive_job_id],
+            "score_per_type": {"单选题": 2, "综合应用题": 10},
+        },
+    ).json()
+    assert response["success"] is True
+    paper = response["data"]
+    assert paper["generation_job_ids"] == [single_job["job_id"], comprehensive_job_id]
+    assert {item["question_type"] for item in paper["selected_items"]} == {
+        "single_choice",
+        "short_answer",
+    }
+    assert paper["total_score_actual"] == 12
+    score_check = next(item for item in paper["constraint_report"] if item["name"] == "总分")
+    assert score_check["passed"] is True
+
+
 def test_v5_compose_preview_export_matches_preview_order():
     response = client.post(
         "/api/paper/compose-preview",

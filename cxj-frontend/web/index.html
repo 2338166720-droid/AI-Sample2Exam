@@ -112,7 +112,10 @@
               <div class="field"><label>综合题数量</label><input id="gen-comprehensive-count" type="number" min="0" max="20" value="2"></div>
             </div>
             <label class="check-row"><input id="gen-blind" type="checkbox"><span>允许使用 2026 Blind Test</span></label>
-            <button class="btn primary" type="submit">创建生成任务</button>
+            <div class="question-actions">
+              <button class="btn primary" type="button" data-generate-type="single_choice">生成单选题</button>
+              <button class="btn" type="button" data-generate-type="short_answer">生成综合题</button>
+            </div>
           </form>
           <article class="card">
             <div class="section-head"><h2>生成结果</h2><span id="generation-state" class="pill">未运行</span></div>
@@ -148,6 +151,8 @@
             <div class="form-grid">
               <div class="field"><label>试卷标题</label><input id="flow-paper-title" value="408 薄弱知识点个性化练习"></div>
               <div class="field"><label>试卷题量</label><input id="flow-paper-count" type="number" min="1" max="20" value="6"></div>
+              <div class="field"><label>单选题每题分值</label><input id="flow-paper-single-score" type="number" min="0" step="0.5" value="2"></div>
+              <div class="field"><label>综合题每题分值</label><input id="flow-paper-comprehensive-score" type="number" min="0" step="0.5" value="10"></div>
               <div class="field"><label>试卷总分</label><input id="flow-paper-score" type="number" min="1" value="12"></div>
               <div class="field"><label>考试时长（分钟）</label><input id="flow-paper-time" type="number" min="5" value="30"></div>
             </div>
@@ -161,6 +166,6 @@
   </div>
   <datalist id="misconception-options"></datalist>
   <div id="toast" class="toast" role="status"></div>
-  <script src="./app.js?v=mvp-flow-v5-20261216-2"></script>
+  <script src="./app.js?v=mvp-flow-v5-20261217-1"></script>
 </body>
 </html>

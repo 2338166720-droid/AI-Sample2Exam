@@ -1375,7 +1375,7 @@ def personalized_preview(req: PersonalizedPracticeRequest):
         for kp_id, weight in req.weak_knowledge_weights.items()
         if kp_id in question_bank.kp_by_id
     }
-    if req.generation_job_id:
+    if req.generation_job_id or req.generation_job_ids:
         return _personalized_preview_from_generation_job(req, weights)
     if not weights:
         return fail("请至少提供一个有效知识点 ID 和权重")
@@ -1435,27 +1435,48 @@ def _personalized_preview_from_generation_job(
     req: PersonalizedPracticeRequest,
     weights: dict[str, float],
 ) -> BaseResponse:
-    job = store.get_generation_job(str(req.generation_job_id))
-    if not job:
-        return fail("生成任务不存在")
-    job_result = job.get("result") or {}
-    latest_reviews = store.latest_generation_reviews(str(req.generation_job_id))
+    job_ids = [
+        str(item)
+        for item in (req.generation_job_ids or ([req.generation_job_id] if req.generation_job_id else []))
+        if str(item or "").strip()
+    ]
+    if not job_ids:
+        return fail("请提供 generation_job_ids")
+    job_ids = list(dict.fromkeys(job_ids))
+    jobs: list[dict] = []
+    for job_id in job_ids:
+        job = store.get_generation_job(job_id)
+        if not job:
+            return fail(f"生成任务不存在：{job_id}")
+        jobs.append(job)
     approved_items: list[dict] = []
-    for item in job_result.get("items") or []:
-        if not isinstance(item, dict):
-            continue
-        question_id = str(item.get("question_id") or "")
-        review = latest_reviews.get(question_id)
-        if not review or review.get("decision") != "approve":
-            continue
-        if item.get("is_placeholder"):
-            continue
-        approved_items.append(copy.deepcopy(item))
+    source_by_id: dict[str, dict] = {}
+    upload_id = ""
+    analysis_id = ""
+    for job_id, job in zip(job_ids, jobs):
+        job_result = job.get("result") or {}
+        latest_reviews = store.latest_generation_reviews(job_id)
+        upload_id = upload_id or job_result.get("upload_id") or job.get("request", {}).get("upload_id")
+        analysis_id = analysis_id or job_result.get("analysis_id") or job.get("request", {}).get("analysis_id")
+        for item in job_result.get("items") or []:
+            if not isinstance(item, dict):
+                continue
+            question_id = str(item.get("question_id") or "")
+            review = latest_reviews.get(question_id)
+            if not review or review.get("decision") != "approve":
+                continue
+            if item.get("is_placeholder") or question_id in source_by_id:
+                continue
+            snapshot = copy.deepcopy(item)
+            snapshot["review_status"] = "approved"
+            snapshot["review_decision"] = "approve"
+            approved_items.append(snapshot)
+            source_by_id[question_id] = snapshot
     if not approved_items:
         return BaseResponse(
             success=False,
             data=None,
-            msg="当前生成批次没有 approved 题目，无法组卷",
+            msg="当前审核批次没有 approved 题目，无法组卷",
             confidence=0.0,
         )
     if req.weak_knowledge_weights and not weights:
@@ -1467,13 +1488,6 @@ def _personalized_preview_from_generation_job(
         _generation_item_to_record(item, index)
         for index, item in enumerate(approved_items, start=1)
     ]
-    source_by_id: dict[str, dict] = {}
-    for item in approved_items:
-        question_id = str(item.get("question_id"))
-        snapshot = copy.deepcopy(item)
-        snapshot["review_status"] = "approved"
-        snapshot["review_decision"] = "approve"
-        source_by_id[question_id] = snapshot
     if req.subject:
         subject_ratios = {req.subject: 1.0}
     else:
@@ -1483,18 +1497,31 @@ def _personalized_preview_from_generation_job(
             "操作系统": 0.25,
             "计算机网络": 0.25,
         }
+    normalized_scores = {"单选题": 2.0, "综合应用题": 10.0}
+    for key, value in req.score_per_type.items():
+        if key in normalized_scores and float(value) > 0:
+            normalized_scores[key] = float(value)
+    type_counter: Counter[str] = Counter()
+    for item in approved_items:
+        raw_type = str(item.get("question_type") or "")
+        type_counter["综合应用题" if raw_type in {"short_answer", "综合应用题"} else "单选题"] += 1
+    approved_total = max(1, len(approved_items))
+    question_type_ratios = {
+        key: value / approved_total
+        for key, value in type_counter.items()
+    }
     params = ComposeParameters(
         paper_title=req.paper_title,
         total_score=req.total_score,
         question_count=req.question_count,
         subject_ratios=subject_ratios,
-        question_type_ratios={"单选题": 1.0},
+        question_type_ratios=question_type_ratios,
         difficulty_distribution={"easy": 0.3, "medium": 0.5, "hard": 0.2},
         knowledge_point_ids=sorted(weights),
         year_from=2009,
         year_to=2025,
         ratio_basis="question_count",
-        score_per_type={"单选题": 2},
+        score_per_type=normalized_scores,
         time_limit=req.time_limit,
         include_blind_test=req.include_blind_test,
         include_fallback=req.include_fallback,
@@ -1522,12 +1549,15 @@ def _personalized_preview_from_generation_job(
             message="仅使用当前生成批次 approved 且非占位题组卷",
         )
     )
+    result.generation_job_id = job_ids[0]
+    result.generation_job_ids = job_ids
+    result.upload_id = upload_id
+    result.analysis_id = analysis_id
     for selected_item in result.selected_items:
-        # v5 当前批次统一使用 single_choice；冻结题库旧接口仍保留中文标签。
-        selected_item.question_type = "single_choice"
-    result.generation_job_id = str(req.generation_job_id)
-    result.upload_id = job_result.get("upload_id") or job.get("request", {}).get("upload_id")
-    result.analysis_id = job_result.get("analysis_id") or job.get("request", {}).get("analysis_id")
+        if selected_item.question_type in {"单选题", "multiple_choice"}:
+            selected_item.question_type = "single_choice"
+        elif selected_item.question_type in {"综合应用题", "programming"}:
+            selected_item.question_type = "short_answer"
     stored_result = dump_model(result)
     stored_result["export_items"] = _selected_export_items(
         result,
@@ -1535,7 +1565,8 @@ def _personalized_preview_from_generation_job(
         source_items=source_by_id,
     )
     parameters_payload = dump_model(params)
-    parameters_payload["generation_job_id"] = str(req.generation_job_id)
+    parameters_payload["generation_job_id"] = job_ids[0]
+    parameters_payload["generation_job_ids"] = job_ids
     store.save_paper(
         paper_id=result.paper_id,
         title=result.paper_title,
@@ -1546,7 +1577,7 @@ def _personalized_preview_from_generation_job(
         success=result.question_count_actual > 0,
         data=dump_model(result),
         msg=(
-            f"已使用当前批次 {result.question_count_actual} 道 approved 题目完成个性化组卷"
+            f"已使用 {len(job_ids)} 个审核批次中的 {result.question_count_actual} 道 approved 题完成组卷"
             if result.question_count_actual
             else "当前批次没有可用 approved 题目"
         ),

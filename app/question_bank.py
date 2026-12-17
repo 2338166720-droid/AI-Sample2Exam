@@ -154,7 +154,11 @@ class FrozenQuestionBank:
 
     def _question_type(self, record: dict[str, Any]) -> str:
         value = record.get("question_type", "")
-        return "单选题" if value in {"单选题", "single_choice"} else value
+        if value in {"单选题", "single_choice", "multiple_choice"}:
+            return "单选题"
+        if value in {"综合应用题", "short_answer", "programming"}:
+            return "综合应用题"
+        return value
 
     def _review_decision_text(self, decisions: dict[str, str], question_id: str) -> str | None:
         return decisions.get(question_id)
