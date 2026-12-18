@@ -1,0 +1,10 @@
+llm:
+  # OpenAI-compatible model name; replace this before starting.
+  default_model: your-model-name
+  # OpenAI-compatible base URL; keep the real key in .env.
+  base_url: https://your-openai-compatible-endpoint/v1
+  # Leave empty and provide OPENAI_API_KEY through .env.
+  api_key: ""
+  timeout: 120
+  max_retry: 2
+  temperature: 0.7
