@@ -27,12 +27,6 @@ AI-Sample2Exam 是一个基于样卷驱动的 408 智能出题演示系统。当
 ```bash
 git clone https://github.com/2338166720-droid/AI-Sample2Exam.git
 cd AI-Sample2Exam
-git checkout feature/mvp-wednesday
-```
-
-如果该分支已合并到 `main`，也可以直接使用：
-
-```bash
 git checkout main
 ```
 
@@ -174,8 +168,8 @@ agent/
 core/
   数据模型、生成兜底、质量流水线、知识点输入解析和适配层。
 
-cxj-frontend/web/
-  前端静态页面，由 FastAPI 直接托管。
+cxj-frontend/
+  前端静态页面、演示资源和实验脚本；web/ 由 FastAPI 直接托管。
 
 data/frozen/408/
   冻结题库、知识点、误解标签、RAG 索引数据和 MVP 缓存。
@@ -184,10 +178,10 @@ config/
   Prompt 模板和模型配置示例；真实 config.yaml 不提交。
 
 docs/
-  接口契约、验收清单、集成说明和历史交接记录。
+  API 说明和 Agent 流程文档。
 
 reports/
-  统计报告和指标摘要。
+  运行验证报告、指标摘要和性能样例。
 
 scripts/
   基线检查、缓存生成、题目校验和烟测脚本。
@@ -227,7 +221,7 @@ upload_id
 完整字段契约见：
 
 ```text
-docs/integration/hjy-week5/mvp_flow_contract_v5.md
+docs/api_spec.md
 ```
 
 ## 生成追踪与排障
@@ -252,40 +246,3 @@ data/runtime/exports/
 3. 导入模块失败：确认已先复制 `config/config.example.yaml` 为 `config/config.yaml`。
 4. 导出失败：确认组卷预览已返回 `paper_id`。
 
-## 分支与发布口径
-
-当前最终 MVP 分支为：
-
-```text
-feature/mvp-wednesday
-```
-
-建议将其作为当前可复现版本合入 `main`，并发布版本标签，例如：
-
-```text
-v0.1.0-mvp
-```
-
-历史实验分支、临时交接包和本地运行数据不作为最终交付物。
-
-## 安全注意事项
-
-禁止提交以下文件或内容：
-
-```text
-.env
-config/config.yaml
-API Key
-真实用户上传的试卷
-本地运行日志
-临时测试产物
-```
-
-提交前请检查：
-
-```bash
-git status
-git diff --cached
-```
-
-确认暂存区中不包含真实密钥后再推送。
